@@ -37,16 +37,17 @@ public final class GameWorld {
 
     // ==================== Chasm Gameplay Constants ====================
     // Hand-authored campaign missions; more missions are still in development.
-    public static final int NUM_LEVELS = 4;
+    public static final int NUM_LEVELS = 5;
     public static final String[] LEVEL_NAMES = {
-        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS"
+        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER"
     };
 
     public static final String[][] LEVEL_BRIEFINGS = {
         {"MISSION 1: POWER STATION", "Find the office access card.", "Enter the turbine station and", "jump across the service bridge."},
         {"MISSION 2: MILITARY BASE", "Find cards in the guard post", "and warehouse. Cross the raised", "bay to reach cold storage."},
         {"MISSION 3: UNDERGROUND BASE", "Restore access through the", "service tunnels and turret hall.", "Reach the reactor control room."},
-        {"MISSION 4: SARCOPHAGUS", "Find the green card in the", "service room. Jump the bridge.", "Clear the sarcophagus chamber."}
+        {"MISSION 4: SARCOPHAGUS", "Find the green card and jump", "the bridge. Use * at the switch,", "then lure the boss into the fan."},
+        {"MISSION 5: DEAD RIVER", "A rift leads into ancient Egypt.", "Find the gold key in the ruins.", "Jump to the sealed tomb."}
     };
 
     // Monster AI states
@@ -216,6 +217,8 @@ public final class GameWorld {
     public String hudMessage = "CHASM: THE RIFT";
     public int hudMessageTimer = 45;
     public boolean levelCompleted = false;
+    public static final int FAN_SWITCH_MODEL = 38, FAN_MODEL = 39;
+    public boolean fanOn = false;
 
     /** Developer mode (pause menu toggle): god mode + extra debug HUD. Persists across levels. */
     public boolean devMode = false;
@@ -467,6 +470,7 @@ public final class GameWorld {
         this.currentLevel = levelIndex;
         this.levelTick = 0;
         this.levelCompleted = false;
+        this.fanOn = false;
         this.gameOver = false;
         this.muzzleFlashTimer = 0;
         this.damageFlashTimer = 0;
@@ -563,7 +567,7 @@ public final class GameWorld {
                 itemSector[slot] = getSectorAtPoint(itemX[slot], itemZ[slot]);
             }
 
-            // Props: >H count, then >BhhB (modelId 30..32, px, pz, pang)
+            // Props: >H count, then >BhhBhh (model id, position, angle, half-extents)
             int pCount = dis.readUnsignedShort();
             this.propCount = pCount < MAX_PROPS ? pCount : MAX_PROPS;
             for (int i = 0; i < pCount; i++) {
@@ -575,7 +579,8 @@ public final class GameWorld {
                 int halfZ = dis.readShort();
                 if (i >= MAX_PROPS) continue;
 
-                if ((modelId < 30 || modelId > 32) && modelId != 36) modelId = 30;
+                if ((modelId < 30 || modelId > 32) && modelId != 36
+                        && modelId != FAN_SWITCH_MODEL && modelId != FAN_MODEL) modelId = 30;
                 propActive[i] = true;
                 propHalfX[i] = halfX << 16;
                 propHalfZ[i] = halfZ << 16;
@@ -629,7 +634,7 @@ public final class GameWorld {
         for (int pass = 0; pass < 2; pass++) {
             boolean hit = false;
             for (int p = 0; p < propCount; p++) {
-                if (!propActive[p]) continue;
+                if (!isSolidProp(p)) continue;
                 int hx = propHalfX[p] + CollisionSystem.COLLISION_RADIUS;
                 int hz = propHalfZ[p] + CollisionSystem.COLLISION_RADIUS;
                 int ox = monX[m] - propX[p];
@@ -654,7 +659,7 @@ public final class GameWorld {
     /** True when (x, z) is inside any static prop box, grown by the monster collision radius. */
     private boolean insidePropBox(int x, int z) {
         for (int p = 0; p < propCount; p++) {
-            if (!propActive[p]) continue;
+            if (!isSolidProp(p)) continue;
             int hx = propHalfX[p] + CollisionSystem.COLLISION_RADIUS;
             int hz = propHalfZ[p] + CollisionSystem.COLLISION_RADIUS;
             int ox = x - propX[p];
@@ -670,6 +675,9 @@ public final class GameWorld {
     }
 
     // ==================== Barrel helpers (restored from 055acab, door-free) ====================
+    private boolean isSolidProp(int p) {
+        return propActive[p] && propModelId[p] != FAN_SWITCH_MODEL && propModelId[p] != FAN_MODEL;
+    }
     public boolean isBarrel(int p) {
         return p >= 0 && p < propCount && propActive[p] && propModelId[p] == BARREL_MODEL;
     }
@@ -937,7 +945,7 @@ public final class GameWorld {
         // Axis-aligned boxes with the player's collision radius added keep this to a few
         // compares per prop, with no allocation on the frame path.
         for (int p = 0; p < propCount; p++) {
-            if (!propActive[p]) continue;
+            if (!isSolidProp(p)) continue;
             int hx = propHalfX[p] + CollisionSystem.COLLISION_RADIUS;
             int hz = propHalfZ[p] + CollisionSystem.COLLISION_RADIUS;
             int ox = collisionTestPoint.x - propX[p];
@@ -1227,6 +1235,11 @@ public final class GameWorld {
     public void damageMonster(int m, int damage) {
         if (m < 0 || m >= monCount) return;
         if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) return;
+        // Sarcophagus is immune to weapons and explosions; the fan is the trap.
+        if (monType[m] == 11) {
+            if (hudMessageTimer < 10) setMessage("LURE SARCOPHAGUS INTO FAN", 50);
+            return;
+        }
 
         monHP[m] -= damage;
         monPainTimer[m] = 4;
@@ -1418,10 +1431,57 @@ public final class GameWorld {
         return monCount > 0;
     }
 
-    /** '*' completes the level once all enemies have been defeated. */
+    /** '*' completes a cleared level, or operates the nearby fan switch. */
     public void interactOrNextLevel() {
-        if (!gameOver && isSectorClear()) levelCompleted = true;
-        else setMessage("CLEAR ALL ENEMIES FIRST", 50);
+        if (gameOver) return;
+        if (isSectorClear()) { levelCompleted = true; return; }
+        for (int i = 0; i < propCount; i++) {
+            if (!propActive[i] || propModelId[i] != FAN_SWITCH_MODEL) continue;
+            int dx = Math.abs(playerBody.x - propX[i]) >> 16;
+            int dz = Math.abs(playerBody.z - propZ[i]) >> 16;
+            if (dx + dz <= 70 && hasLineOfSight(playerBody.x, playerBody.z, propX[i], propZ[i])) {
+                fanOn = !fanOn;
+                setMessage(fanOn ? "FAN ON - LURE BOSS INTO FAN" : "FAN OFF", 75);
+                SoundManager.playSfx(SoundManager.SFX_SWITCH);
+                return;
+            }
+        }
+        setMessage("CLEAR ALL ENEMIES FIRST", 50);
+    }
+
+    /** The non-solid fan pulls Sarcophagus and kills him or a player at the wheel. */
+    private void updateFanTrap() {
+        if (!fanOn || gameOver) return;
+        for (int p = 0; p < propCount; p++) {
+            if (!propActive[p] || propModelId[p] != FAN_MODEL) continue;
+            int playerDX = Math.abs(playerBody.x - propX[p]) >> 16;
+            int playerDZ = Math.abs(playerBody.z - propZ[p]) >> 16;
+            if (playerDX + playerDZ <= 24 && hasLineOfSight(playerBody.x, playerBody.z, propX[p], propZ[p])) {
+                damagePlayer(2000);
+            }
+            for (int m = 0; m < monCount; m++) {
+                if (monType[m] != 11 || monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+                int offX = propX[p] - monX[m], offZ = propZ[p] - monZ[m];
+                int dx = Math.abs(offX) >> 16, dz = Math.abs(offZ) >> 16;
+                if (dx + dz > 176 || !hasLineOfSight(monX[m], monZ[m], propX[p], propZ[p])) continue;
+                // Pull the boss towards the wheel, even while it is attacking.
+                int pull = 4 << 16;
+                tryMonsterStep(m, Math.max(-pull, Math.min(pull, offX)),
+                        Math.max(-pull, Math.min(pull, offZ)));
+                dx = Math.abs(monX[m] - propX[p]) >> 16;
+                dz = Math.abs(monZ[m] - propZ[p]) >> 16;
+                if (dx + dz <= 48) {
+                    monHP[m] = 0;
+                    monState[m] = MSTATE_DEAD;
+                    monStateTick[m] = 0;
+                    monFrameA[m] = 8; monFrameB[m] = 9; monInterp[m] = 0;
+                    monstersKilled++;
+                    SoundManager.playSfx(SoundManager.SFX_MON_DIE);
+                    setMessage("SARCOPHAGUS DEFEATED", 75);
+                    checkAllMonstersCleared();
+                }
+            }
+        }
     }
 
     /** '0' key: jump. */
@@ -1497,6 +1557,16 @@ public final class GameWorld {
         levelTick++;
         updateJump();
         updateDoors();
+        if (!gameOver && hudMessageTimer == 0 && !isSectorClear()) {
+            for (int p = 0; p < propCount; p++) {
+                if (propActive[p] && propModelId[p] == FAN_SWITCH_MODEL
+                        && (Math.abs(playerBody.x - propX[p]) >> 16) + (Math.abs(playerBody.z - propZ[p]) >> 16) <= 70
+                        && hasLineOfSight(playerBody.x, playerBody.z, propX[p], propZ[p])) {
+                    setMessage(fanOn ? "PRESS * TO STOP FAN" : "PRESS * TO START FAN", 20);
+                    break;
+                }
+            }
+        }
         advanceTextureAnimations();
 
         if (weaponCooldown > 0) weaponCooldown--;
@@ -1517,6 +1587,7 @@ public final class GameWorld {
         updateProjectiles();
         updateBlastFx();
         updateMonsters();
+        updateFanTrap();
     }
 
     private void updateDetachedLimbs() {
@@ -1687,7 +1758,8 @@ public final class GameWorld {
                 // Can only attack if monster still has at least one arm!
                 boolean hasArm = (monPartMask[m] & (Model3D.MASK_RIGHT_HAND | Model3D.MASK_LEFT_HAND)) != 0;
 
-                int chaseDist = (enemyBehavior == ENEMY_AGGRESSIVE) ? (320 << 16) : (150 << 16);
+                int chaseDist = monType[m] == 11 ? (45 << 16) :
+                        (enemyBehavior == ENEMY_AGGRESSIVE) ? (320 << 16) : (150 << 16);
                 if (hasArm && distApprox < chaseDist && (monStateTick[m] > 10)
                         && hasLineOfSight(monX[m], monZ[m], playerBody.x, playerBody.z)) {
                     monState[m] = MSTATE_ATTACK;

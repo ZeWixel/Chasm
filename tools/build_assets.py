@@ -756,6 +756,20 @@ def build_models_pack():
 
     # Append the episode-one boss without shifting the established item ids.
     all_models.append(extract_car_model_with_submodels("SFAG.CAR"))  # 37: Sarcophagus
+    all_models.append(extract_3o_world_model("SWITCH01.3O", scale=1.8))  # 38: fan switch
+    # VENT1 is a vertical wheel in the model's Y/Z plane. Rotate its original
+    # vertices around the axle offline to produce a cheap 8-frame animation.
+    vc, tris, frames, subs, tex, tex_h = extract_3o_world_model("VENT1.3O", scale=1.0)
+    center_y = (min(v[1] for v in frames[0]) + max(v[1] for v in frames[0])) / 2.0
+    center_z = (min(v[2] for v in frames[0]) + max(v[2] for v in frames[0])) / 2.0
+    spin = []
+    for step in range(8):
+        a = step * math.pi / 4
+        ca, sa = math.cos(a), math.sin(a)
+        spin.append([(x, int(round(center_y + (y-center_y)*ca - (z-center_z)*sa)),
+                       int(round(center_z + (y-center_y)*sa + (z-center_z)*ca)))
+                     for x,y,z in frames[0]])
+    all_models.append((vc, tris, spin, subs, tex, tex_h))  # 39: fan
 
     out = bytearray()
     out.extend(struct.pack(">H", len(all_models)))

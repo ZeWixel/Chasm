@@ -28,8 +28,8 @@ def load_maps():
 def validate(level):
     rows = level['rows']
     assert rows and all(len(row) == len(rows[0]) for row in rows)
-    assert all(c in '#.POSEDGRY' for row in rows for c in row)
-    cells = {(x, y): (PLATFORM if c == 'P' else 0)
+    assert all(c in '#.POSEDGRYQ' for row in rows for c in row)
+    cells = {(x, y): (PLATFORM if c in 'PQ' else 0)
              for y, row in enumerate(rows) for x, c in enumerate(row) if c != '#'}
     assert 0 < len(cells) <= 256
     # A thin fence is a portal boundary, not a solid cell; it still blocks movement.
@@ -52,8 +52,12 @@ def validate(level):
     props = level.get('props', [])
     assert len(props) <= 24
     for kind,x,y,ox,oz in props:
-        assert kind in (30,36) and (x,y) in cells and rows[y][x] not in 'DGRY'
+        assert kind in (30,31,32,36,38,39) and (x,y) in cells and rows[y][x] not in 'DGRY'
         assert abs(ox) <= 30 and abs(oz) <= 30
+    # A fan encounter has exactly one non-solid switch and one fan, and a boss.
+    for kind in (38, 39):
+        assert sum(p[0] == kind for p in props) == (1 if any(m[0] == 11 for m in level["monsters"]) else 0)
+    assert sum(m[0] == 11 for m in level["monsters"]) <= 1
     def reach(step):
         # States include collected keys. A locked door may never serve as the
         # only route to its own key. Pickups are collected on entering a cell.
@@ -101,6 +105,28 @@ def build_materials():
     source = (ROOT/'res/textures/custom/L1/materials.c3m').read_text()
     (outdir/'materials.c3m').write_text(source + 'wall.46=/textures/custom/campaign/fence.bmp\n'
                                        + 'wall.47=/textures/custom/campaign/door.bmp\n')
+    # Egyptian stone textures from the same shipped texture archive. Keep the
+    # normal door/fence mappings and all renderer material IDs intact.
+    egypt_files = ['PYR1.png', 'PYR2.png', 'P_STON1.png', 'P_FAR1  .png']
+    with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
+        for i, name in enumerate(egypt_files):
+            with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+                temp.write(zf.read(name)); temp.flush()
+                w,h,pixels = read_png(temp.name)
+            rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+            colors, indices = to_indexed_15(rgba)
+            write_bmp4(str(outdir/('egypt%d.bmp' % i)),64,64,colors,indices)
+    egypt = (outdir/'materials.c3m').read_text().splitlines()
+    for i,line in enumerate(egypt):
+        if line.startswith('wall.'):
+            num=int(line.split('=')[0][5:])
+            if 1 <= num <= 25:
+                egypt[i]='wall.%d=/textures/custom/campaign/egypt%d.bmp' % (num, num % 4)
+        elif line.startswith('flat.'):
+            num=int(line.split('=')[0][5:])
+            if 1 <= num <= 6:
+                egypt[i]='flat.%d=/textures/custom/campaign/egypt%d.bmp' % (num, 2 if num != 2 else 0)
+    (outdir/'egypt.c3m').write_text('\n'.join(egypt)+'\n')
 
 
 def compile_level(index, level):
@@ -120,7 +146,7 @@ def compile_level(index, level):
     def zone(x,y):
         c = rows[y][x]
         # Each door must be its own sector. Sky and raised floors form separate sectors.
-        return (cells[x,y], c == 'O', (x,y) if c in 'DGRY' or (x,y) in isolated else None)
+        return (cells[x,y], c in 'OQ' or (c == 'S' and level.get('sky_start', False)), (x,y) if c in 'DGRY' or (x,y) in isolated else None)
     rects, owners = [], {}
     for x0,y0 in sorted(cells, key=lambda p:(p[1],p[0])):
         if (x0,y0) not in unassigned:
@@ -194,9 +220,10 @@ def compile_level(index, level):
             ax,ay = verts[w['sv']]; bx,by = verts[w['ev']]
             solids.append((ax//SCALE+7,ay//SCALE+7,bx//SCALE+7,by//SCALE+7))
     lvl.pvs = build_pvs(rects, solids)
-    # Industrial textures from the already shipped MAP.01 material palette.
+    # Later eras have their own palette rather than reusing the base textures.
+    materials = 'egypt.c3m' if level.get('theme') == 'egypt' else 'materials.c3m'
     path = ROOT / ('res/levels/level%d.c3b' % index)
-    c3d2_core.dump_c3b(lvl, '/textures/custom/campaign/materials.c3m', str(path), None)
+    c3d2_core.dump_c3b(lvl, '/textures/custom/campaign/' + materials, str(path), None)
     data = bytearray(struct.pack('>hhhhh',px,pz,2048,ex,ez))
     data += struct.pack('>H',len(level['monsters']))
     for kind,x,y in level['monsters']:
@@ -208,8 +235,8 @@ def compile_level(index, level):
     data += struct.pack('>H',len(props))
     for kind,x,y,ox,oz in props:
         a,b = center((x,y))
-        half = 17 if kind == 30 else 14  # extracted from BAREL1 and BOX~ at authored scales
-        data += struct.pack('>BhhBhh',kind,a+ox,b+oz,0,half,half)
+        half = 17 if kind == 30 else 14 if kind in (31,32,36) else 0  # machinery is non-solid
+        data += struct.pack('>BhhBhh',kind,a+ox,b+oz,6 if kind == 38 else 2 if kind == 39 else 0,half,half)
     (ROOT / ('res/levels/entities%d.bin' % index)).write_bytes(data)
     print('level %d: %s, %d cells, %d sectors, %d walls; jump required' %
           (index,level['name'],len(cells),len(rects),len(walls)))

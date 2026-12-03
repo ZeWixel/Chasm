@@ -1,20 +1,21 @@
 package chasm;
 
-/** Every shipped level has its own green access card in a real sector. */
+/** Each shipped mission has the key appropriate to its era. */
 public final class KeyPosTest {
     public static void main(String[] args) {
         GameWorld w = new GameWorld();
         for (int lv=0;lv<GameWorld.NUM_LEVELS;lv++) {
             w.loadLevel(lv);
-            boolean green=false;
+            boolean found=false;
+            int expected = lv < 4 ? GameWorld.ITEM_KEY_GREEN : GameWorld.ITEM_KEY_GOLD;
             for (int i=0;i<w.itemCount;i++) {
-                if (w.itemModelId[i] == GameWorld.ITEM_KEY_GREEN) {
-                    if (!w.itemActive[i] || w.itemSector[i] == null) throw new AssertionError("bad green card");
-                    green=true;
+                if (w.itemModelId[i] == expected) {
+                    if (!w.itemActive[i] || w.itemSector[i] == null) throw new AssertionError("bad key");
+                    found=true;
                 }
             }
-            if (!green) throw new AssertionError("missing green card on level " + (lv+1));
+            if (!found) throw new AssertionError("missing key on level " + (lv+1));
         }
-        System.out.println("Green access cards placed in all shipped missions");
+        System.out.println("Era-appropriate keys placed in all shipped missions");
     }
 }

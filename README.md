@@ -6,8 +6,8 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 1. **C3D2/C3B BSP-Portal World Renderer (`PortalRenderer`)**:
    - Adapted from `CovertOps3D-RE`'s BSP-portal engine (`PortalRenderer`, `CustomLevelLoader`, `CustomMaterialSet`, `BSPNode`, `Sector`, `WallDefinition`, `RenderUtils`).
-   - The first four missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level4.c3b`). They contain 158, 152, 127 and 118 traversable cells respectively; each has a 24-unit platform on the route to the far area.
-   - They use the industrial texture palette from `RESOURCE.01` / `FLOORS.01`, plus real door and masked-fence textures from `tex.zip`, rather than copying original level geometry.
+   - The first five missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level5.c3b`). They contain 158, 152, 127, 118 and 164 traversable cells respectively; each has a 24-unit platform on the route to the far area.
+   - The industrial missions use the `RESOURCE.01` / `FLOORS.01` palette; the fifth uses Egyptian stone textures from `tex.zip`. They use door and masked-fence textures rather than copying original level geometry.
 
 
 2. **Software 3D Polygon Renderer Without a Z-Buffer (`PolyRenderer3D`)**:
@@ -25,24 +25,25 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 ## Branch status (2026-11-11)
 
-Four custom missions ship: **The Power Station**, **The Military Base**, **The
-Underground Base**, and **The Pit of Sarcophagus**. Each has a different layout with rooms, corridors and raised
-platforms; the first two also have outdoor yards. Locked doors open by approaching
-them with the matching green or red card. Cards are reset on level load. Gold keys
-are supported for later past-era maps. All doors stay open after activation.
+Five custom missions ship in order: **The Power Station**, **The Military Base**,
+**The Underground Base**, **The Pit of Sarcophagus** and **Dead River**. Each has
+rooms, corridors and raised platforms; the first, second and fifth have outdoor areas.
+The fifth starts the Egyptian era and uses the gold key. Locked doors open by
+approaching with the matching key, and keys reset on level load.
 
 To complete a level, defeat every enemy and press `*`; there is no exit marker.
-Masked fences have true transparent holes and block movement, but not sight or shots.
-Old `procs*.bin` files are not loaded; switches, moving platforms and original
-procedure-driven doors are not implemented.
+Masked fences have transparent holes and block movement, but not sight or shots.
+In mission 4, press `*` near the switch to start the animated fan, then lure the
+weapon-immune Sarcophagus towards it; the wheel also kills a player at its center.
+This is an original simplified encounter inspired by the fan puzzle, **not** a full
+recreation: the multiple original switches, fan suction on the player, toxic drain,
+moving bridge and other original scripted mechanisms are not implemented.
 
-Mission 4 includes the original Sarcophagus model, but its encounter is a **temporary
-ordinary gunfight**, not the original fan-and-switch puzzle. The toxic drain, moving
-bridge and other original scripted mechanics are not implemented.
-
-This is **not yet the complete 16-level campaign**: the remaining 12 missions, later
-eras, missing enemies/weapons and the full story are still outstanding. An automated runtime test traverses one route per current map;
-a complete human playthrough and feature-phone testing have not been performed.
+This is **not yet the complete 16-level campaign**: 11 missions, subsequent eras,
+missing enemies/weapons and the full story are still outstanding. An automated
+runtime test traverses one route per map, and a scripted encounter tests the boss in
+both AI modes. A complete human playthrough and feature-phone testing have not been
+performed.
 
 ## Release Artifacts
 
@@ -99,14 +100,14 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
   unlimited ammo, dry-weapon fallback and the three key pickups.
 - `LevelItemTest` — loads all shipped levels and fails on any pickup whose model id
   has no name or is not active.
-- `KeyPosTest` — the four missions contain usable green-card pickups.
+- `KeyPosTest` — the industrial missions have green cards and the Egyptian mission has a gold key.
 - `PlatformJumpTest` — portal crossings, steps, jumping, landing, falls and ceilings.
 - `test_campaign.py` / `CampaignRouteTest` — cell limits, connectivity, mandatory jumps,
   cell heights and actual movement through all enemy locations with key/door order.
 - `DoorTest` — locked doors, their keys, line of sight, opening, reset and gold-key support.
 - `MaskedWallTest` — real background through holes, collisions, and entity occlusion.
 - `SkyDoorTest` — indoor ceilings stay below the sky at exterior doors at both resolutions.
-- `SarcophagusTest` — model, provisional combat and mission-clearance gate.
+- `SarcophagusTest` — fan animation, switching, weapon immunity, player hazard and boss luring in both AI modes.
 - `WeaponSpritesTest` — checks every weapon sprite at both viewport sizes, alpha,
   clipping and bobbing, source-render comparisons, frame timing and switching.
 
@@ -127,7 +128,7 @@ python3 tools/build_assets.py
 ```
 
 `tools/build_assets.py` rebuilds the models, UI, sounds, industrial materials and
-the four authored C3B levels. To rebuild just the authored maps using the already
+the five authored C3B levels. To rebuild just the authored maps using the already
 committed industrial materials (no `CSM.BIN` needed), run:
 
 ```bash
@@ -373,6 +374,8 @@ The HP and blast values above are the values chosen for this port. They were not
 | 1 | Outdoor yard, access office, service hall and raised catwalk | 158 | 22 / 88 | 6 |
 | 2 | Guard post, outdoor approach, warehouse and cold-storage wing | 152 | 35 / 121 | 8 |
 | 3 | Control room, underground access tunnel and turret/reactor rooms | 127 | 20 / 81 | 8 |
+| 4 | Drain, service room, raised bridge and Sarcophagus arena | 118 | 8 / 37 | 6 |
+| 5 | Dry riverbed, open ruins, key chamber and Egyptian tomb | 164 | 18 / 72 | 8 |
 
 The designs are condensed interpretations, not replicas of the original layouts.
 References include the [Power Station walkthrough](https://chasmtherift.fandom.com/wiki/The_Power_Station),
@@ -380,8 +383,8 @@ the [secrets guide](https://steamcommunity.com/sharedfiles/filedetails/?id=28754
 and the [episode playthrough](https://superadventuresingaming.blogspot.com/2015/11/chasm-rift-ms-dos.html).
 
 Doors are simplified rising sectors: they open on proximity with the correct key and
-stay open. There are no timers, switches, scripted traps, rain, or original boss
-puzzles. The freezer is a room layout, not a simulated temperature effect. The
+stay open. Except for the simplified mission 4 fan encounter, original timers,
+switches, scripted traps, rain and boss puzzles are not reproduced. The freezer is a room layout, not a simulated temperature effect. The
 masked fence is a thin, collision-blocking portal with binary transparent texels;
 it allows sight and projectiles through. Automatic route tests remove enemies before
 walking the path, so they do not replace combat or human playtesting. Performance,
