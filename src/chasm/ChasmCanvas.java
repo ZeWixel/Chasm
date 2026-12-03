@@ -613,34 +613,8 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             }
         }
 
-        // 4b. Collected key cards in the top-right corner of the 3D view
-        drawKeyChips(g, topY + 18);
-
         // 5. Draw Chasm bottom status bar HUD
         drawStatusBar(g, smallFont);
-    }
-
-    /**
-     * Three small colour chips (R/G/B) for the key cards the player carries, in the
-     * top-right corner of the 3D view. Nothing is drawn for keys not collected.
-     */
-    private void drawKeyChips(Graphics g, int y) {
-        int chipW = 9, chipH = 7, gap = 3;
-        int x = scrW - 2 - chipW;
-        if (world.hasBlueKey) {
-            g.setColor(0x2244CC); g.fillRect(x, y, chipW, chipH);
-            g.setColor(0x8899FF); g.drawRect(x, y, chipW - 1, chipH - 1);
-            x -= chipW + gap;
-        }
-        if (world.hasGreenKey) {
-            g.setColor(0x22AA44); g.fillRect(x, y, chipW, chipH);
-            g.setColor(0x99FF99); g.drawRect(x, y, chipW - 1, chipH - 1);
-            x -= chipW + gap;
-        }
-        if (world.hasRedKey) {
-            g.setColor(0xCC2222); g.fillRect(x, y, chipW, chipH);
-            g.setColor(0xFF9999); g.drawRect(x, y, chipW - 1, chipH - 1);
-        }
     }
 
     private void drawStatusBar(Graphics g, Font font) {
@@ -1147,10 +1121,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             case KEY_NUM5: kFire = true; break;
             case KEY_NUM7: world.switchWeapon(-1); break;
             case KEY_NUM9: world.switchWeapon(1); break;
-            case KEY_NUM0:
-                if (world.isSectorClear()) world.interactOrNextLevel();
-                else world.triggerJump();
-                break;
+            case KEY_NUM0: world.triggerJump(); break;
             case KEY_STAR: world.interactOrNextLevel(); break;
             case KEY_POUND: showAutomap = !showAutomap; break;
             default:

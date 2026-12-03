@@ -820,8 +820,8 @@ CHASM_TO_LOCAL_ITEM = {
     27: 18,   # biglife.3o              -> MEGA HEALTH
 }
 
-# Key cards are static 3D objects in the original maps (their own .3O plus an a_code),
-# not item pickups, so they are picked up from the model list instead.
+# Key cards are static 3D objects in the original maps. Recognize and skip them
+# so rebuilding the legacy maps never reintroduces key pickups.
 KEY_ACODE_LOCAL_ITEM = {
     141: 27,  # RedKey   (ACode)
     142: 28,  # GreenKey
@@ -837,7 +837,7 @@ KEY_MODEL_LOCAL_ITEM = {
 
 
 def key_local_item_for(model_name):
-    """Return the local pickup id (27/28/29) for a key .3O, or None.
+    """Identify a key .3O by its legacy id (27/28/29), or return None.
 
     RESOURCE lists the key models as R_CARD.3O / G_CARD.3O / B_CARD.3O, and MAP.05/MAP.06
     use KEY.3O / KEY_1.3O for their red key. Suffixes are ignored so KEY_01 etc. work too.
@@ -928,7 +928,6 @@ def compile_chasm_map_to_c3b(level_idx, map_num, max_cells):
     cell_floor_step = {}
     cell_ceil_low = {}
     raw_items = []
-    raw_keys = []
     raw_props = []
     walls_off = 0x18001
     for gx in range(64):
@@ -960,7 +959,7 @@ def compile_chasm_map_to_c3b(level_idx, map_num, max_cells):
                 if key_item is None:
                     key_item = key_local_item_for(obj_name) or key_local_item_for(mfname)
                 if key_item is not None:
-                    raw_keys.append((key_item, wx0, wy0))
+                    continue  # Key pickups are intentionally absent from the campaign.
                 elif any(s in mfname for s in ("STAI", "S_TAIR", "PYRST", "P_1S", "P_2S", "BOX~", "TABLE")):
                     cell_floor_step[(cx, cy)] = 12
                 elif any(s in mfname for s in ("BALK", "PTL", "POTOL", "AR_0", "DOMED", "SVOD")):
@@ -1189,11 +1188,7 @@ def compile_chasm_map_to_c3b(level_idx, map_num, max_cells):
     def add_item(itype, fx, fy):
         valid_items.append((itype, int((fx - 32.0) * SCALE), int((fy - 32.0) * SCALE)))
 
-    # 1. Keys first: the item cap must never drop one.
-    for itype, fx, fy in raw_keys:
-        add_item(itype, fx, fy)
-
-    # 2. Then the first real instance of every essential pickup (all five weapons,
+    # First, take the first real instance of every essential pickup (all five weapons,
     #    health, armour, helmet, mega health, ammo), so a level is always playable with
     #    the full arsenal even when its 40+ medkits/ammo boxes would fill the cap.
     essential_items = [22, 23, 24, 25, 26, 17, 19, 21, 18, 20]

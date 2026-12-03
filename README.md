@@ -28,11 +28,15 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 pickups, props, projectiles), the weapon/pickup system and the HUD. The **doors, gates,
 switches, locked exits, moving platforms, rotating parts and lights** described further
 down are *not wired into `GameWorld` in this branch*: `tools/build_assets.py` still writes
-`res/levels/procs*.bin`, but nothing loads them, and the key cards are currently pure
-pickups (they set `has*Key` for the HUD, they do not open anything). Read the Doors,
-Gates, Panels, Switches and Moving platforms sections as compiler/design notes.
-Only three levels ship: `level1.c3b` (MAP.01), `level2.c3b` (MAP.05), `level3.c3b`
-(MAP.06); the legacy level 4 is not built by `build_all_levels()`.
+`res/levels/procs*.bin`, but nothing loads them. The legacy key pickups have been
+removed. Read the Doors, Gates, Panels, Switches and Moving platforms sections as
+compiler/design notes, not implemented gameplay.
+Only three legacy, map-derived levels ship: `level1.c3b` (MAP.01), `level2.c3b`
+(MAP.05), `level3.c3b` (MAP.06). The requested 16 custom levels, 256-cell limit,
+full story and bosses are **not implemented**. These legacy maps use a 1024-cell
+compiler limit and do not yet demonstrate mandatory platforming. The jump now works
+across height-changing sector portals, but the new campaign still needs design and
+end-to-end playthrough testing.
 
 ## Release Artifacts
 
@@ -84,13 +88,13 @@ build.
 Builds the suite and runs the headless regression tests in `tests/chasm` against
 `releases/ChasmTheRift.jar` (J2ME stubs on the classpath, no device needed):
 
-- `PickupTest` — 85 checks of the pickup table: each model id's effect, its HUD name and
+- `PickupTest` — 81 checks of the pickup table: each model id's effect, its HUD name and
   its `GOT …` message, heal/armour caps, ammo limits, weapon switching, the rifle's
-  unlimited ammo, dry-weapon fallback and key flags.
+  unlimited ammo, dry-weapon fallback and rejection of legacy key IDs.
 - `LevelItemTest` — loads all three shipped levels and fails on any pickup whose model id
   has no name or is not active.
-- `KeyPosTest` — every level must contain its key card, in a real sector, with the
-  expected model id (level 1 green 28; levels 2–3 red 27).
+- `KeyPosTest` — shipped sidecars and loaded levels contain no key pickups.
+- `PlatformJumpTest` — portal crossings, steps, jumping, landing, falls and ceilings.
 - `WeaponSpritesTest` — checks every weapon sprite at both viewport sizes, alpha,
   clipping and bobbing, source-render comparisons, frame timing and switching.
 
@@ -116,8 +120,8 @@ python3 tools/build_assets.py
 `[OK] Level …` line per map and `[SUCCESS]` at the end. Paths are absolute
 (`ROOT_DIR = /home/user/Chasm`, `CSM_BIN = /tmp/ChasmTheRift/CSM.BIN`) — adjust the three
 constants at the top if your checkout lives elsewhere. Models are packed in a fixed order
-(0–10 monsters, 11–16 weapons in hand, 17–29 pickups, 30–35 props/projectiles); the pickup
-order must match the constants in `GameWorld` (`ITEM_MEDKIT = 17` … `ITEM_KEY_BLUE = 29`).
+(0–10 monsters, 11–16 weapons in hand, 17–26 pickups, 27–29 unused legacy key models,
+30–35 props/projectiles); the pickup order must match `GameWorld` constants.
 
 
 ## Controls (keypad)
@@ -131,12 +135,12 @@ order must match the constants in `GameWorld` (`ITEM_MEDKIT = 17` … `ITEM_KEY_
 | 7 / 9 | Previous / next weapon (only owned weapons are selectable) |
 | * | Use / next level once the sector is clear |
 | # | Level map (automap) toggle; the player is a triangle pointing where you face |
-| 0 | Jump; when the sector is clear it also starts the next level |
+| 0 | Jump (including after clearing a level) |
 | Left soft key | Pause menu |
 
 The main menu's **CONTROLS & HELP** entry shows the same table on the device.
 
-## Pickups, weapons and keys
+## Pickups and weapons
 
 This is the table the port enforces since 2026-11-11. A pickup is one model in
 `res/models.bin`; **the model id alone decides the 3D model, the effect and the HUD
@@ -155,14 +159,11 @@ message**, so the three can no longer disagree (the old bug: the `ARMOR3.3O` mod
 | 24 | `WDISK.3O` | BLADEGUN | Grants slot 4 +20 discs |
 | 25 | `WCROSS.3O` | LASER CROSSBOW | Grants slot 5 +20 bolts |
 | 26 | `W_GR.3O` | GRENADER | Grants slot 6 +5 grenades |
-| 27 | `R_CARD.3O` | RED KEY | Sets the red key flag |
-| 28 | `G_CARD.3O` | GREEN KEY | Sets the green key flag |
-| 29 | `B_CARD.3O` | BLUE KEY | Sets the blue key flag |
 
 The effects are the `ACode` values of the original `CHASM.INF` `[3D_OBJECTS]` table
-(102 life, 120 big life, 128 armour, 124 helmet, 141/142/143 keys, weapon pickups 2..6).
+(102 life, 120 big life, 128 armour, 124 helmet, weapon pickups 2..6).
 A pickup that cannot be used (medkit at full health, weapon already at its ammo cap,
-ammo pack with nothing to refill, key already held) stays on the floor.
+ammo pack with nothing to refill) stays on the floor.
 
 **Weapons** use the original Chasm order; the HUD shows the name of the slot in hand:
 
@@ -178,14 +179,8 @@ ammo pack with nothing to refill, key already held) stays on the floor.
 The player starts with the rifle only, as in Chasm (armour 0, no keys). If a weapon runs
 dry the game switches back to the rifle instead of inventing ammo. An ammo pack adds
 10 shells / 10 Volcano rounds / 20 discs / 10 bolts / 5 grenades to each owned weapon
-(`CHASM.INF` `DAm`). The map compiler writes `models.bin` pickups 17..29 in exactly this
-order and maps the original item ids (`map texture 131..162`) to them; key cards are
-static `.3O` models with `ACode` 141/142/143 and are compiled into the item list first,
-so the 48-item cap can never drop a key. In the shipped data level 1 has the green key
-(`G_CARD.3O`, `MAP.01`), and levels 2–3 have the red key (`KEY.3O`, `MAP.05`/`MAP.06`).
-
-The HUD shows collected keys as small red/green/blue chips under the message banner in
-the top-right corner of the 3D view.
+(`CHASM.INF` `DAm`). The map compiler writes item models 17..26; legacy key IDs
+27..29 are discarded by the compiler and loader, and have no gameplay effect.
 
 ## HUD and developer mode
 
@@ -347,7 +342,10 @@ Barrels are prop model 30 (`BAREL1.3O`), one per `BAREL` object on the map. They
 
 The HP and blast values above are the values chosen for this port. They were not read from the original data. The blast uses the damage formula of the Chasm-Reverse engine (`DoExplosionDamage`), but its constants are not extracted from `CSM.BIN`. `GameWorld.BARREL_HP`, `BARREL_BLAST_DAMAGE` and `BARREL_BLAST_RADIUS` hold them.
 
-## Doors, gates, switches and keys
+## Doors, gates, switches and keys (historical design notes, not implemented)
+
+The descriptions in this section do not reflect current gameplay. The shipped build has
+no functional doors, keys or exit triggers; `*` advances after all enemies are defeated.
 
 There is no use key. Doors, gates, switches and the exit work on touch, as in the original game. `tools/build_assets.py` compiles each map's `PROCESS.XX` (parsed by `tools/parse_process.py`, including the `#links` section) into `res/levels/procs{N}.bin`.
 

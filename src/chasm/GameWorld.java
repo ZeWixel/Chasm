@@ -125,7 +125,7 @@ public final class GameWorld {
     //   21 BAG.3O (ammo backpack) 22 W_RIFLE.3O (super shotgun pickup)
     //   23 W_VCANO.3O (Volcano)   24 WDISK.3O (BladeGun)
     //   25 WCROSS.3O (crossbow)   26 W_GR.3O (Grenader)
-    //   27 R_CARD.3O  28 G_CARD.3O  29 B_CARD.3O (keys)
+    // Slots 27..29 are legacy key models and are not used in the campaign.
     // The effects are the original CHASM.INF [3D_OBJECTS] a_codes (see README.md).
     public static final int ITEM_FIRST       = 17;
     public static final int ITEM_MEDKIT      = 17;
@@ -141,7 +141,7 @@ public final class GameWorld {
     public static final int ITEM_KEY_RED     = 27;
     public static final int ITEM_KEY_GREEN   = 28;
     public static final int ITEM_KEY_BLUE    = 29;
-    public static final int ITEM_LAST        = 29;
+    public static final int ITEM_LAST        = 26;
 
     public static final int NOMINAL_HEALTH = 100;
     public static final int MAX_HEALTH     = 200;
@@ -160,9 +160,6 @@ public final class GameWorld {
         ITEM_NAMES[ITEM_W_BLADEGUN]  = "BLADEGUN";
         ITEM_NAMES[ITEM_W_CROSSBOW]  = "LASER CROSSBOW";
         ITEM_NAMES[ITEM_W_GRENADER]  = "GRENADER";
-        ITEM_NAMES[ITEM_KEY_RED]     = "RED KEY";
-        ITEM_NAMES[ITEM_KEY_GREEN]   = "GREEN KEY";
-        ITEM_NAMES[ITEM_KEY_BLUE]    = "BLUE KEY";
     }
 
     // Открытый текст: переопределяет хардкод если есть res/open/texts/strings.txt
@@ -219,11 +216,6 @@ public final class GameWorld {
     public int curWeapon = 0;
     public final boolean[] weaponOwned = new boolean[6];
     public final int[] ammo = new int[6];
-
-    // ==================== Key cards (models 27/28/29) ====================
-    public boolean hasRedKey = false;
-    public boolean hasGreenKey = false;
-    public boolean hasBlueKey = false;
 
     public int weaponCooldown = 0;
     public int weaponAnimTick = 0;
@@ -366,9 +358,6 @@ public final class GameWorld {
             weaponOwned[i] = (i == 0);
             ammo[i] = 0;
         }
-        hasRedKey = false;
-        hasGreenKey = false;
-        hasBlueKey = false;
         limbsSevered = 0;
         monstersKilled = 0;
     }
@@ -493,6 +482,8 @@ public final class GameWorld {
         this.weaponCooldown = 0;
         this.weaponAnimTick = 0;
         this.weaponAnimationSlot = -1;
+        this.jumpOffset = 0;
+        this.jumpVel = 0;
 
         String c3bPath = "/levels/level" + (levelIndex + 1) + ".c3b";
         CustomLevelLoader.load(c3bPath, false, this);
@@ -562,27 +553,22 @@ public final class GameWorld {
                 monDetourTicks[i] = 0;
             }
 
-            // Items: >H count, then >Bhh (modelId 17..29, ix, iz)
+            // Ignore legacy keys and invalid ids even in older sidecars; compact
+            // valid items so they do not consume one of the 48 available slots.
             int iCount = dis.readUnsignedShort();
-            this.itemCount = iCount < MAX_ITEMS ? iCount : MAX_ITEMS;
+            this.itemCount = 0;
             for (int i = 0; i < iCount; i++) {
                 int modelId = dis.readUnsignedByte();
                 int xUnits = dis.readShort();
                 int zUnits = dis.readShort();
-                if (i >= MAX_ITEMS) continue;
-
-                // Do not substitute a random model for a bad id: that used to turn one
-                // pickup into a different item. An id outside 17..29 is not a pickup.
-                if (modelId < ITEM_FIRST || modelId > ITEM_LAST) {
-                    itemActive[i] = false;
-                    continue;
-                }
-                itemActive[i] = true;
-                itemType[i] = modelId - ITEM_FIRST;
-                itemModelId[i] = modelId;
-                itemX[i] = xUnits << 16;
-                itemZ[i] = zUnits << 16;
-                itemSector[i] = getSectorAtPoint(itemX[i], itemZ[i]);
+                if (modelId < ITEM_FIRST || modelId > ITEM_LAST || itemCount >= MAX_ITEMS) continue;
+                int slot = itemCount++;
+                itemActive[slot] = true;
+                itemType[slot] = modelId - ITEM_FIRST;
+                itemModelId[slot] = modelId;
+                itemX[slot] = xUnits << 16;
+                itemZ[slot] = zUnits << 16;
+                itemSector[slot] = getSectorAtPoint(itemX[slot], itemZ[slot]);
             }
 
             // Props: >H count, then >BhhB (modelId 30..32, px, pz, pang)
@@ -933,13 +919,15 @@ public final class GameWorld {
         int proposedZ = playerBody.z + dz;
 
         SectorData curSector = getSectorDataAtPoint(playerBody.x, playerBody.z);
+        int oldFloor = curSector != null ? curSector.floorHeight << 16 : 0;
+        int feetHeight = oldFloor + jumpOffset;
         collisionTestPoint.x = proposedX;
         collisionTestPoint.y = proposedZ;
 
         if (wallDefinitions != null) {
             for (int i = 0; i < wallDefinitions.length; i++) {
                 WallDefinition wall = wallDefinitions[i];
-                if (wall.isCollidable() || CollisionSystem.isWallPassableForSector(curSector, wall)) {
+                if (CollisionSystem.isWallBlockingPlayer(curSector, wall, feetHeight)) {
                     CollisionSystem.resolveWallCollision(collisionTestPoint, wall, vertices);
                 }
             }
@@ -982,6 +970,15 @@ public final class GameWorld {
 
         playerBody.x = collisionTestPoint.x;
         playerBody.z = collisionTestPoint.y;
+        SectorData landedSector = getSectorDataAtPoint(playerBody.x, playerBody.z);
+        int newFloor = landedSector != null ? landedSector.floorHeight << 16 : oldFloor;
+        if (newFloor != oldFloor) {
+            // Keep feet at the same world height while crossing a portal. Walking
+            // up a low step snaps to its surface; stepping down starts a fall.
+            if (feetHeight < newFloor) feetHeight = newFloor;
+            jumpOffset = feetHeight - newFloor;
+            if (jumpOffset == 0 && jumpVel < 0) jumpVel = 0;
+        }
         walkBobPhase = MathUtils.wrapAngle(walkBobPhase + 26000);
 
         checkItemPickups();
@@ -1054,18 +1051,6 @@ public final class GameWorld {
             case ITEM_W_GRENADER:
                 // ACode 6 -> Grenader, Start 5.
                 if (!pickupWeapon(5, 5)) return false;
-                break;
-            case ITEM_KEY_RED:
-                if (hasRedKey) return false;
-                hasRedKey = true;
-                break;
-            case ITEM_KEY_GREEN:
-                if (hasGreenKey) return false;
-                hasGreenKey = true;
-                break;
-            case ITEM_KEY_BLUE:
-                if (hasBlueKey) return false;
-                hasBlueKey = true;
                 break;
             default:
                 // 30.. are props/effects, not pickups; leave the entity alone.
@@ -1411,7 +1396,7 @@ public final class GameWorld {
                 return;
             }
         }
-        setMessage(TextTable.get("HUD_SECTOR_CLEAR", "SECTOR CLEAR! PRESS 0 FOR NEXT LEVEL"), 90);
+        setMessage(TextTable.get("HUD_SECTOR_CLEAR", "SECTOR CLEAR! PRESS * FOR NEXT LEVEL"), 90);
     }
 
     public boolean isSectorClear() {
@@ -1437,7 +1422,7 @@ public final class GameWorld {
     /** '0' key: jump. */
     public void triggerJump() {
         if (jumpOffset == 0 && jumpVel == 0) {
-            jumpVel = 3 << 16;
+            jumpVel = 4 << 16;
         }
     }
 
@@ -1445,6 +1430,15 @@ public final class GameWorld {
         if (jumpOffset == 0 && jumpVel == 0) return;
         jumpOffset += jumpVel;
         jumpVel -= 1 << 14; // gravity 0.25 units/tick^2
+        SectorData sector = getSectorDataAtPoint(playerBody.x, playerBody.z);
+        if (sector != null) {
+            int headroom = (sector.ceilingHeight - sector.floorHeight - MIN_CEILING_CLEARANCE) << 16;
+            if (headroom < 0) headroom = 0;
+            if (jumpOffset > headroom) {
+                jumpOffset = headroom;
+                if (jumpVel > 0) jumpVel = 0;
+            }
+        }
         if (jumpOffset <= 0) {
             jumpOffset = 0;
             jumpVel = 0;
@@ -1463,7 +1457,7 @@ public final class GameWorld {
         if (muzzleFlashTimer > 0) muzzleFlashTimer--;
         if (damageFlashTimer > 0) damageFlashTimer--;
         if (hudMessageTimer > 0) {
-            // Loop SECTOR CLEAR message until player presses 0: keep timer refreshed
+            // Loop SECTOR CLEAR message until player presses *: keep timer refreshed
             if (hudMessage != null && hudMessage.indexOf("SECTOR CLEAR") >= 0) {
                 if (hudMessageTimer < 10) hudMessageTimer = 90;
                 else hudMessageTimer--;

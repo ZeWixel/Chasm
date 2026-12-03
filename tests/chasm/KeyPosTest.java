@@ -1,37 +1,33 @@
 package chasm;
 
-/**
- * Regression test: every shipped level must contain its key card, in a real sector,
- * with the expected model id (1 = green G_CARD, 2/3 = red KEY).
- * The key model id is what GameWorld uses for the HUD name, the effect and the mesh.
- */
+import java.io.DataInputStream;
+
+/** Verify both the shipped sidecars and the loaded levels contain no key pickups. */
 public final class KeyPosTest {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         GameWorld w = new GameWorld();
-        int[] expected = { GameWorld.ITEM_KEY_GREEN, GameWorld.ITEM_KEY_RED, GameWorld.ITEM_KEY_RED };
-        boolean ok = true;
         for (int lv = 0; lv < GameWorld.NUM_LEVELS; lv++) {
-            w.resetInventory();
+            DataInputStream in = new DataInputStream(KeyPosTest.class.getResourceAsStream(
+                    "/levels/entities" + (lv + 1) + ".bin"));
+            for (int j = 0; j < 5; j++) in.readShort();
+            int monsters = in.readUnsignedShort();
+            for (int j = 0; j < monsters; j++) {
+                in.readUnsignedByte(); in.readShort(); in.readShort(); in.readUnsignedByte();
+            }
+            int items = in.readUnsignedShort();
+            for (int i = 0; i < items; i++) {
+                int id = in.readUnsignedByte(); in.readShort(); in.readShort();
+                if (id >= GameWorld.ITEM_KEY_RED && id <= GameWorld.ITEM_KEY_BLUE)
+                    throw new AssertionError("key in sidecar for level " + (lv + 1));
+            }
+            in.close();
             w.loadLevel(lv);
-            int keys = 0;
             for (int i = 0; i < w.itemCount; i++) {
                 int id = w.itemModelId[i];
-                if (id < GameWorld.ITEM_KEY_RED || id > GameWorld.ITEM_KEY_BLUE) continue;
-                keys++;
-                Sector s = w.itemSector[i];
-                boolean good = (s != null) && (id == expected[lv]);
-                System.out.println("level " + (lv + 1) + " key model " + id + " name "
-                        + GameWorld.ITEM_NAMES[id] + " at " + (w.itemX[i] >> 16) + ","
-                        + (w.itemZ[i] >> 16) + " sector=" + (s != null ? "found" : "null")
-                        + (good ? "" : " <-- WRONG"));
-                if (!good) ok = false;
-            }
-            if (keys == 0) {
-                System.out.println("level " + (lv + 1) + ": NO KEY <-- WRONG");
-                ok = false;
+                if (id >= GameWorld.ITEM_KEY_RED && id <= GameWorld.ITEM_KEY_BLUE)
+                    throw new AssertionError("key loaded on level " + (lv + 1));
             }
         }
-        System.out.println(ok ? "key cards valid" : "KEY CARDS INVALID");
-        if (!ok) System.exit(1);
+        System.out.println("No key pickups in sidecars or loaded levels");
     }
 }
