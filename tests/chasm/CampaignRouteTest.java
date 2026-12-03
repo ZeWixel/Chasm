@@ -29,15 +29,11 @@ public final class CampaignRouteTest {
             int len = Integer.parseInt(in.readLine()); int[][] route = new int[len][];
             for(int i=0;i<len;i++) route[i]=line(in);
             require(w.playerBody.x==coord(route[0][0]) && w.playerBody.z==coord(route[0][1]), "wrong spawn");
-            require(w.exitX==coord(route[len-1][0]) && w.exitZ==coord(route[len-1][1]), "wrong exit");
             require(w.monCount>0, "no enemies");
             w.interactOrNextLevel(); require(!w.levelCompleted, "exit bypass with enemies alive");
-            int startX=w.playerBody.x, startZ=w.playerBody.z;
-            w.playerBody.x=w.exitX; w.playerBody.z=w.exitZ; w.updateTick();
-            require(!w.levelCompleted, "exit touched while enemies are alive");
-            w.playerBody.x=startX; w.playerBody.z=startZ;
             for(int i=0;i<w.monCount;i++) w.monState[i]=GameWorld.MSTATE_DEAD;
-            w.interactOrNextLevel(); require(!w.levelCompleted, "exit bypass after clearing");
+            // Killing enemies alone must not automatically end the level.
+            w.updateTick(); require(!w.levelCompleted, "level ended without pressing *");
             w.playerBody.rotation=0;
             boolean jumped = false;
             for(int p=1;p<len;p++) {
@@ -68,7 +64,9 @@ public final class CampaignRouteTest {
                 }
             }
             require(jumped, "no mandatory jump in route");
-            require(w.levelCompleted, "exit did not complete level");
+            require(!w.levelCompleted, "level completed without pressing *");
+            w.interactOrNextLevel();
+            require(w.levelCompleted, "* did not complete cleared level");
             System.out.println("Level " + (lv+1) + ": all " + n + " cell heights and " + len + " route cells verified by runtime movement");
         }
         in.close();

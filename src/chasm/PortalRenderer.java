@@ -603,6 +603,69 @@ public class PortalRenderer {
         }
     }
 
+    /** Draw a masked middle texture over the already-rendered far geometry.
+     * The portal clip is left intact; transparent texels retain the actual world
+     * or entity behind them, not the sky colour. Called in back-to-front order. */
+    static boolean drawMaskedWalls = true;
+
+    private static void renderMaskedFence(WallSegment segment, Point2D[] transformedVertices, int cameraY) {
+        WallDefinition wall = segment.wallDefinition;
+        if (!drawMaskedWalls || wall.disabled || !wall.isMaskedFence() || wall.backSurface == null) return;
+        WallSurface front = segment.isFrontFacing ? wall.frontSurface : wall.backSurface;
+        WallSurface back = segment.isFrontFacing ? wall.backSurface : wall.frontSurface;
+        SectorData a = front.linkedSector, b = back.linkedSector;
+        int top = Math.min(a.ceilingHeight, b.ceilingHeight);
+        int bottom = Math.max(a.floorHeight, b.floorHeight);
+        if (top <= bottom) return;
+        int relativeTop = -cameraY + (-top << 16);
+        int relativeBottom = -cameraY + (-bottom << 16);
+        if (!clipAndProjectWallSegment(transformedVertices[segment.startVertexIndex & 0xFFFF],
+                transformedVertices[segment.endVertexIndex & 0xFFFF], relativeTop, relativeBottom,
+                segment.textureOffset & 0xFFFF)) return;
+        int sx = (clippedWallStart.x + HALF_VIEWPORT_WIDTH_FP) >> 16;
+        int ex = (clippedWallEnd.x + HALF_VIEWPORT_WIDTH_FP) >> 16;
+        if (sx >= VIEWPORT_WIDTH || ex < 0 || ex < sx) return;
+        int ty0 = (projectedCeilingStart + HALF_VIEWPORT_HEIGHT_FP) >> 16;
+        int ty1 = (projectedCeilingEnd + HALF_VIEWPORT_HEIGHT_FP) >> 16;
+        int by0 = (projectedFloorStart + HALF_VIEWPORT_HEIGHT_FP) >> 16;
+        int by1 = (projectedFloorEnd + HALF_VIEWPORT_HEIGHT_FP) >> 16;
+        int count = ex - sx + 1;
+        int tstep = ((ty1 - ty0) << 16) / count;
+        int bstep = ((by1 - by0) << 16) / count;
+        int from = Math.max(0, sx), to = Math.min(MAX_VIEWPORT_X, ex);
+        int ty = (ty0 << 16) + (from-sx)*tstep + FP_HALF;
+        int by = (by0 << 16) + (from-sx)*bstep + FP_HALF;
+        Texture tex = LevelLoader.getTexture(front.mainTextureId);
+        int startDepth = clippedWallStart.y, endDepth = clippedWallEnd.y;
+        long range = (long)startDepth - endDepth;
+        long denominator = ((long)count << 16) * endDepth;
+        int startU = clippedTextureStartU + ((front.textureOffsetX & 0xFFFF) << 16);
+        int rangeU = clippedTextureEndU - clippedTextureStartU;
+        for (int x = from; x <= to; x++, ty += tstep, by += bstep) {
+            int y0 = ty >> 16, y1 = by >> 16;
+            if (y1 <= y0 || Sector.floorClip[x] >= Sector.ceilingClip[x]) continue;
+            long off = (long)(x - sx) << 16;
+            long divisor = (denominator + off * range) >> 16;
+            if (divisor == 0) continue;
+            int u = (int)(((long)startDepth * off) / divisor);
+            int texX = (int)(((long)u * rangeU >> 16) + startU) >> 16;
+            int depthFactor = (int)((long)startDepth - (range >> 16) * u) >> 22;
+            int light = a.getLightLevel() - depthFactor;
+            if (light < 0) light = 0; else if (light > 15) light = 15;
+            int[] palette = tex.colorPalettes[light];
+            byte[] column = tex.getPixelRowFast(texX);
+            int lo = Math.max(y0, Math.max(0, Sector.floorClip[x]));
+            int hi = Math.min(y1, Math.min(MAX_VIEWPORT_Y, Sector.ceilingClip[x]));
+            int vStep = ((top - bottom - 1) << 16) / (y1-y0);
+            int v = (lo-y0)*vStep + ((front.textureOffsetY & (tex.height-1)) << 16);
+            for (int y = lo; y <= hi; y++, v += vStep) {
+                int packed = column[(v >> 16) & (tex.height-1)];
+                int color = (texX & 1) == 0 ? (packed >> 4) & 15 : packed & 15;
+                if ((tex.transparentMask & (1 << color)) == 0) screenBuffer[y*VIEWPORT_WIDTH+x] = palette[color];
+            }
+        }
+    }
+
     /**
      * Renders all dynamic objects (sprites) within a sector.
      *
@@ -723,6 +786,11 @@ public class PortalRenderer {
             System.arraycopy(ceilingClipHistory[sectorIndex], 0,
                     Sector.ceilingClip, 0, VIEWPORT_WIDTH);
 
+            // Far entities are already drawn. Paint this sector's fences over
+            // them, then paint nearer entities over the fence.
+            WallSegment[] sectorWalls = currentSector.walls;
+            for (int i = 0; i < sectorWalls.length; i++)
+                renderMaskedFence(sectorWalls[i], transformedVertices, playerY);
             renderDynamicObjects(currentSector, playerX, playerY, playerZ,
                     (long)sinAngle, (long)cosAngle);
         }

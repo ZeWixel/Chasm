@@ -84,7 +84,7 @@ public final class CollisionSystem {
      * Check the whole body against the lower of the two ceilings.
      */
     static boolean isWallBlockingPlayer(SectorData current, WallDefinition wall, int feetHeight) {
-        if (wall.isCollidable()) return true;
+        if (wall.isCollidable() || wall.isMaskedFence()) return true;
         if (wall.frontSurface == null || wall.backSurface == null || current == null) return true;
         SectorData a = wall.frontSurface.linkedSector, b = wall.backSurface.linkedSector;
         if (a == null || b == null) return true;
@@ -102,6 +102,8 @@ public final class CollisionSystem {
         SectorData backSector = wall.backSurface.linkedSector;
         SectorData frontSector = wall.frontSurface.linkedSector;
 
+        if ((GameWorld.isDoorSector(backSector) && backSector.ceilingHeight - backSector.floorHeight < MIN_CEILING_CLEARANCE)
+                || (GameWorld.isDoorSector(frontSector) && frontSector.ceilingHeight - frontSector.floorHeight < MIN_CEILING_CLEARANCE)) return true;
         if (backSector.ceilingHeight - backSector.floorHeight <= 0) return true;
         if (frontSector.ceilingHeight - frontSector.floorHeight <= 0) return true;
 

@@ -120,6 +120,10 @@ public final class RenderProfileTest {
             }
         }
         w.muzzleFlashTimer = 0;
+        // Aim at a known living model; spawn layouts need not face an enemy.
+        w.playerBody.x = w.monX[0];
+        w.playerBody.z = w.monZ[0] - (50 << 16);
+        w.playerBody.rotation = 0;
         PortalRenderer.skipEmptyPortalTextureMath = true;
         PortalRenderer.earlyWallFrustumReject = true;
         for (int pass = 0; pass < 4; pass++) {

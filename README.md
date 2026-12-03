@@ -6,8 +6,8 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 1. **C3D2/C3B BSP-Portal World Renderer (`PortalRenderer`)**:
    - Adapted from `CovertOps3D-RE`'s BSP-portal engine (`PortalRenderer`, `CustomLevelLoader`, `CustomMaterialSet`, `BSPNode`, `Sector`, `WallDefinition`, `RenderUtils`).
-   - The first three missions are independently authored 15×15 grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level3.c3b`). They contain 145, 137 and 135 traversable cells respectively; each has a mandatory 24-unit jump.
-   - They reuse the shipped industrial texture palette from `RESOURCE.01` / `FLOORS.01`, rather than copying any original level geometry. Texture BMP4s are shared under `/res/textures/custom/shared/`.
+   - The first three missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level3.c3b`). They contain 158, 152 and 127 traversable cells respectively; each has a 24-unit platform on the route to the far area.
+   - They use the industrial texture palette from `RESOURCE.01` / `FLOORS.01`, plus real door and masked-fence textures from `tex.zip`, rather than copying original level geometry.
 
 
 2. **Software 3D Polygon Renderer Without a Z-Buffer (`PolyRenderer3D`)**:
@@ -25,16 +25,16 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 ## Branch status (2026-11-11)
 
-`src/chasm` contains the renderer, the C3B levels, the 3D entities (monsters, limbs,
-pickups, props, projectiles), the weapon/pickup system and the HUD. The **doors, gates,
-switches, locked exits, moving platforms, rotating parts and lights** described further
-are *not wired into `GameWorld` in this branch*. Old `res/levels/procs*.bin` files are
-not loaded. The legacy key pickups have been removed.
 Three custom missions ship: **The Power Station**, **The Military Base**, and **The
-Underground Base**. The grids are under 256 traversable cells, contain no key pickups,
-and require a jump on the route to the exit. Defeat every enemy and touch the gold
-marker on the automap (`#`) to proceed; `*` displays an exit hint. The three missions
-use the currently available industrial enemies, textures and weapons.
+Underground Base**. Each has a different layout with rooms, corridors and raised
+platforms; the first two also have outdoor yards. Locked doors open by approaching
+them with the matching green or red card. Cards are reset on level load. Gold keys
+are supported for later past-era maps. All doors stay open after activation.
+
+To complete a level, defeat every enemy and press `*`; there is no exit marker.
+Masked fences have true transparent holes and block movement, but not sight or shots.
+Old `procs*.bin` files are not loaded; switches, moving platforms and original
+procedure-driven doors are not implemented.
 
 This is **not yet the complete 16-level campaign**: the boss for the first episode,
 the remaining 13 missions, later eras, missing enemies/weapons and the full story are
@@ -91,15 +91,17 @@ build.
 Builds the suite and runs the headless regression tests in `tests/chasm` against
 `releases/ChasmTheRift.jar` (J2ME stubs on the classpath, no device needed):
 
-- `PickupTest` — 81 checks of the pickup table: each model id's effect, its HUD name and
+- `PickupTest` — 85 checks of the pickup table: each model id's effect, its HUD name and
   its `GOT …` message, heal/armour caps, ammo limits, weapon switching, the rifle's
-  unlimited ammo, dry-weapon fallback and rejection of legacy key IDs.
+  unlimited ammo, dry-weapon fallback and the three key pickups.
 - `LevelItemTest` — loads all three shipped levels and fails on any pickup whose model id
   has no name or is not active.
-- `KeyPosTest` — shipped sidecars and loaded levels contain no key pickups.
+- `KeyPosTest` — the three missions contain usable green-card pickups.
 - `PlatformJumpTest` — portal crossings, steps, jumping, landing, falls and ceilings.
 - `test_campaign.py` / `CampaignRouteTest` — cell limits, connectivity, mandatory jumps,
-  cell heights and actual movement from spawn to exit in every current mission.
+  cell heights and actual movement through all enemy locations with key/door order.
+- `DoorTest` — locked doors, their keys, line of sight, opening, reset and gold-key support.
+- `MaskedWallTest` — real background through holes, collisions, and entity occlusion.
 - `WeaponSpritesTest` — checks every weapon sprite at both viewport sizes, alpha,
   clipping and bobbing, source-render comparisons, frame timing and switching.
 
@@ -130,12 +132,12 @@ python3 tools/build_campaign.py
 `C3D2_SCRIPTS` may point to the compiler's `scripts` directory; the default is
 `/tmp/CovertOps3D-RE/scripts`. Map source and placements are in
 `tools/campaign/levels.json`. Validation rejects disconnected cells, maps over 256
-cells, keys and exits reachable without jumping. `tools/build_assets.py` itself
+cells, inaccessible key/door sequences and an objective reachable without jumping. `tools/build_assets.py` itself
 still uses absolute paths (`ROOT_DIR = /home/user/Chasm`,
 `CSM_BIN = /tmp/ChasmTheRift/CSM.BIN`); adjust them for other checkouts.
 
 Models are packed in a fixed order: 0–10 monsters, 11–16 weapons in hand, 17–26
-pickups, 27–29 unused legacy key models, 30–35 props/projectiles. Old `procs*.bin`
+pickups, 27–29 red/green/gold keys, 30–35 props/projectiles, 36 cargo crate. Old `procs*.bin`
 files are not loaded or used by the custom maps.
 
 ## Controls (keypad)
@@ -147,7 +149,7 @@ files are not loaded or used by the custom maps.
 | 1 / 3 | Strafe left / right |
 | 5 | Fire |
 | 7 / 9 | Previous / next weapon (only owned weapons are selectable) |
-| * | Show the current exit hint |
+| * | Advance after all enemies are defeated |
 | # | Level map (automap) toggle; the player is a triangle pointing where you face |
 | 0 | Jump (including after clearing a level) |
 | Left soft key | Pause menu |
@@ -173,6 +175,9 @@ message**, so the three can no longer disagree (the old bug: the `ARMOR3.3O` mod
 | 24 | `WDISK.3O` | BLADEGUN | Grants slot 4 +20 discs |
 | 25 | `WCROSS.3O` | LASER CROSSBOW | Grants slot 5 +20 bolts |
 | 26 | `W_GR.3O` | GRENADER | Grants slot 6 +5 grenades |
+| 27 | `R_CARD.3O` | RED CARD | Opens red-card doors |
+| 28 | `G_CARD.3O` | GREEN CARD | Opens green-card doors |
+| 29 | `KEY.3O` | GOLD KEY | Opens gold-key doors in future past-era missions |
 
 The effects are the `ACode` values of the original `CHASM.INF` `[3D_OBJECTS]` table
 (102 life, 120 big life, 128 armour, 124 helmet, weapon pickups 2..6).
@@ -193,8 +198,8 @@ ammo pack with nothing to refill) stays on the floor.
 The player starts with the rifle only, as in Chasm (armour 0, no keys). If a weapon runs
 dry the game switches back to the rifle instead of inventing ammo. An ammo pack adds
 10 shells / 10 Volcano rounds / 20 discs / 10 bolts / 5 grenades to each owned weapon
-(`CHASM.INF` `DAm`). The map compiler writes item models 17..26; legacy key IDs
-27..29 are discarded by the compiler and loader, and have no gameplay effect.
+(`CHASM.INF` `DAm`). Cards and the gold key are level-local and are cleared when a
+new level loads. Collected keys are shown as coloured chips in the HUD.
 
 ## HUD and developer mode
 
@@ -358,16 +363,21 @@ The HP and blast values above are the values chosen for this port. They were not
 
 ## Levels and known limitations
 
-| Mission | Authored map | Traversable cells | Sectors / walls | Enemies |
+| Mission | Authored layout | Cells | Sectors / walls | Enemies |
 |---|---|---:|---:|---:|
-| 1 | The Power Station | 145 | 20 / 80 | 6 |
-| 2 | The Military Base | 137 | 20 / 89 | 7 |
-| 3 | The Underground Base | 135 | 21 / 96 | 8 |
+| 1 | Outdoor yard, access office, service hall and raised catwalk | 158 | 22 / 88 | 6 |
+| 2 | Guard post, outdoor approach, warehouse and cold-storage wing | 152 | 35 / 121 | 8 |
+| 3 | Control room, underground access tunnel and turret/reactor rooms | 127 | 20 / 81 | 8 |
 
-These maps are interpretations, not reproductions of the original layouts. Their
-industrial materials and available enemy models come from the shipped resources.
-Boss fights, moving platforms, switches and doors are not implemented. Automatic
-route tests remove enemies before walking the path; they do not replace combat or
-human playtesting. Some portal walls may still show angle-dependent distortion;
-transparent grates are drawn opaque. Performance and memory on a real phone have
-not been measured for these maps.
+The designs are condensed interpretations, not replicas of the original layouts.
+References include the [Power Station walkthrough](https://chasmtherift.fandom.com/wiki/The_Power_Station),
+the [secrets guide](https://steamcommunity.com/sharedfiles/filedetails/?id=2875406792)
+and the [episode playthrough](https://superadventuresingaming.blogspot.com/2015/11/chasm-rift-ms-dos.html).
+
+Doors are simplified rising sectors: they open on proximity with the correct key and
+stay open. There are no timers, switches, scripted traps, rain, or original boss
+puzzles. The freezer is a room layout, not a simulated temperature effect. The
+masked fence is a thin, collision-blocking portal with binary transparent texels;
+it allows sight and projectiles through. Automatic route tests remove enemies before
+walking the path, so they do not replace combat or human playtesting. Performance,
+memory and visual behaviour on a real phone have not been measured for these maps.

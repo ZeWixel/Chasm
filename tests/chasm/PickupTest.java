@@ -86,10 +86,11 @@ public final class PickupTest {
         check("shotgun pickup refused at cap", !w.applyItemPickup(GameWorld.ITEM_W_SHOTGUN));
 
         w.resetInventory(); w.ammo[0] = 0;
-        check("legacy red key refused", !w.applyItemPickup(GameWorld.ITEM_KEY_RED));
-        check("legacy green key refused", !w.applyItemPickup(GameWorld.ITEM_KEY_GREEN));
-        check("legacy blue key refused", !w.applyItemPickup(GameWorld.ITEM_KEY_BLUE));
-        eq("legacy key IDs give no rifle ammo", w.ammo[0], 0);
+        check("red card", w.applyItemPickup(GameWorld.ITEM_KEY_RED) && w.hasRedKey);
+        check("green card", w.applyItemPickup(GameWorld.ITEM_KEY_GREEN) && w.hasGreenKey);
+        check("gold key", w.applyItemPickup(GameWorld.ITEM_KEY_GOLD) && w.hasGoldKey);
+        check("duplicate red card refused", !w.applyItemPickup(GameWorld.ITEM_KEY_RED));
+        eq("keys give no rifle ammo", w.ammo[0], 0);
 
         w.resetInventory(); w.weaponOwned[1] = true; w.ammo[1] = 0;
         w.curWeapon = 1; w.weaponCooldown = 0; w.ammo[0] = 0;

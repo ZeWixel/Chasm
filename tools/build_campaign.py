@@ -9,10 +9,13 @@ import os
 from pathlib import Path
 import struct
 import sys
+import tempfile
+import zipfile
 from collections import deque
 
 ROOT = Path(__file__).resolve().parents[1]
 from pvs import build_pvs
+from png_to_bmp4 import read_png, to_indexed_15, write_bmp4
 
 SCALE = 96
 PLATFORM = 24
@@ -25,30 +28,79 @@ def load_maps():
 def validate(level):
     rows = level['rows']
     assert rows and all(len(row) == len(rows[0]) for row in rows)
-    assert all(c in '#.PSE' for row in rows for c in row)
+    assert all(c in '#.POSEDGRY' for row in rows for c in row)
     cells = {(x, y): (PLATFORM if c == 'P' else 0)
              for y, row in enumerate(rows) for x, c in enumerate(row) if c != '#'}
     assert 0 < len(cells) <= 256
+    # A thin fence is a portal boundary, not a solid cell; it still blocks movement.
+    fence_edges = set()
+    for x,y,axis in level.get('fences', []):
+        assert axis in ('v','h')
+        a,b = ((x-1,y),(x,y)) if axis == 'v' else ((x,y-1),(x,y))
+        assert a in cells and b in cells and cells[a] == cells[b], 'invalid fence'
+        fence_edges.add(frozenset((a,b)))
     for marker in 'SE':
         assert sum(row.count(marker) for row in rows) == 1
     spawn = next((x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c == 'S')
     exit_ = next((x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c == 'E')
-    for entries, allowed in ((level['monsters'], range(11)), (level['items'], range(17,27))):
+    for entries, allowed in ((level['monsters'], range(11)), (level['items'], range(17,30))):
         assert len(entries) <= 48
         for kind,x,y in entries:
             assert kind in allowed and (x,y) in cells and (x,y) not in (spawn, exit_)
+            assert rows[y][x] not in 'DGRY', 'pickup or monster inside door'
     assert len(level['monsters']) <= 24
+    props = level.get('props', [])
+    assert len(props) <= 24
+    for kind,x,y,ox,oz in props:
+        assert kind in (30,36) and (x,y) in cells and rows[y][x] not in 'DGRY'
+        assert abs(ox) <= 30 and abs(oz) <= 30
     def reach(step):
-        seen, q = {spawn}, deque([spawn])
+        # States include collected keys. A locked door may never serve as the
+        # only route to its own key. Pickups are collected on entering a cell.
+        key_at = {(x,y): 1 << (kind-27) for kind,x,y in level['items'] if 27 <= kind <= 29}
+        required = {'R': 1, 'G': 2, 'Y': 4}
+        seen, q = {(spawn, 0)}, deque([(spawn, 0)])
         while q:
-            x,y = q.popleft()
+            (x,y), mask = q.popleft()
             for p in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
-                if p in cells and p not in seen and abs(cells[p] - cells[x,y]) <= step:
-                    seen.add(p); q.append(p)
-        return seen
-    assert len(reach(PLATFORM)) == len(cells), 'unreachable cell'
-    assert exit_ not in reach(16), 'exit can be reached without a jump'
+                if p not in cells or abs(cells[p]-cells[x,y]) > step or frozenset(((x,y),p)) in fence_edges:
+                    continue
+                if required.get(rows[p[1]][p[0]], 0) & ~mask:
+                    continue
+                state = (p, mask | key_at.get(p, 0))
+                if state not in seen:
+                    seen.add(state); q.append(state)
+        return {p for p,mask in seen}
+    assert len(reach(PLATFORM)) == len(cells), 'unreachable cell or key/door deadlock'
+    assert exit_ not in reach(16), 'objective can be reached without a jump'
     return cells, spawn, exit_
+
+
+def build_materials():
+    # Preserve real alpha from a Chasm fence PNG. C3B walls use RGB 12,12,16
+    # as the transparent palette colour instead of BMP alpha.
+    outdir = ROOT / 'res/textures/custom/campaign'
+    outdir.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
+        raw = zf.read('FENC_2  .png')
+        door_raw = zf.read('DOOR3.png')
+    with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+        temp.write(raw); temp.flush()
+        w,h,pixels = read_png(temp.name)
+    rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+    colors,indices = to_indexed_15(rgba)
+    bmp = outdir/'fence.bmp'
+    write_bmp4(str(bmp),64,64,colors,indices)
+    data = bytearray(bmp.read_bytes()); data[54:58] = bytes((16,12,12,0)); bmp.write_bytes(data)
+    with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+        temp.write(door_raw); temp.flush()
+        w,h,pixels = read_png(temp.name)
+    rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+    colors,indices = to_indexed_15(rgba)
+    write_bmp4(str(outdir/'door.bmp'),64,64,colors,indices)
+    source = (ROOT/'res/textures/custom/L1/materials.c3m').read_text()
+    (outdir/'materials.c3m').write_text(source + 'wall.46=/textures/custom/campaign/fence.bmp\n'
+                                       + 'wall.47=/textures/custom/campaign/door.bmp\n')
 
 
 def compile_level(index, level):
@@ -56,22 +108,36 @@ def compile_level(index, level):
     import c3d2_core
     cells, spawn, exit_ = validate(level)
     unassigned = set(cells)
+    rows = level['rows']
+    fence_points, isolated = set(), set()
+    for x,y,axis in level.get('fences', []):
+        if axis == 'v':
+            fence_points.add(frozenset(((x,y),(x,y+1))))
+            isolated.update(((x-1,y),(x,y)))
+        else:
+            fence_points.add(frozenset(((x,y),(x+1,y))))
+            isolated.update(((x,y-1),(x,y)))
+    def zone(x,y):
+        c = rows[y][x]
+        # Each door must be its own sector. Sky and raised floors form separate sectors.
+        return (cells[x,y], c == 'O', (x,y) if c in 'DGRY' or (x,y) in isolated else None)
     rects, owners = [], {}
     for x0,y0 in sorted(cells, key=lambda p:(p[1],p[0])):
         if (x0,y0) not in unassigned:
             continue
-        height = cells[x0,y0]
+        height, sky, door = zone(x0,y0)
+        key = zone(x0,y0)
         x1 = x0 + 1
-        while x1-x0 < 7 and (x1,y0) in unassigned and cells[x1,y0] == height:
+        while x1-x0 < 7 and (x1,y0) in unassigned and zone(x1,y0) == key:
             x1 += 1
         y1 = y0 + 1
-        while y1-y0 < 7 and all((x,y1) in unassigned and cells[x,y1] == height for x in range(x0,x1)):
+        while y1-y0 < 7 and all((x,y1) in unassigned and zone(x,y1) == key for x in range(x0,x1)):
             y1 += 1
         sid = len(rects)
         for y in range(y0,y1):
             for x in range(x0,x1):
                 unassigned.remove((x,y)); owners[x,y] = sid
-        rects.append((x0,y0,x1,y1,False,height))
+        rects.append((x0,y0,x1,y1,sky,height))
 
     verts, vmap, surfaces, walls = [], {}, [], []
     def vertex(x,y):
@@ -86,23 +152,32 @@ def compile_level(index, level):
         i = 0
         while i < len(neighbours):
             nb = neighbours[i]; j = i+1
-            while j < len(neighbours) and neighbours[j] == nb:
+            masked = frozenset((points[i], points[i+1])) in fence_points
+            while j < len(neighbours) and neighbours[j] == nb and not masked and frozenset((points[j], points[j+1])) not in fence_points:
                 j += 1
             if nb < 0 or sid < nb:
-                tex = 1 + (sid * 7 + index * 5) % 25
+                door = rows[rects[sid][1]][rects[sid][0]] in 'DGRY' or (
+                    nb >= 0 and rows[rects[nb][1]][rects[nb][0]] in 'DGRY')
+                tex = 46 if masked else 47 if door else 1 + (sid * 7 + index * 5) % 25
                 a = surface(sid,tex)
                 b = surface(nb,tex) if nb >= 0 else -1
                 walls.append(dict(sv=vertex(*points[i]), ev=vertex(*points[j]),
-                                  flags=4 if nb >= 0 else 1, type=0, special=0, front=a, back=b))
+                                  flags=(12 if door else 4) if nb >= 0 else 1, type=50 if masked else 0, special=0, front=a, back=b))
             i = j
     for sid,(x0,y0,x1,y1,sky,height) in enumerate(rects):
         edge(sid, [(x0,y) for y in range(y0,y1+1)], [owners.get((x0-1,y),-1) for y in range(y0,y1)])
         edge(sid, [(x,y1) for x in range(x0,x1+1)], [owners.get((x,y1),-1) for x in range(x0,x1)])
         edge(sid, [(x1,y) for y in range(y1,y0-1,-1)], [owners.get((x1,y-1),-1) for y in range(y1,y0,-1)])
         edge(sid, [(x,y0) for x in range(x1,x0-1,-1)], [owners.get((x-1,y0-1),-1) for x in range(x1,x0,-1)])
-    sectors = [dict(floor=h, ceil=128, ceil_tex=2, floor_tex=1 + ((i+index) % 6),
-                    light_packed=(12 + (i%3)) << 4, tag=0, type=0)
-               for i,(*_,h) in enumerate(rects)]
+    sectors = []
+    door_types = {'D': 100, 'G': 101, 'R': 102, 'Y': 103}
+    for i,(x0,y0,x1,y1,sky,h) in enumerate(rects):
+        kind = rows[y0][x0]
+        sectors.append(dict(floor=h, ceil=128, ceil_tex=51 if sky else 2,
+                            floor_tex=1 + ((i+index) % 6),
+                            light_packed=(12 + (i%3)) << 4,
+                            tag=(x0 << 8) | y0 if kind in door_types else 0,
+                            type=door_types.get(kind, 0)))
     def center(cell):
         x,y=cell
         return ((x-7)*SCALE + SCALE//2, (y-7)*SCALE + SCALE//2)
@@ -121,7 +196,7 @@ def compile_level(index, level):
     lvl.pvs = build_pvs(rects, solids)
     # Industrial textures from the already shipped MAP.01 material palette.
     path = ROOT / ('res/levels/level%d.c3b' % index)
-    c3d2_core.dump_c3b(lvl, '/textures/custom/L1/materials.c3m', str(path), None)
+    c3d2_core.dump_c3b(lvl, '/textures/custom/campaign/materials.c3m', str(path), None)
     data = bytearray(struct.pack('>hhhhh',px,pz,2048,ex,ez))
     data += struct.pack('>H',len(level['monsters']))
     for kind,x,y in level['monsters']:
@@ -129,13 +204,19 @@ def compile_level(index, level):
     data += struct.pack('>H',len(level['items']))
     for kind,x,y in level['items']:
         a,b = center((x,y)); data += struct.pack('>Bhh',kind,a,b)
-    data += struct.pack('>H',0)  # no solid props obstructing authored routes
+    props = level.get('props', [])
+    data += struct.pack('>H',len(props))
+    for kind,x,y,ox,oz in props:
+        a,b = center((x,y))
+        half = 17 if kind == 30 else 14  # extracted from BAREL1 and BOX~ at authored scales
+        data += struct.pack('>BhhBhh',kind,a+ox,b+oz,0,half,half)
     (ROOT / ('res/levels/entities%d.bin' % index)).write_bytes(data)
     print('level %d: %s, %d cells, %d sectors, %d walls; jump required' %
           (index,level['name'],len(cells),len(rects),len(walls)))
 
 
 def build_all_levels():
+    build_materials()
     for index, level in enumerate(load_maps(), 1):
         compile_level(index, level)
 

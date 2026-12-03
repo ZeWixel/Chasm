@@ -43,9 +43,9 @@ public final class GameWorld {
     };
 
     public static final String[][] LEVEL_BRIEFINGS = {
-        {"MISSION 1: POWER STATION", "A rift has torn through the", "station. Fight to the relay and", "jump onto the service platform."},
-        {"MISSION 2: MILITARY BASE", "The rift signal leads to an", "abandoned depot. Cross the", "raised loading bay to proceed."},
-        {"MISSION 3: UNDERGROUND BASE", "The signal descends beneath the", "base. Cross the raised conduit", "and reach the deep access shaft."}
+        {"MISSION 1: POWER STATION", "Find the office access card.", "Enter the turbine station and", "jump across the service bridge."},
+        {"MISSION 2: MILITARY BASE", "Find cards in the guard post", "and warehouse. Cross the raised", "bay to reach cold storage."},
+        {"MISSION 3: UNDERGROUND BASE", "Restore access through the", "service tunnels and turret hall.", "Reach the reactor control room."}
     };
 
     // Monster AI states
@@ -107,7 +107,7 @@ public final class GameWorld {
     //   21 BAG.3O (ammo backpack) 22 W_RIFLE.3O (super shotgun pickup)
     //   23 W_VCANO.3O (Volcano)   24 WDISK.3O (BladeGun)
     //   25 WCROSS.3O (crossbow)   26 W_GR.3O (Grenader)
-    // Slots 27..29 are legacy key models and are not used in the campaign.
+    // 27 red card, 28 green card, 29 golden key (used in past-era missions).
     // The effects are the original CHASM.INF [3D_OBJECTS] a_codes (see README.md).
     public static final int ITEM_FIRST       = 17;
     public static final int ITEM_MEDKIT      = 17;
@@ -122,8 +122,8 @@ public final class GameWorld {
     public static final int ITEM_W_GRENADER  = 26;
     public static final int ITEM_KEY_RED     = 27;
     public static final int ITEM_KEY_GREEN   = 28;
-    public static final int ITEM_KEY_BLUE    = 29;
-    public static final int ITEM_LAST        = 26;
+    public static final int ITEM_KEY_GOLD    = 29;
+    public static final int ITEM_LAST        = 29;
 
     public static final int NOMINAL_HEALTH = 100;
     public static final int MAX_HEALTH     = 200;
@@ -142,6 +142,9 @@ public final class GameWorld {
         ITEM_NAMES[ITEM_W_BLADEGUN]  = "BLADEGUN";
         ITEM_NAMES[ITEM_W_CROSSBOW]  = "LASER CROSSBOW";
         ITEM_NAMES[ITEM_W_GRENADER]  = "GRENADER";
+        ITEM_NAMES[ITEM_KEY_RED]     = "RED CARD";
+        ITEM_NAMES[ITEM_KEY_GREEN]   = "GREEN CARD";
+        ITEM_NAMES[ITEM_KEY_GOLD]    = "GOLD KEY";
     }
 
     // Открытый текст: переопределяет хардкод если есть res/open/texts/strings.txt
@@ -189,13 +192,13 @@ public final class GameWorld {
 
     public int currentLevel = 0;
     public int levelTick = 0;
-    public int exitX, exitZ; // 16.16 world coordinates from the entity sidecar
 
     // Jump state (16.16 world units): '0' key launches, gravity brings the eye back down.
     public int jumpOffset = 0;
     public int jumpVel = 0;
     public int health = NOMINAL_HEALTH;
     public int armor = 0;
+    public boolean hasRedKey, hasGreenKey, hasGoldKey;
     public int curWeapon = 0;
     public final boolean[] weaponOwned = new boolean[6];
     public final int[] ammo = new int[6];
@@ -334,6 +337,7 @@ public final class GameWorld {
     public void resetInventory() {
         health = NOMINAL_HEALTH;
         armor = 0;
+        hasRedKey = hasGreenKey = hasGoldKey = false;
         curWeapon = 0;
         for (int i = 0; i < 6; i++) {
             // As in the original game the player starts with the rifle and nothing else;
@@ -467,10 +471,11 @@ public final class GameWorld {
         this.weaponAnimationSlot = -1;
         this.jumpOffset = 0;
         this.jumpVel = 0;
-        this.exitX = this.exitZ = 0;
+        this.hasRedKey = this.hasGreenKey = this.hasGoldKey = false;
 
         String c3bPath = "/levels/level" + (levelIndex + 1) + ".c3b";
         CustomLevelLoader.load(c3bPath, false, this);
+        initializeDoors();
 
         if (this.worldOrigin != null) {
             this.playerBody.copyFrom(this.worldOrigin);
@@ -502,8 +507,8 @@ public final class GameWorld {
             int spawnX = dis.readShort();
             int spawnZ = dis.readShort();
             int spawnAng4096 = dis.readShort() & 4095;
-            this.exitX = dis.readShort() << 16;
-            this.exitZ = dis.readShort() << 16;
+            dis.readShort(); // legacy exit coordinates: completion is via * after clearing
+            dis.readShort();
 
             this.playerBody.x = spawnX << 16;
             this.playerBody.z = spawnZ << 16;
@@ -537,8 +542,7 @@ public final class GameWorld {
                 monDetourTicks[i] = 0;
             }
 
-            // Ignore legacy keys and invalid ids even in older sidecars; compact
-            // valid items so they do not consume one of the 48 available slots.
+            // Ignore invalid ids and compact valid items within the 48-slot cap.
             int iCount = dis.readUnsignedShort();
             this.itemCount = 0;
             for (int i = 0; i < iCount; i++) {
@@ -567,7 +571,7 @@ public final class GameWorld {
                 int halfZ = dis.readShort();
                 if (i >= MAX_PROPS) continue;
 
-                if (modelId < 30 || modelId > 32) modelId = 30 + (i % 3);
+                if ((modelId < 30 || modelId > 32) && modelId != 36) modelId = 30;
                 propActive[i] = true;
                 propHalfX[i] = halfX << 16;
                 propHalfZ[i] = halfZ << 16;
@@ -594,6 +598,14 @@ public final class GameWorld {
         int nx = monX[m] + dx;
         int nz = monZ[m] + dz;
         if (insidePropBox(nx, nz) || !hasLineOfSight(monX[m], monZ[m], nx, nz)) return false;
+        // Fences are visible/shootable through, but monsters cannot walk through them.
+        if (wallDefinitions != null) for (int i = 0; i < wallDefinitions.length; i++) {
+            WallDefinition fence = wallDefinitions[i];
+            if (!fence.isMaskedFence() || fence.disabled) continue;
+            Point2D a = vertices[fence.startVertexId & 0xFFFF];
+            Point2D b = vertices[fence.endVertexId & 0xFFFF];
+            if (CollisionSystem.doLineSegmentsIntersect(monX[m], monZ[m], nx, nz, a.x, a.y, b.x, b.y)) return false;
+        }
         moveMonsterTo(m, nx, nz);
         return true;
     }
@@ -1036,6 +1048,18 @@ public final class GameWorld {
                 // ACode 6 -> Grenader, Start 5.
                 if (!pickupWeapon(5, 5)) return false;
                 break;
+            case ITEM_KEY_RED:
+                if (hasRedKey) return false;
+                hasRedKey = true;
+                break;
+            case ITEM_KEY_GREEN:
+                if (hasGreenKey) return false;
+                hasGreenKey = true;
+                break;
+            case ITEM_KEY_GOLD:
+                if (hasGoldKey) return false;
+                hasGoldKey = true;
+                break;
             default:
                 // 30.. are props/effects, not pickups; leave the entity alone.
                 return false;
@@ -1380,7 +1404,7 @@ public final class GameWorld {
                 return;
             }
         }
-        setMessage(TextTable.get("HUD_SECTOR_CLEAR", "SECTOR CLEAR! REACH THE EXIT"), 90);
+        setMessage(TextTable.get("HUD_SECTOR_CLEAR", "SECTOR CLEAR! PRESS * FOR NEXT LEVEL"), 90);
     }
 
     public boolean isSectorClear() {
@@ -1390,16 +1414,10 @@ public final class GameWorld {
         return monCount > 0;
     }
 
-    /** The exit is marked in gold on the automap. Defeat enemies, then touch it. */
+    /** '*' completes the level once all enemies have been defeated. */
     public void interactOrNextLevel() {
-        setMessage(isSectorClear() ? "REACH THE GOLD EXIT ON THE MAP" : "CLEAR ENEMIES, THEN REACH EXIT", 50);
-    }
-
-    private void checkExit() {
-        if (gameOver || !isSectorClear()) return;
-        int dx = (playerBody.x - exitX) >> 16;
-        int dz = (playerBody.z - exitZ) >> 16;
-        if ((long)dx * dx + (long)dz * dz <= 36L * 36L) levelCompleted = true;
+        if (!gameOver && isSectorClear()) levelCompleted = true;
+        else setMessage("CLEAR ALL ENEMIES FIRST", 50);
     }
 
     /** '0' key: jump. */
@@ -1428,11 +1446,53 @@ public final class GameWorld {
         }
     }
 
+    // Sector types 100..103 are free / green / red / gold doors. Their tag
+    // packs the authored grid coordinates; each door is a single-cell sector.
+    private static final int DOOR_FREE = 100, DOOR_GREEN = 101, DOOR_RED = 102, DOOR_GOLD = 103;
+    public static boolean isDoorSector(SectorData sector) {
+        if (sector == null) return false;
+        int type = sector.getSectorType();
+        return type >= DOOR_FREE && type <= DOOR_GOLD;
+    }
+
+    private void initializeDoors() {
+        if (sectors == null) return;
+        for (int i = 0; i < sectors.length; i++) {
+            SectorData door = sectors[i];
+            if (isDoorSector(door)) door.ceilingHeight = door.floorHeight;
+        }
+    }
+
+    private void updateDoors() {
+        if (sectors == null || gameOver) return;
+        for (int i = 0; i < sectors.length; i++) {
+            SectorData door = sectors[i];
+            if (!isDoorSector(door) || door.ceilingHeight >= 128) continue;
+            int tag = door.getSectorTag();
+            int x = ((((tag >> 8) - 7) * 96) + 48) << 16;
+            int z = ((((tag & 255) - 7) * 96) + 48) << 16;
+            int dx = Math.abs(playerBody.x - x) >> 16;
+            int dz = Math.abs(playerBody.z - z) >> 16;
+            int type = door.getSectorType();
+            boolean unlocked = type == DOOR_FREE || (type == DOOR_GREEN && hasGreenKey)
+                    || (type == DOOR_RED && hasRedKey) || (type == DOOR_GOLD && hasGoldKey);
+            // Once started, a door remains open and does not crush the player.
+            if (door.ceilingHeight > door.floorHeight || (unlocked && dx + dz <= 74)) {
+                if (door.ceilingHeight == door.floorHeight) SoundManager.playSfx(SoundManager.SFX_DOOR);
+                int h = door.ceilingHeight + 8;
+                door.ceilingHeight = (short)(h > 128 ? 128 : h);
+            } else if (!unlocked && dx + dz <= 64 && hudMessageTimer < 10) {
+                setMessage(type == DOOR_GREEN ? "NEED GREEN CARD" : type == DOOR_RED ? "NEED RED CARD" : "NEED GOLD KEY", 30);
+            }
+        }
+    }
+
     // ==================== Per-Tick Game Logic Update ====================
 
     public void updateTick() {
         levelTick++;
         updateJump();
+        updateDoors();
         advanceTextureAnimations();
 
         if (weaponCooldown > 0) weaponCooldown--;
@@ -1453,7 +1513,6 @@ public final class GameWorld {
         updateProjectiles();
         updateBlastFx();
         updateMonsters();
-        checkExit();
     }
 
     private void updateDetachedLimbs() {

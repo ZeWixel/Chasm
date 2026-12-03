@@ -613,6 +613,12 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             }
         }
 
+        // Show the level-local access items without reserving space when absent.
+        int chipX = scrW - 12;
+        if (world.hasGoldKey) { g.setColor(0xFFCC33); g.fillRect(chipX, topY + 18, 9, 7); chipX -= 12; }
+        if (world.hasRedKey) { g.setColor(0xDD3333); g.fillRect(chipX, topY + 18, 9, 7); chipX -= 12; }
+        if (world.hasGreenKey) { g.setColor(0x33CC55); g.fillRect(chipX, topY + 18, 9, 7); }
+
         // 5. Draw Chasm bottom status bar HUD
         drawStatusBar(g, smallFont);
     }
@@ -798,14 +804,6 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             }
         }
 
-        // Gold exit marker (touch it after clearing enemies).
-        int ex = cx + (((world.exitX >> 16) - px) >> 3);
-        int ez = cy - (((world.exitZ >> 16) - pz) >> 3);
-        if (ex > left && ex < right && ez > top && ez < bottom) {
-            g.setColor(0xFFCC22);
-            g.fillRect(ex - 2, ez - 2, 5, 5);
-        }
-
         // Monsters
         for (int m = 0; m < world.monCount; m++) {
             if (world.monState[m] == GameWorld.MSTATE_INACTIVE) continue;
@@ -988,7 +986,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             "Fire & dismember",
             "Prev weapon",
             "Next weapon",
-            "Exit hint",
+            "Next level (when clear)",
             "Level map (toggle)",
             "Jump",
             "Pause menu"

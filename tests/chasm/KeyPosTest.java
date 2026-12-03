@@ -1,33 +1,20 @@
 package chasm;
 
-import java.io.DataInputStream;
-
-/** Verify both the shipped sidecars and the loaded levels contain no key pickups. */
+/** Every shipped level has its own green access card in a real sector. */
 public final class KeyPosTest {
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) {
         GameWorld w = new GameWorld();
-        for (int lv = 0; lv < GameWorld.NUM_LEVELS; lv++) {
-            DataInputStream in = new DataInputStream(KeyPosTest.class.getResourceAsStream(
-                    "/levels/entities" + (lv + 1) + ".bin"));
-            for (int j = 0; j < 5; j++) in.readShort();
-            int monsters = in.readUnsignedShort();
-            for (int j = 0; j < monsters; j++) {
-                in.readUnsignedByte(); in.readShort(); in.readShort(); in.readUnsignedByte();
-            }
-            int items = in.readUnsignedShort();
-            for (int i = 0; i < items; i++) {
-                int id = in.readUnsignedByte(); in.readShort(); in.readShort();
-                if (id >= GameWorld.ITEM_KEY_RED && id <= GameWorld.ITEM_KEY_BLUE)
-                    throw new AssertionError("key in sidecar for level " + (lv + 1));
-            }
-            in.close();
+        for (int lv=0;lv<GameWorld.NUM_LEVELS;lv++) {
             w.loadLevel(lv);
-            for (int i = 0; i < w.itemCount; i++) {
-                int id = w.itemModelId[i];
-                if (id >= GameWorld.ITEM_KEY_RED && id <= GameWorld.ITEM_KEY_BLUE)
-                    throw new AssertionError("key loaded on level " + (lv + 1));
+            boolean green=false;
+            for (int i=0;i<w.itemCount;i++) {
+                if (w.itemModelId[i] == GameWorld.ITEM_KEY_GREEN) {
+                    if (!w.itemActive[i] || w.itemSector[i] == null) throw new AssertionError("bad green card");
+                    green=true;
+                }
             }
+            if (!green) throw new AssertionError("missing green card on level " + (lv+1));
         }
-        System.out.println("No key pickups in sidecars or loaded levels");
+        System.out.println("Green access cards placed in all three missions");
     }
 }

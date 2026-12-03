@@ -721,7 +721,7 @@ def build_models_pack():
         ("GR4.3O",    "GR_STAT.ANI", "GR_FIRE.ANI"),  # 16: slot 5 - Grenader
     ]
     # World pickups. The ids must stay in this order: GameWorld references them by id
-    # (ITEM_MEDKIT = 17 ... ITEM_KEY_BLUE = 29). Each entry also carries the original
+    # (ITEM_MEDKIT = 17 ... ITEM_KEY_GOLD = 29). Each entry also carries the original
     # CHASM.INF [3D_OBJECTS] a_code that decides what the item does.
     prop_specs = [
         ("LIFE.3O",     1.3),  # 17: Medkit            (a_code 102, +20 HP)
@@ -736,13 +736,14 @@ def build_models_pack():
         ("W_GR.3O",     1.3),  # 26: Grenader          (a_code 6)
         ("R_CARD.3O",   1.5),  # 27: Red key           (a_code 141)
         ("G_CARD.3O",   1.5),  # 28: Green key         (a_code 142)
-        ("B_CARD.3O",   1.5),  # 29: Blue key          (a_code 143)
+        ("KEY.3O",      1.5),  # 29: Gold key (past-era missions)
         PROP_MODEL_SPECS[30],  # 30: Explosive Barrel
         PROP_MODEL_SPECS[31],  # 31: Pharaoh Statue
         PROP_MODEL_SPECS[32],  # 32: Obelisk / Pillar
         ("GIB1.3O",     1.3),  # 33: Flying Gore Gib
         ("JDISK.3O",    1.2),  # 34: Saw-Disk Projectile
         ("SWORD.3O",    1.2),  # 35: Projectile / Rocket / Bolt
+        ("BOX~.3O",     1.0),  # 36: Cargo crate
     ]
 
     all_models = []
