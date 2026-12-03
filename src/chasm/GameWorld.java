@@ -37,9 +37,9 @@ public final class GameWorld {
 
     // ==================== Chasm Gameplay Constants ====================
     // Hand-authored campaign missions; more missions are still in development.
-    public static final int NUM_LEVELS = 5;
+    public static final int NUM_LEVELS = 7;
     public static final String[] LEVEL_NAMES = {
-        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER"
+        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH"
     };
 
     public static final String[][] LEVEL_BRIEFINGS = {
@@ -47,7 +47,9 @@ public final class GameWorld {
         {"MISSION 2: MILITARY BASE", "Find cards in the guard post", "and warehouse. Cross the raised", "bay to reach cold storage."},
         {"MISSION 3: UNDERGROUND BASE", "Restore access through the", "service tunnels and turret hall.", "Reach the reactor control room."},
         {"MISSION 4: SARCOPHAGUS", "Find the green card and jump", "the bridge. Use * at the switch,", "then lure the boss into the fan."},
-        {"MISSION 5: DEAD RIVER", "A rift leads into ancient Egypt.", "Find the gold key in the ruins.", "Jump to the sealed tomb."}
+        {"MISSION 5: DEAD RIVER", "A rift leads into ancient Egypt.", "Find the gold key in the ruins.", "Jump to the sealed tomb."},
+        {"MISSION 6: UNDERDUNE", "Follow the buried tunnels to", "the key chamber. Jump the ledge", "and unlock the upper sanctuary."},
+        {"MISSION 7: TOMB OF DEATH", "Find the gold key in the crypt.", "Jump onto the lava bridge and", "reach the burial chambers."}
     };
 
     // Monster AI states
@@ -218,6 +220,7 @@ public final class GameWorld {
     public int hudMessageTimer = 45;
     public boolean levelCompleted = false;
     public static final int FAN_SWITCH_MODEL = 38, FAN_MODEL = 39;
+    private static final int SECTOR_LAVA = 104;
     public boolean fanOn = false;
 
     /** Developer mode (pause menu toggle): god mode + extra debug HUD. Persists across levels. */
@@ -1556,6 +1559,12 @@ public final class GameWorld {
     public void updateTick() {
         levelTick++;
         updateJump();
+        // Type 104 is authored molten floor. Damage only on contact; jumping
+        // across it and standing on the raised bridge are safe.
+        if (!gameOver && jumpOffset == 0 && (levelTick & 7) == 0) {
+            SectorData underfoot = getSectorDataAtPoint(playerBody.x, playerBody.z);
+            if (underfoot != null && underfoot.getSectorType() == SECTOR_LAVA) damagePlayer(8);
+        }
         updateDoors();
         if (!gameOver && hudMessageTimer == 0 && !isSectorClear()) {
             for (int p = 0; p < propCount; p++) {

@@ -25,7 +25,8 @@ with open('/tmp/chasm_campaign_paths.txt', 'w') as out:
                 state = q.popleft(); (x,y),mask = state
                 if (x,y) == dest: found=state; break
                 for p in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
-                    if p not in cells or abs(cells[p]-cells[x,y])>24 or frozenset(((x,y),p)) in fences: continue
+                    # The scripted route must not require intentional lava damage.
+                    if p not in cells or rows[p[1]][p[0]] == 'L' or abs(cells[p]-cells[x,y])>24 or frozenset(((x,y),p)) in fences: continue
                     if required.get(rows[p[1]][p[0]],0) & ~mask: continue
                     nxt = (p,mask | keys.get(p,0))
                     if nxt not in parents: parents[nxt]=state; q.append(nxt)

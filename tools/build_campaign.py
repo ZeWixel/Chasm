@@ -28,7 +28,8 @@ def load_maps():
 def validate(level):
     rows = level['rows']
     assert rows and all(len(row) == len(rows[0]) for row in rows)
-    assert all(c in '#.POSEDGRYQ' for row in rows for c in row)
+    assert all(c in '#.POSEDGRYQL' for row in rows for c in row)
+    assert not any('L' in row for row in rows) or level.get('theme') == 'egypt', 'lava needs the Egyptian material set'
     cells = {(x, y): (PLATFORM if c in 'PQ' else 0)
              for y, row in enumerate(rows) for x, c in enumerate(row) if c != '#'}
     assert 0 < len(cells) <= 256
@@ -126,6 +127,17 @@ def build_materials():
             num=int(line.split('=')[0][5:])
             if 1 <= num <= 6:
                 egypt[i]='flat.%d=/textures/custom/campaign/egypt%d.bmp' % (num, 2 if num != 2 else 0)
+    # Static molten rock texture, baked offline for low-memory J2ME.
+    # The hazards themselves are sector-based, not dependent on this texture.
+    import math
+    colors = [(0,0,0)] + [(min(255, 48+14*i), min(230, 5+8*i), max(0, i-5)) for i in range(15)]
+    indices = []
+    for y in range(64):
+        for x in range(64):
+            v = math.sin(x*.28 + math.sin(y*.19)*2) + math.sin(y*.26 + math.cos(x*.16)*2)
+            indices.append(max(1,min(15,8+int(v*3))))
+    write_bmp4(str(outdir/'lava.bmp'),64,64,colors,indices)
+    egypt.append('flat.39=/textures/custom/campaign/lava.bmp')
     (outdir/'egypt.c3m').write_text('\n'.join(egypt)+'\n')
 
 
@@ -145,8 +157,8 @@ def compile_level(index, level):
             isolated.update(((x,y-1),(x,y)))
     def zone(x,y):
         c = rows[y][x]
-        # Each door must be its own sector. Sky and raised floors form separate sectors.
-        return (cells[x,y], c in 'OQ' or (c == 'S' and level.get('sky_start', False)), (x,y) if c in 'DGRY' or (x,y) in isolated else None)
+        # Doors are isolated; sky, raised floors and lava each need distinct sectors.
+        return (cells[x,y], c in 'OQ' or (c == 'S' and level.get('sky_start', False)), (x,y) if c in 'DGRY' or (x,y) in isolated else ('lava' if c == 'L' else None))
     rects, owners = [], {}
     for x0,y0 in sorted(cells, key=lambda p:(p[1],p[0])):
         if (x0,y0) not in unassigned:
@@ -200,10 +212,10 @@ def compile_level(index, level):
     for i,(x0,y0,x1,y1,sky,h) in enumerate(rects):
         kind = rows[y0][x0]
         sectors.append(dict(floor=h, ceil=128, ceil_tex=51 if sky else 2,
-                            floor_tex=1 + ((i+index) % 6),
+                            floor_tex=39 if kind == 'L' else 1 + ((i+index) % 6),
                             light_packed=(12 + (i%3)) << 4,
                             tag=(x0 << 8) | y0 if kind in door_types else 0,
-                            type=door_types.get(kind, 0)))
+                            type=104 if kind == 'L' else door_types.get(kind, 0)))
     def center(cell):
         x,y=cell
         return ((x-7)*SCALE + SCALE//2, (y-7)*SCALE + SCALE//2)
