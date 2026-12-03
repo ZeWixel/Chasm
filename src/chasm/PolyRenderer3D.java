@@ -135,7 +135,7 @@ public final class PolyRenderer3D {
         }
         for (int i = world.monCount - 1; i >= 0; i--) {
             Sector s = world.monSector[i];
-            if (s != null && world.monState[i] != GameWorld.MSTATE_INACTIVE) {
+            if (s != null && world.monState[i] != GameWorld.MSTATE_INACTIVE && world.monState[i] != GameWorld.MSTATE_DORMANT) {
                 nextMon[i] = s.renderMonHead; s.renderMonHead = i;
             }
         }
@@ -190,7 +190,7 @@ public final class PolyRenderer3D {
         // 1. Collect Monsters in this sector
         for (int i = useSectorBuckets ? sector.renderMonHead : 0; i >= 0 && i < world.monCount && count < 96;
                 i = useSectorBuckets ? nextMon[i] : i + 1) {
-            if (world.monState[i] == GameWorld.MSTATE_INACTIVE) continue;
+            if (world.monState[i] == GameWorld.MSTATE_INACTIVE || world.monState[i] == GameWorld.MSTATE_DORMANT) continue;
             if (world.monSector[i] != sector) continue;
             int rx = world.monX[i] - cameraX;
             int rz = world.monZ[i] - cameraZ;
@@ -370,7 +370,7 @@ public final class PolyRenderer3D {
                     transparentTexHoles = wasTrans;
                 }
             } else if (type == ENT_PROP) {
-                Model3D model = getModel(world.propModelId[idx]);
+                Model3D model = getModel(world.propModelId[idx] == GameWorld.SPHINX_STATUE_MODEL ? 31 : world.propModelId[idx]);
                 if (model != null) {
                     boolean wasTrans = transparentTexHoles;
                     transparentTexHoles = model.texData != null;
@@ -384,7 +384,7 @@ public final class PolyRenderer3D {
                         0xFF,
                         MODEL_TO_WORLD_FP,
                         cameraX, camWorldH, cameraZ, sinAngle, cosAngle,
-                        shadeFactor, 0, true, screenBuffer
+                        shadeFactor, world.isCrackedStatue(idx) ? 0x482010 : 0, true, screenBuffer
                     );
                     transparentTexHoles = wasTrans;
                 }

@@ -24,7 +24,7 @@ public final class EntityBucketsTest {
     private static void verify(GameWorld w) throws Exception {
         w.polyRenderer.prepareSectorBuckets(w);
         boolean[] mons = new boolean[GameWorld.MAX_MONSTERS];
-        for (int i = 0; i < w.monCount; i++) mons[i] = w.monState[i] != GameWorld.MSTATE_INACTIVE;
+        for (int i = 0; i < w.monCount; i++) mons[i] = w.monState[i] != GameWorld.MSTATE_INACTIVE && w.monState[i] != GameWorld.MSTATE_DORMANT;
         int[] nm = next(w.polyRenderer, "nextMon"), nl = next(w.polyRenderer, "nextLimb");
         int[] ni = next(w.polyRenderer, "nextItem"), np = next(w.polyRenderer, "nextProp");
         int[] nj = next(w.polyRenderer, "nextProj");

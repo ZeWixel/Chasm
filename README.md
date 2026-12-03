@@ -6,7 +6,7 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 1. **C3D2/C3B BSP-Portal World Renderer (`PortalRenderer`)**:
    - Adapted from `CovertOps3D-RE`'s BSP-portal engine (`PortalRenderer`, `CustomLevelLoader`, `CustomMaterialSet`, `BSPNode`, `Sector`, `WallDefinition`, `RenderUtils`).
-   - The first seven missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level7.c3b`). They contain 158, 152, 127, 118, 164, 132 and 164 traversable cells respectively; each has a 24-unit platform on the route to the far area.
+   - The first eight missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level8.c3b`). They contain 158, 152, 127, 118, 164, 132, 164 and 140 traversable cells respectively; each has a 24-unit platform on the route to the far area.
    - The industrial missions use the `RESOURCE.01` / `FLOORS.01` palette; the Egyptian missions use stone textures from `tex.zip`. They use door and masked-fence textures rather than copying original level geometry.
 
 
@@ -25,11 +25,11 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 ## Branch status (2026-11-11)
 
-Seven custom missions ship in order: **The Power Station**, **The Military Base**,
+Eight custom missions ship in order: **The Power Station**, **The Military Base**,
 **The Underground Base**, **The Pit of Sarcophagus**, **Dead River**, **Underdune**
-and **The Tomb of Death**. Each has
+**The Tomb of Death** and **The Curse of The Pharaohs**. Each has
 rooms, corridors and raised platforms; the first, second and fifth have outdoor areas.
-The fifth starts the Egyptian era; missions 5–7 use gold keys. Locked doors open by
+The fifth starts the Egyptian era; missions 5–8 use gold keys. Locked doors open by
 approaching with the matching key, and keys reset on level load.
 
 To complete a level, defeat every enemy and press `*`; there is no exit marker.
@@ -41,11 +41,16 @@ recreation: the multiple original switches, fan suction on the player, toxic dra
 moving bridge and other original scripted mechanisms are not implemented.
 
 Mission 7 includes a damaging lava pool with a safe raised bridge; touching lava
-deals damage periodically, while jumping above it is safe.
+deals damage periodically, while jumping above it is safe. Mission 8 has a two-stage
+statue encounter: shooting the statue releases its guardian; destroying the remains
+defeats it. This is a **simplified interpretation**, not the original Sphinx encounter:
+the available demo assets do not contain the Sphinx model, so the guardian temporarily
+uses the Lionman model, and the original timed collapse/escape is not implemented.
+As on other levels, press `*` after every enemy is defeated.
 
-This is **not yet the complete 16-level campaign**: 9 missions, subsequent eras,
+This is **not yet the complete 16-level campaign**: 8 missions, subsequent eras,
 missing enemies/weapons and the full story are still outstanding. An automated
-runtime test traverses one route per map, and a scripted encounter tests the boss in
+runtime test traverses one route per map, and scripted encounters test both bosses in
 both AI modes. A complete human playthrough and feature-phone testing have not been
 performed.
 
@@ -113,6 +118,7 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
 - `SkyDoorTest` — indoor ceilings stay below the sky at exterior doors at both resolutions.
 - `SarcophagusTest` — fan animation, switching, weapon immunity, player hazard and boss luring in both AI modes.
 - `LavaTest` — contact damage, jumping, recovery to the bridge and death/reset.
+- `SphinxTest` — staged statue, guardian, weapon damage, occlusion and reset.
 - `WeaponSpritesTest` — checks every weapon sprite at both viewport sizes, alpha,
   clipping and bobbing, source-render comparisons, frame timing and switching.
 
@@ -133,7 +139,7 @@ python3 tools/build_assets.py
 ```
 
 `tools/build_assets.py` rebuilds the models, UI, sounds, industrial materials and
-the seven authored C3B levels. To rebuild just the authored maps using the already
+the eight authored C3B levels. To rebuild just the authored maps using the already
 committed industrial materials (no `CSM.BIN` needed), run:
 
 ```bash
@@ -383,6 +389,7 @@ The HP and blast values above are the values chosen for this port. They were not
 | 5 | Dry riverbed, open ruins, key chamber and Egyptian tomb | 164 | 18 / 72 | 8 |
 | 6 | Buried tunnels, key chamber, ledge and upper sanctuary | 132 | 16 / 64 | 9 |
 | 7 | Crypt, lava pool and raised bridge, alcoves and burial rooms | 164 | 28 / 105 | 9 |
+| 8 | Key crypt, raised ledge and statue guardian chamber | 140 | 15 / 59 | 7 |
 
 The designs are condensed interpretations, not replicas of the original layouts.
 References include the [Power Station walkthrough](https://chasmtherift.fandom.com/wiki/The_Power_Station),
@@ -390,7 +397,7 @@ the [secrets guide](https://steamcommunity.com/sharedfiles/filedetails/?id=28754
 and the [episode playthrough](https://superadventuresingaming.blogspot.com/2015/11/chasm-rift-ms-dos.html).
 
 Doors are simplified rising sectors: they open on proximity with the correct key and
-stay open. Except for the simplified mission 4 fan encounter, original timers,
+stay open. Missions 4 and 8 have simplified fan and statue encounters; original timers,
 switches, moving wall traps, rain and other boss puzzles are not reproduced. The level 7 lava is an independently authored approximation. The freezer is a room layout, not a simulated temperature effect. The
 masked fence is a thin, collision-blocking portal with binary transparent texels;
 it allows sight and projectiles through. Automatic route tests remove enemies before

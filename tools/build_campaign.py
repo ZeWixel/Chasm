@@ -44,7 +44,7 @@ def validate(level):
         assert sum(row.count(marker) for row in rows) == 1
     spawn = next((x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c == 'S')
     exit_ = next((x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c == 'E')
-    for entries, allowed in ((level['monsters'], range(12)), (level['items'], range(17,30))):
+    for entries, allowed in ((level['monsters'], range(13)), (level['items'], range(17,30))):
         assert len(entries) <= 48
         for kind,x,y in entries:
             assert kind in allowed and (x,y) in cells and (x,y) not in (spawn, exit_)
@@ -53,12 +53,14 @@ def validate(level):
     props = level.get('props', [])
     assert len(props) <= 24
     for kind,x,y,ox,oz in props:
-        assert kind in (30,31,32,36,38,39) and (x,y) in cells and rows[y][x] not in 'DGRY'
+        assert kind in (30,31,32,36,38,39,40) and (x,y) in cells and rows[y][x] not in 'DGRY'
         assert abs(ox) <= 30 and abs(oz) <= 30
     # A fan encounter has exactly one non-solid switch and one fan, and a boss.
     for kind in (38, 39):
         assert sum(p[0] == kind for p in props) == (1 if any(m[0] == 11 for m in level["monsters"]) else 0)
     assert sum(m[0] == 11 for m in level["monsters"]) <= 1
+    assert sum(m[0] == 12 for m in level['monsters']) <= 1
+    assert sum(p[0] == 40 for p in props) == sum(m[0] == 12 for m in level['monsters']), 'statue and guardian must be paired'
     def reach(step):
         # States include collected keys. A locked door may never serve as the
         # only route to its own key. Pickups are collected on entering a cell.
@@ -247,8 +249,8 @@ def compile_level(index, level):
     data += struct.pack('>H',len(props))
     for kind,x,y,ox,oz in props:
         a,b = center((x,y))
-        half = 17 if kind == 30 else 14 if kind in (31,32,36) else 0  # machinery is non-solid
-        data += struct.pack('>BhhBhh',kind,a+ox,b+oz,6 if kind == 38 else 2 if kind == 39 else 0,half,half)
+        half = 17 if kind == 30 else 20 if kind == 40 else 14 if kind in (31,32,36) else 0  # machinery is non-solid
+        data += struct.pack('>BhhBhh',kind,a+ox,b+oz,6 if kind == 38 else 2 if kind in (39,40) else 0,half,half)
     (ROOT / ('res/levels/entities%d.bin' % index)).write_bytes(data)
     print('level %d: %s, %d cells, %d sectors, %d walls; jump required' %
           (index,level['name'],len(cells),len(rects),len(walls)))

@@ -37,9 +37,9 @@ public final class GameWorld {
 
     // ==================== Chasm Gameplay Constants ====================
     // Hand-authored campaign missions; more missions are still in development.
-    public static final int NUM_LEVELS = 7;
+    public static final int NUM_LEVELS = 8;
     public static final String[] LEVEL_NAMES = {
-        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH"
+        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH", "THE CURSE OF THE PHARAOHS"
     };
 
     public static final String[][] LEVEL_BRIEFINGS = {
@@ -49,7 +49,8 @@ public final class GameWorld {
         {"MISSION 4: SARCOPHAGUS", "Find the green card and jump", "the bridge. Use * at the switch,", "then lure the boss into the fan."},
         {"MISSION 5: DEAD RIVER", "A rift leads into ancient Egypt.", "Find the gold key in the ruins.", "Jump to the sealed tomb."},
         {"MISSION 6: UNDERDUNE", "Follow the buried tunnels to", "the key chamber. Jump the ledge", "and unlock the upper sanctuary."},
-        {"MISSION 7: TOMB OF DEATH", "Find the gold key in the crypt.", "Jump onto the lava bridge and", "reach the burial chambers."}
+        {"MISSION 7: TOMB OF DEATH", "Find the gold key in the crypt.", "Jump onto the lava bridge and", "reach the burial chambers."},
+        {"MISSION 8: THE SPHINX", "Find the gold key and cross", "the ledge. Destroy the statue", "to defeat its guardian."}
     };
 
     // Monster AI states
@@ -59,6 +60,7 @@ public final class GameWorld {
     public static final int MSTATE_ATTACK   = 3;
     public static final int MSTATE_PAIN     = 4;
     public static final int MSTATE_DEAD     = 5;
+    public static final int MSTATE_DORMANT  = 6; // hidden guardian, still required for clearance
 
     // Compatibility aliases for HUD / minimap
     public static final int STATE_IDLE   = MSTATE_IDLE;
@@ -67,19 +69,19 @@ public final class GameWorld {
     public static final int STATE_PAIN   = MSTATE_PAIN;
     public static final int STATE_DEAD   = MSTATE_DEAD;
 
-    // Types 0..10 match model slots 0..10; type 11 uses the appended boss model.
+    // Types 0..10 match model slots; type 11 is the boss, type 12 a temporary guardian.
     // Matches monster order in models.bin (MONGF, WMAN, SPIDER, TT_TOWER, FAUST1, DEADMAN1, PANT1, JOKER6, SCELET3, LION4, VIKING4)
     public static final String[] MONSTER_NAMES = {
         "MONG", "STRATOS", "SCORPION", "TURRET", "FAUST", "ZOMBIE",
-        "PUNISHER", "JOKER", "SKELETON", "LIONMAN", "VIKING", "SARCOPHAGUS"
+        "PUNISHER", "JOKER", "SKELETON", "LIONMAN", "VIKING", "SARCOPHAGUS", "SPHINX GUARDIAN"
     };
 
     public static final int[] MONSTER_MAX_HP = {
-        70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180, 600
+        70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180, 600, 200
     };
 
-    // Boss model is appended after props to preserve existing asset ids.
-    public static int monsterModelId(int type) { return type == 11 ? 37 : type; }
+    // Sarcophagus is appended after props. Sphinx guardian temporarily reuses Lionman.
+    public static int monsterModelId(int type) { return type == 11 ? 37 : type == 12 ? 9 : type; }
 
     public static final int ENEMY_SIMPLE = 0;
     public static final int ENEMY_AGGRESSIVE = 1;
@@ -219,7 +221,8 @@ public final class GameWorld {
     public String hudMessage = "CHASM: THE RIFT";
     public int hudMessageTimer = 45;
     public boolean levelCompleted = false;
-    public static final int FAN_SWITCH_MODEL = 38, FAN_MODEL = 39;
+    public static final int FAN_SWITCH_MODEL = 38, FAN_MODEL = 39, SPHINX_STATUE_MODEL = 40;
+    private static final int SPHINX_STATUE_HP = 360;
     private static final int SECTOR_LAVA = 104;
     public boolean fanOn = false;
 
@@ -542,7 +545,7 @@ public final class GameWorld {
                 monAngle[i] = MathUtils.fastAtan2(monX[i] - playerBody.x, monZ[i] - playerBody.z);
                 monMaxHP[i] = MONSTER_MAX_HP[mType];
                 monHP[i] = monMaxHP[i];
-                monState[i] = (i == 0) ? MSTATE_CHASE : MSTATE_IDLE;
+                monState[i] = mType == 12 ? MSTATE_DORMANT : (i == 0) ? MSTATE_CHASE : MSTATE_IDLE;
                 monStateTick[i] = i * 3;
                 monFrameA[i] = 0;
                 monFrameB[i] = 1;
@@ -583,12 +586,12 @@ public final class GameWorld {
                 if (i >= MAX_PROPS) continue;
 
                 if ((modelId < 30 || modelId > 32) && modelId != 36
-                        && modelId != FAN_SWITCH_MODEL && modelId != FAN_MODEL) modelId = 30;
+                        && modelId != FAN_SWITCH_MODEL && modelId != FAN_MODEL && modelId != SPHINX_STATUE_MODEL) modelId = 30;
                 propActive[i] = true;
                 propHalfX[i] = halfX << 16;
                 propHalfZ[i] = halfZ << 16;
                 propModelId[i] = modelId;
-                propHP[i] = BARREL_HP;
+                propHP[i] = modelId == SPHINX_STATUE_MODEL ? SPHINX_STATUE_HP : BARREL_HP;
                 propX[i] = xUnits << 16;
                 propZ[i] = zUnits << 16;
                 propAngle[i] = MathUtils.fromAngle4096((pang & 7) << 9);
@@ -597,7 +600,7 @@ public final class GameWorld {
 
             // A monster can spawn inside a prop box (e.g. the same cell as a barrel); push it out.
             for (int m = 0; m < monCount; m++) {
-                pushMonsterOutOfProps(m);
+                if (monState[m] != MSTATE_DORMANT) pushMonsterOutOfProps(m);
             }
 
             dis.close();
@@ -681,6 +684,37 @@ public final class GameWorld {
     private boolean isSolidProp(int p) {
         return propActive[p] && propModelId[p] != FAN_SWITCH_MODEL && propModelId[p] != FAN_MODEL;
     }
+    private boolean isShootableProp(int p) {
+        return isBarrel(p) || (p >= 0 && p < propCount && propActive[p] && propModelId[p] == SPHINX_STATUE_MODEL);
+    }
+    public boolean isCrackedStatue(int p) {
+        return p >= 0 && p < propCount && propActive[p] && propModelId[p] == SPHINX_STATUE_MODEL
+                && propHP[p] <= SPHINX_STATUE_HP / 2;
+    }
+    private void damageShootableProp(int p, int damage) {
+        if (isBarrel(p)) { damageBarrel(p, damage); return; }
+        if (!isShootableProp(p) || damage <= 0) return;
+        int before = propHP[p];
+        propHP[p] -= damage;
+        if (before > SPHINX_STATUE_HP / 2 && propHP[p] <= SPHINX_STATUE_HP / 2) {
+            for (int m = 0; m < monCount; m++) if (monType[m] == 12 && monState[m] == MSTATE_DORMANT) {
+                monState[m] = MSTATE_CHASE; monStateTick[m] = 0;
+                setMessage("GUARDIAN RELEASED - DESTROY STATUE", 90);
+            }
+        }
+        if (propHP[p] <= 0) {
+            propActive[p] = false;
+            SoundManager.playSfx(SoundManager.SFX_ROCKET);
+            spawnBlastFx(propX[p], propZ[p]);
+            for (int m = 0; m < monCount; m++) if (monType[m] == 12 && monState[m] != MSTATE_DEAD && monState[m] != MSTATE_INACTIVE) {
+                monHP[m] = 0; monState[m] = MSTATE_DEAD; monStateTick[m] = 0;
+                monFrameA[m] = 8; monFrameB[m] = 9; monInterp[m] = 0;
+                monstersKilled++; SoundManager.playSfx(SoundManager.SFX_MON_DIE);
+            }
+            setMessage("STATUE DESTROYED", 75);
+            checkAllMonstersCleared();
+        }
+    }
     public boolean isBarrel(int p) {
         return p >= 0 && p < propCount && propActive[p] && propModelId[p] == BARREL_MODEL;
     }
@@ -714,19 +748,26 @@ public final class GameWorld {
                 }
             }
             for (int m = 0; m < monCount; m++) {
-                if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+                if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
                 int d = blastDistance(cx, cz, monX[m], monZ[m]);
                 if (d < BARREL_BLAST_RADIUS) {
                     int dmg = blastDamage(d);
                     if (dmg > 0) damageMonster(m, dmg);
                 }
             }
+            damageStatuesInBlast(cx, cz);
             int pd = blastDistance(cx, cz, playerBody.x, playerBody.z);
             if (pd < BARREL_BLAST_RADIUS) {
                 blastFlashTimer = BLAST_FLASH_TICKS;
                 int dmg = blastDamage(pd);
                 if (dmg > 0) damagePlayer(dmg);
             }
+        }
+    }
+    private void damageStatuesInBlast(int cx, int cz) {
+        for (int p = 0; p < propCount; p++) if (propActive[p] && propModelId[p] == SPHINX_STATUE_MODEL) {
+            int d = blastDistance(cx, cz, propX[p], propZ[p]);
+            if (d < BARREL_BLAST_RADIUS) damageShootableProp(p, blastDamage(d));
         }
     }
     private void spawnBlastFx(int cx, int cz) {
@@ -769,18 +810,20 @@ public final class GameWorld {
                 if (propHP[q] <= 0) { propActive[q] = false; blastQueue[tail++] = q; }
             }
             for (int m = 0; m < monCount; m++) {
-                if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+                if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
                 int d = blastDistance(bx, bz, monX[m], monZ[m]);
                 if (d < BARREL_BLAST_RADIUS) { int dmg = blastDamage(d); if (dmg > 0) damageMonster(m, dmg); }
             }
+            damageStatuesInBlast(bx, bz);
             int pd = blastDistance(bx, bz, playerBody.x, playerBody.z);
             if (pd < BARREL_BLAST_RADIUS) { blastFlashTimer = BLAST_FLASH_TICKS; int dmg = blastDamage(pd); if (dmg > 0) damagePlayer(dmg); }
         }
         for (int m = 0; m < monCount; m++) {
-            if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+            if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
             int d = blastDistance(cx, cz, monX[m], monZ[m]);
             if (d < BARREL_BLAST_RADIUS) { int dmg = blastDamage(d); if (dmg > 0) damageMonster(m, dmg); }
         }
+        damageStatuesInBlast(cx, cz);
         int pd = blastDistance(cx, cz, playerBody.x, playerBody.z);
         if (pd < BARREL_BLAST_RADIUS) { blastFlashTimer = BLAST_FLASH_TICKS; int dmg = blastDamage(pd); if (dmg > 0) damagePlayer(dmg); }
     }
@@ -967,7 +1010,7 @@ public final class GameWorld {
         // Monster cylinder collision so player cannot walk inside live monsters
         int minDist = 20 << 16;
         for (int m = 0; m < monCount; m++) {
-            if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+            if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
             int mx = collisionTestPoint.x - monX[m];
             int mz = collisionTestPoint.y - monZ[m];
             if (Math.abs(mx) < minDist && Math.abs(mz) < minDist) {
@@ -1183,7 +1226,7 @@ public final class GameWorld {
         int bestDepth = Integer.MAX_VALUE;
 
         for (int m = 0; m < monCount; m++) {
-            if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+            if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
             int rx = monX[m] - playerBody.x;
             int rz = monZ[m] - playerBody.z;
 
@@ -1201,31 +1244,22 @@ public final class GameWorld {
             }
         }
 
-        if (bestMon >= 0) {
-            damageMonster(bestMon, damage);
-        } else {
-            // No monster hit: check for explosive barrels
-            int bestBarrel = -1;
-            int bestBarrelDepth = Integer.MAX_VALUE;
-            for (int p = 0; p < propCount; p++) {
-                if (!isBarrel(p)) continue;
-                int rx = propX[p] - playerBody.x;
-                int rz = propZ[p] - playerBody.z;
-                int viewX = (int) (((long) cos * rx - (long) sin * rz) >> 16);
-                int viewDepth = (int) (((long) sin * rx + (long) cos * rz) >> 16);
-                if (viewDepth <= (8 << 16) || viewDepth > (900 << 16)) continue;
-                int hitHalfWidth = (22 << 16) + (viewDepth >> 3);
-                if (Math.abs(viewX) <= hitHalfWidth && viewDepth < bestBarrelDepth) {
-                    if (hasLineOfSight(playerBody.x, playerBody.z, propX[p], propZ[p])) {
-                        bestBarrelDepth = viewDepth;
-                        bestBarrel = p;
-                    }
-                }
-            }
-            if (bestBarrel >= 0) {
-                damageBarrel(bestBarrel, damage);
+        // Props and monsters compete by depth; a nearby target must not be
+        // shoot-through just because a monster exists farther down the ray.
+        int bestProp = -1;
+        for (int p = 0; p < propCount; p++) {
+            if (!isShootableProp(p)) continue;
+            int rx = propX[p] - playerBody.x, rz = propZ[p] - playerBody.z;
+            int viewX = (int)(((long)cos * rx - (long)sin * rz) >> 16);
+            int depth = (int)(((long)sin * rx + (long)cos * rz) >> 16);
+            if (depth <= (8 << 16) || depth > (900 << 16) || depth >= bestDepth) continue;
+            int halfWidth = (22 << 16) + (depth >> 3);
+            if (Math.abs(viewX) <= halfWidth && hasLineOfSight(playerBody.x, playerBody.z, propX[p], propZ[p])) {
+                bestDepth = depth; bestProp = p;
             }
         }
+        if (bestProp >= 0) damageShootableProp(bestProp, damage);
+        else if (bestMon >= 0) damageMonster(bestMon, damage);
     }
 
     /**
@@ -1237,10 +1271,10 @@ public final class GameWorld {
      */
     public void damageMonster(int m, int damage) {
         if (m < 0 || m >= monCount) return;
-        if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) return;
-        // Sarcophagus is immune to weapons and explosions; the fan is the trap.
-        if (monType[m] == 11) {
-            if (hudMessageTimer < 10) setMessage("LURE SARCOPHAGUS INTO FAN", 50);
+        if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) return;
+        // Episode bosses resist weapons: use the fan or destroy the statue.
+        if (monType[m] == 11 || monType[m] == 12) {
+            if (hudMessageTimer < 10) setMessage(monType[m] == 11 ? "LURE SARCOPHAGUS INTO FAN" : "DESTROY THE STATUE", 50);
             return;
         }
 
@@ -1463,7 +1497,7 @@ public final class GameWorld {
                 damagePlayer(2000);
             }
             for (int m = 0; m < monCount; m++) {
-                if (monType[m] != 11 || monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+                if (monType[m] != 11 || monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
                 int offX = propX[p] - monX[m], offZ = propZ[p] - monZ[m];
                 int dx = Math.abs(offX) >> 16, dz = Math.abs(offZ) >> 16;
                 if (dx + dz > 176 || !hasLineOfSight(monX[m], monZ[m], propX[p], propZ[p])) continue;
@@ -1671,10 +1705,10 @@ public final class GameWorld {
                 if (isGrenade) {
                     boolean hit = false;
                     for (int m = 0; m < monCount; m++) {
-                        if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+                        if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
                         if (Math.abs(nx - monX[m]) < hitRadius && Math.abs(nz - monZ[m]) < hitRadius) { hit = true; break; }
                     }
-                    if (!hit) for (int p = 0; p < propCount; p++) if (isBarrel(p) && Math.abs(nx - propX[p]) < hitRadius && Math.abs(nz - propZ[p]) < hitRadius) { hit = true; break; }
+                    if (!hit) for (int p = 0; p < propCount; p++) if (isShootableProp(p) && Math.abs(nx - propX[p]) < hitRadius && Math.abs(nz - propZ[p]) < hitRadius) { hit = true; break; }
                     if (hit) {
                         int cx = nx, cz = nz;
                         projActive[i] = false;
@@ -1683,7 +1717,7 @@ public final class GameWorld {
                     }
                 } else {
                     for (int m = 0; m < monCount; m++) {
-                        if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+                        if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
                         if (Math.abs(nx - monX[m]) < hitRadius && Math.abs(nz - monZ[m]) < hitRadius) {
                             damageMonster(m, projDamage[i]);
                             projActive[i] = false;
@@ -1692,9 +1726,9 @@ public final class GameWorld {
                     }
                     if (projActive[i]) {
                         for (int p = 0; p < propCount; p++) {
-                            if (!isBarrel(p)) continue;
+                            if (!isShootableProp(p)) continue;
                             if (Math.abs(nx - propX[p]) < hitRadius && Math.abs(nz - propZ[p]) < hitRadius) {
-                                damageBarrel(p, projDamage[i]);
+                                damageShootableProp(p, projDamage[i]);
                                 projActive[i] = false;
                                 break;
                             }
@@ -1708,7 +1742,7 @@ public final class GameWorld {
     private void updateMonsters() {
         for (int m = 0; m < monCount; m++) {
             int st = monState[m];
-            if (st == MSTATE_INACTIVE) continue;
+            if (st == MSTATE_INACTIVE || st == MSTATE_DORMANT) continue;
             pushMonsterOutOfProps(m);
 
             if (monPainTimer[m] > 0) monPainTimer[m]--;

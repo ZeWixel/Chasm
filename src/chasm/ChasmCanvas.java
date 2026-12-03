@@ -806,7 +806,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
 
         // Monsters
         for (int m = 0; m < world.monCount; m++) {
-            if (world.monState[m] == GameWorld.MSTATE_INACTIVE) continue;
+            if (world.monState[m] == GameWorld.MSTATE_INACTIVE || world.monState[m] == GameWorld.MSTATE_DORMANT) continue;
             int mx = cx + (((world.monX[m] >> 16) - px) >> 3);
             int my = cy - (((world.monZ[m] >> 16) - pz) >> 3);
             if (mx > mapX + 2 && mx < mapX + mapW - 2 && my > mapY + 2 && my < mapY + mapH - 2) {
