@@ -3,9 +3,8 @@
 Asset Extraction & C3D2/C3B Portal Compiler Pipeline for Chasm: The Rift J2ME Port.
 - Converts wall, floor/ceiling, and sky textures from tex.zip & CSM.BIN into 16-color
   4-bit BMP4 textures (/textures/custom/*.bmp) + /textures/custom/materials.c3m.
-- Compiles the playable Chasm levels (MAP.01, MAP.05, MAP.06; MAP.99 is not playable) into
-  CovertOps3D-RE's C3B1 BSP/Portal format (/levels/level1.c3b .. /levels/level4.c3b)
-  via c3d2_core.py from the CovertOps3D-RE clone.
+- Compiles the hand-authored campaign grids via tools/build_campaign.py into the
+  CovertOps3D-RE C3B1 BSP/Portal format; original MAP geometry is not used.
 - Extracts 100% complete .CAR 3D monster models WITH their 3 embedded detached limb
   submodels (RightHand, LeftHand, Head) and .3O/.ANI 3D weapons/items/props into
   /models.bin using int16 vertex coordinates, Flat Shading colors, and Vertex Painting.
@@ -1265,10 +1264,12 @@ def compile_chasm_map_to_c3b(level_idx, map_num, max_cells):
 
 
 def build_all_levels():
-    compile_chasm_map_to_c3b(1, 1, max_cells=1024)
-    compile_chasm_map_to_c3b(2, 5, max_cells=1024)
-    compile_chasm_map_to_c3b(3, 6, max_cells=1024)
-    # MAP.99 is the briefing background (not playable), so only three playable maps are built.
+    # Rebuild the industrial texture palette; geometry is independently authored.
+    mdata = csm.read("MAP.01")
+    rdata = csm.read("RESOURCE.01").decode("ascii", errors="ignore")
+    build_level_materials(1, 1, mdata, rdata, mdata[0x24001:0x25001], mdata[0x23001:0x24001])
+    import build_campaign
+    build_campaign.build_all_levels()
 
 
 # ---------------------------------------------------------------------------
@@ -1534,4 +1535,4 @@ if __name__ == "__main__":
     build_models_pack()
     build_ui_pack()
     build_all_levels()
-    print("[SUCCESS] All Chasm C3D2/C3B & 3D polygonal assets built into /home/user/Chasm/res/")
+    print("[SUCCESS] All Chasm C3D2/C3B & 3D polygonal assets built into %s" % RES_DIR)

@@ -6,8 +6,9 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 1. **C3D2/C3B BSP-Portal World Renderer (`PortalRenderer`)**:
    - Adapted from `CovertOps3D-RE`'s BSP-portal engine (`PortalRenderer`, `CustomLevelLoader`, `CustomMaterialSet`, `BSPNode`, `Sector`, `WallDefinition`, `RenderUtils`).
-  - Compiles the playable levels into T-junction-free `C3B1` binary BSP-portal packages (`/res/levels/level1.c3b` .. `/res/levels/level3.c3b`) with `0` BSP partition mismatches. Levels 1–3 come from `CSM.BIN` (`MAP.01` → "Power Station", `MAP.05` → "Around Pyramids", `MAP.06` → "Pyramid of Shmuher"). `MAP.99` is the briefing background and is not built.
-   - Textures follow each map's own IDs: a wall tile ID is looked up in the map's `#GFX` table in `RESOURCE.XX` (e.g. `19` → `sewer01.cel`) and the matching PNG from `tex.zip` is used, or the original `.CEL` from `CSM.BIN` when no PNG exists. Floor and ceiling values index the 64 tiles of `FLOORS.XX`. Each level has its own `/res/textures/custom/L<n>/materials.c3m`; the BMP4 textures themselves are shared under `/res/textures/custom/shared/`. Textures are 16-colour 4-bit `BMP4`; tall 64×128 walls are squashed to 64×64.
+   - The first three missions are independently authored 15×15 grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level3.c3b`). They contain 145, 137 and 135 traversable cells respectively; each has a mandatory 24-unit jump.
+   - They reuse the shipped industrial texture palette from `RESOURCE.01` / `FLOORS.01`, rather than copying any original level geometry. Texture BMP4s are shared under `/res/textures/custom/shared/`.
+
 
 2. **Software 3D Polygon Renderer Without a Z-Buffer (`PolyRenderer3D`)**:
    - Zero Z-buffer allocation or per-pixel depth buffer reads/writes.
@@ -27,16 +28,18 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 `src/chasm` contains the renderer, the C3B levels, the 3D entities (monsters, limbs,
 pickups, props, projectiles), the weapon/pickup system and the HUD. The **doors, gates,
 switches, locked exits, moving platforms, rotating parts and lights** described further
-down are *not wired into `GameWorld` in this branch*: `tools/build_assets.py` still writes
-`res/levels/procs*.bin`, but nothing loads them. The legacy key pickups have been
-removed. Read the Doors, Gates, Panels, Switches and Moving platforms sections as
-compiler/design notes, not implemented gameplay.
-Only three legacy, map-derived levels ship: `level1.c3b` (MAP.01), `level2.c3b`
-(MAP.05), `level3.c3b` (MAP.06). The requested 16 custom levels, 256-cell limit,
-full story and bosses are **not implemented**. These legacy maps use a 1024-cell
-compiler limit and do not yet demonstrate mandatory platforming. The jump now works
-across height-changing sector portals, but the new campaign still needs design and
-end-to-end playthrough testing.
+are *not wired into `GameWorld` in this branch*. Old `res/levels/procs*.bin` files are
+not loaded. The legacy key pickups have been removed.
+Three custom missions ship: **The Power Station**, **The Military Base**, and **The
+Underground Base**. The grids are under 256 traversable cells, contain no key pickups,
+and require a jump on the route to the exit. Defeat every enemy and touch the gold
+marker on the automap (`#`) to proceed; `*` displays an exit hint. The three missions
+use the currently available industrial enemies, textures and weapons.
+
+This is **not yet the complete 16-level campaign**: the boss for the first episode,
+the remaining 13 missions, later eras, missing enemies/weapons and the full story are
+still outstanding. An automated runtime test traverses one route per current map;
+a complete human playthrough and feature-phone testing have not been performed.
 
 ## Release Artifacts
 
@@ -53,7 +56,7 @@ end-to-end playthrough testing.
 `/tmp` on the first run, compiles `src/` with `-source 1.3 -target 1.1`, runs ProGuard
 (shrinking/obfuscation, the MIDlet entry point is kept) and writes:
 
-- `releases/ChasmTheRift.jar` — the suite (about 1.06 MB, well under the usual 2 MB limit)
+- `releases/ChasmTheRift.jar` — the suite (about 1.9 MB; device-specific size limits vary)
 - `releases/ChasmTheRift.jad` — descriptor with the JAR size and the MIDlet class
 
 Requirements: Linux/macOS shell with `bash`, `curl`, `unzip`, `python3` and network access
@@ -95,6 +98,8 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
   has no name or is not active.
 - `KeyPosTest` — shipped sidecars and loaded levels contain no key pickups.
 - `PlatformJumpTest` — portal crossings, steps, jumping, landing, falls and ceilings.
+- `test_campaign.py` / `CampaignRouteTest` — cell limits, connectivity, mandatory jumps,
+  cell heights and actual movement from spawn to exit in every current mission.
 - `WeaponSpritesTest` — checks every weapon sprite at both viewport sizes, alpha,
   clipping and bobbing, source-render comparisons, frame timing and switching.
 
@@ -114,15 +119,24 @@ python3 tools/build_assets.py
 ./build.sh
 ```
 
-`tools/build_assets.py` writes `res/models.bin`, `res/ui.bin`, `res/hud_icons.bin`,
-`res/levels/level{1,2,3}.c3b`, `res/levels/entities{1,2,3}.bin`,
-`res/levels/procs{1,2,3}.bin` and the `res/textures/custom/**` materials; it prints a
-`[OK] Level …` line per map and `[SUCCESS]` at the end. Paths are absolute
-(`ROOT_DIR = /home/user/Chasm`, `CSM_BIN = /tmp/ChasmTheRift/CSM.BIN`) — adjust the three
-constants at the top if your checkout lives elsewhere. Models are packed in a fixed order
-(0–10 monsters, 11–16 weapons in hand, 17–26 pickups, 27–29 unused legacy key models,
-30–35 props/projectiles); the pickup order must match `GameWorld` constants.
+`tools/build_assets.py` rebuilds the models, UI, sounds, industrial materials and
+the three authored C3B levels. To rebuild just the authored maps using the already
+committed industrial materials (no `CSM.BIN` needed), run:
 
+```bash
+python3 tools/build_campaign.py
+```
+
+`C3D2_SCRIPTS` may point to the compiler's `scripts` directory; the default is
+`/tmp/CovertOps3D-RE/scripts`. Map source and placements are in
+`tools/campaign/levels.json`. Validation rejects disconnected cells, maps over 256
+cells, keys and exits reachable without jumping. `tools/build_assets.py` itself
+still uses absolute paths (`ROOT_DIR = /home/user/Chasm`,
+`CSM_BIN = /tmp/ChasmTheRift/CSM.BIN`); adjust them for other checkouts.
+
+Models are packed in a fixed order: 0–10 monsters, 11–16 weapons in hand, 17–26
+pickups, 27–29 unused legacy key models, 30–35 props/projectiles. Old `procs*.bin`
+files are not loaded or used by the custom maps.
 
 ## Controls (keypad)
 
@@ -133,7 +147,7 @@ constants at the top if your checkout lives elsewhere. Models are packed in a fi
 | 1 / 3 | Strafe left / right |
 | 5 | Fire |
 | 7 / 9 | Previous / next weapon (only owned weapons are selectable) |
-| * | Use / next level once the sector is clear |
+| * | Show the current exit hint |
 | # | Level map (automap) toggle; the player is a triangle pointing where you face |
 | 0 | Jump (including after clearing a level) |
 | Left soft key | Pause menu |
@@ -342,84 +356,18 @@ Barrels are prop model 30 (`BAREL1.3O`), one per `BAREL` object on the map. They
 
 The HP and blast values above are the values chosen for this port. They were not read from the original data. The blast uses the damage formula of the Chasm-Reverse engine (`DoExplosionDamage`), but its constants are not extracted from `CSM.BIN`. `GameWorld.BARREL_HP`, `BARREL_BLAST_DAMAGE` and `BARREL_BLAST_RADIUS` hold them.
 
-## Doors, gates, switches and keys (historical design notes, not implemented)
+## Levels and known limitations
 
-The descriptions in this section do not reflect current gameplay. The shipped build has
-no functional doors, keys or exit triggers; `*` advances after all enemies are defeated.
+| Mission | Authored map | Traversable cells | Sectors / walls | Enemies |
+|---|---|---:|---:|---:|
+| 1 | The Power Station | 145 | 20 / 80 | 6 |
+| 2 | The Military Base | 137 | 20 / 89 | 7 |
+| 3 | The Underground Base | 135 | 21 / 96 | 8 |
 
-There is no use key. Doors, gates, switches and the exit work on touch, as in the original game. `tools/build_assets.py` compiles each map's `PROCESS.XX` (parsed by `tools/parse_process.py`, including the `#links` section) into `res/levels/procs{N}.bin`.
-
-- **Triggers** (from `#links` and `LinkSwitchAt`): `link` fires when the player comes within one cell (3x3 block), `floor` when the player steps on the cell, `onofflink` the same as `link` but a second touch closes the proc, and `return` resets the proc to its start state.
-- **Floor links** fire when the player's circle touches the trigger cell (radius 24 units), as in the original, so a door whose floor link sits in its own cell opens when the player bumps it from outside.
-- **Destroy links** (`destroy X Y N`) are fired by shooting the gate lock (`LOCK01.3O`, prop model 38) on cell X,Y: hitscan and projectiles both damage it (60 HP). When it breaks, proc N unlocks and opens, ignoring keys, as in `ProcedureProcessDestroy`.
-- **Manual use (key 7):** opens the nearest door or switch within one cell, with the usual lock checks. Far from any door it shows `NO DOOR NEAR`. This is a fallback for the automatic opening, and it goes against the no-use-key rule above only for this key.
-- **Activation** follows the original engine (`Chasm-Reverse`, `ProcedureProcess*`). A proc runs only if it is unlocked, or if the key it needs (green, red or blue) is held. `Lock` is removed by an `unlock N` action from another proc. A refused touch is retried every tick while the player stays in range, so a key picked up nearby opens the door.
-- **Doors** are sectors whose ceiling is level with the floor when closed (blocks the player) and rises to the open height. `StartDelay` and `BackWait` are in seconds (converted at 28 ticks per second). `BackWait 0` means the door never returns. A door never closes on the player: it waits until the player leaves its cells.
-- **Gates** (`up X Y H`) raise a transparent wall by H, so the cell opens to floor + H.
-- **Keys** are pickup models 27 (red), 28 (green) and 29 (blue). All three are shown as colour chips in the top-right corner of the 3D view (red, green, blue from left to right) and the `has*Key` flags are set. In the shipped data level 1 carries the green `G_CARD.3O` and levels 2–3 the red `KEY.3O`.
-- **Exit**: when every enemy is down, walking to the level's exit point completes the level. Nothing else needs to be pressed.
-
-- **Moving platforms** (`move`, `xmove`, `ymove` on a cell that holds a 3O model, for example `MAP.06` procs 2, 3 and 16). Their model is not a static prop: it is a prop box that the proc moves (see below).
-
-Not implemented: `shoot` links, `light`, `playani`, `waitout`, `death`, and vertical lifts. In the `CSM.BIN` data, the `up` action only raises fence and frame walls; no lift platform uses it. These are parsed and ignored.
-
-- **Static thin walls:** every other thin wall (`tid < 128`) between two walkable cells is a solid textured panel (kind 2, no proc, always solid). The baked C3B has walls only on sector edges, so these were missing. Walls on the edge of a solid cell are already baked, and walls touching a door, rotating or moving cell belong to that proc, so they are not added. Levels 1–3 get 139, 64 and 261 of them. `build_assets.py` checks reachability with a 1/8-cell flood fill that counts a wall's neighbours as blocked, and places monsters, items and the exit only in the reachable cells. Reachable: about 74% of the walkable cells of level 1, 99% of level 2 and 85% of level 3. The rest is walled off by the level's own walls and is not visited. Not checked by playing on a phone.
-- **Panels (door panels and rotating walls):** the thin walls inside a door's cells, and inside a rotating proc's cells, are not in the baked C3B geometry (only cell edges are). `build_assets.py` writes them to the end of `procs{N}.bin` as panel records (kind, proc, texture slot, endpoints, pivot, angle). At load each becomes a solid textured wall, with its own vertices, in the sector on each side of it. A door panel is solid only while its proc is closed; while closed, the door's side walls are hidden (they still block). A rotating panel turns about its pivot by `angle × stage / 256` (`rotate X Y cx cy angle`, Chasm-Reverse `Action::Rotate`; the sign was checked against the solid cells the panel sweeps through). Rotating procs open on a touch like doors and stay open (`BackWait 0`). Panel placement is approximate: a panel is drawn in the sector next to it, so a rotating panel that swings far can be cut at a sector boundary.
-
-### Moving platforms
-
-- **Build:** `tools/build_assets.py` finds each `move`/`xmove`/`ymove` whose cell holds a model in `MOVER_MODEL_IDS` (`M-STAR.3O`, `V2.3O`, `FARAON.3O`). Each one becomes a mover record in `res/levels/procs{N}.bin` (proc id, model id, base position, total travel dX/dZ in world units, collision half-extents, angle). The move amounts are the proc's own arguments, scaled by 96/256 (the cell is 256 map units). `M-STAR.3O` and `V2.3O` are added to `models.bin` as models 36 and 37. The model's position comes from its object record and is not snapped to the cell.
-- **Runtime:** a mover is a prop slot whose box follows its proc's stage each tick. The proc uses the original's time scale (stage = seconds × speed / 10, so a full move takes 10 / speed seconds). A mover proc starts on the same touch triggers as doors.
-- **Blocking and pushing:** the box blocks the player and monsters like a static prop. When the box moves onto the player or a live monster, that entity is shoved to the box's leading face. The shove is skipped if the target point has no sector, and the box pushout then acts instead.
-- **Deviation:** nothing rides the platform. The original's `GetFloorLevel` ignores dynamic models, so the player is not carried by a platform; the platform only blocks and pushes.
-
-Each level is compiled from a **1024-cell flood fill** around the spawn cell
-(`compile_chasm_map_to_c3b(..., max_cells=1024)`), not from the whole map: the current
-build has 138, 83 and 172 sectors and 507, 338 and 721 walls for levels 1–3, with
-`bsp_err=0`. Monsters, items and props are placed only inside that compiled area, so a
-map's outer rooms can still be missing. The cap is the first thing to raise if a level
-feels cut off (or lower if a device runs out of memory): one constant per level call.
-Changing it re-compiles `level*.c3b` and `entities*.bin`.
-
-## Levels
-
-The `CSM.BIN` used by this build has four maps: `MAP.01`, `MAP.05`, `MAP.06` and `MAP.99`. `MAP.99` is the briefing background, so it is not a level. The playable levels are:
-
-| Level | Map | Name (from `RESOURCE`) | Sectors / walls | Pickups | Monsters | Key |
-|---|---|---|---|---|---|---|
-| 1 | MAP.01 | Power Station | 138 / 507 | 32 | 21 | green, model 28 (`G_CARD.3O`) |
-| 2 | MAP.05 | Around Pyramids | 83 / 338 | 48 | 24 | red, model 27 (`KEY.3O`) |
-| 3 | MAP.06 | Pyramid of Shmuher | 172 / 721 | 40 | 24 | red, model 27 (`KEY.3O`) |
-
-Each level gets all five weapons, body armour, helmet, mega health, a medkit and an ammo
-pack before the remaining slots are filled with the map's own duplicate weapons, medkits
-and ammo boxes, so the item cap can never remove a weapon the level needs. Pickups are
-taken from the real `MAP.xx` placements; when a map has no instance of an essential type at
-all, the compiler adds one synthetic pickup in a sector centre.
-
-Keys are regular pickups (models 27 red, 28 green, 29 blue) and are written into the
-item list **before** any other pickup, so the 48-item cap can never drop one. The legacy
-level 4 builder (`parse_legacy_map` / `compile_legacy_level`, `tools/legacy/map3.bin`)
-still exists but is not called by `build_all_levels()` and no `level4.c3b` is shipped;
-without `entities4.bin` the runtime has nothing to load for it.
-
-## Known limitations
-
-- **Wall layout is approximate.** The C3B compiler decides which cells are open from the
-  floor grid alone (`floors < 62`) and turns wall objects into sector textures, not solid
-  geometry. Cells that carry a wall object but still have a floor texture are therefore
-  compiled as floor (323 / 156 / 556 cells in MAP.01 / MAP.05 / MAP.06), so some of the
-  original internal walls are missing and rooms can merge. Excluding those cells from the
-  flood fill was tried and collapses the levels to 11 / 4 / 5 sectors: a wall object is a
-  line segment inside an open cell, not a solid cell. A real fix has to build geometry
-  from the wall segment endpoints (and then re-validate spawn, keys, items, monsters).
-
-- **Campaign coverage is incomplete.** The `CSM.BIN` used by this build contains only the map bundles `MAP.01`, `MAP.05`, `MAP.06` and `MAP.99` (`MAP.99` is the briefing background, not a playable mission). The game has three playable levels from the data. Episode 1 "The CondemNATION" needs `MAP.01`–`MAP.04` (Power Station, Military Base, Underground Base, Pit of Sarcophagus), and `MAP.02`–`MAP.04` are absent. Levels 2–3 are therefore not the Episode 1 missions; they are the data that exists. Level names come from each map's `RESOURCE` (`#name`). The briefing texts are short neutral descriptions, not the original scripts.
-
-- Only links (proximity, floor, toggle, return, destroy on the gate lock), `unlock` chains, doors, gates (`up`) and moving platforms are executed from `PROCESS.XX`. `shoot` links (walls), rotating parts (see Doors), lights and animations are not.
-- Door textures: a closed door now shows its own panel texture (the thin wall inside the door cell, see Doors), instead of the black column of the zero-height sector. Checked only with the desktop render harness, not on a phone. Every other thin wall in walkable cells is now solid geometry too (see Panels). Monsters, items and the exit are placed only in cells that the player can reach with these walls in place.
-- The automap (key 9) has not been checked on a device.
-- The full-area geometry has not been measured on a device. Frame rate and memory with 150–230 sectors are unknown.
-- Some portal walls still show angle-dependent distortion; the root cause has not been isolated.
-- Transparent grate textures are drawn as opaque (no masked mid-texture pass yet).
-- The first build's staircase floor steps are only partially restored.
+These maps are interpretations, not reproductions of the original layouts. Their
+industrial materials and available enemy models come from the shipped resources.
+Boss fights, moving platforms, switches and doors are not implemented. Automatic
+route tests remove enemies before walking the path; they do not replace combat or
+human playtesting. Some portal walls may still show angle-dependent distortion;
+transparent grates are drawn opaque. Performance and memory on a real phone have
+not been measured for these maps.

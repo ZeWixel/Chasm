@@ -798,6 +798,14 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             }
         }
 
+        // Gold exit marker (touch it after clearing enemies).
+        int ex = cx + (((world.exitX >> 16) - px) >> 3);
+        int ez = cy - (((world.exitZ >> 16) - pz) >> 3);
+        if (ex > left && ex < right && ez > top && ez < bottom) {
+            g.setColor(0xFFCC22);
+            g.fillRect(ex - 2, ez - 2, 5, 5);
+        }
+
         // Monsters
         for (int m = 0; m < world.monCount; m++) {
             if (world.monState[m] == GameWorld.MSTATE_INACTIVE) continue;
@@ -980,7 +988,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             "Fire & dismember",
             "Prev weapon",
             "Next weapon",
-            "Next level (when clear)",
+            "Exit hint",
             "Level map (toggle)",
             "Jump",
             "Pause menu"
@@ -1018,11 +1026,11 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
 
         g.setFont(bold);
         g.setColor(0xFFCC44);
-        g.drawString("THE RIFT IS SEALED!", scrW >> 1, 24, Graphics.TOP | Graphics.HCENTER);
+        g.drawString("MISSIONS COMPLETE", scrW >> 1, 24, Graphics.TOP | Graphics.HCENTER);
 
         g.setFont(small);
         g.setColor(0xD0D8C8);
-        g.drawString("ALL 4 TIME CHANNELS CLEARED", scrW >> 1, 68, Graphics.TOP | Graphics.HCENTER);
+        g.drawString("MORE MISSIONS IN DEVELOPMENT", scrW >> 1, 68, Graphics.TOP | Graphics.HCENTER);
         g.drawString("MONSTERS DEFEATED: " + world.monstersKilled, scrW >> 1, 104, Graphics.TOP | Graphics.HCENTER);
         g.drawString("LIMBS SEVERED: " + world.limbsSevered, scrW >> 1, 128, Graphics.TOP | Graphics.HCENTER);
 

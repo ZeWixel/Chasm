@@ -36,34 +36,16 @@ public final class GameWorld {
     private final Point2D collisionTestPoint = new Point2D(0, 0);
 
     // ==================== Chasm Gameplay Constants ====================
-    // Playable levels with data present in the CSM.BIN used by this build.
-    // MAP.99 is the briefing background, not a playable mission, so it is not included.
+    // First three hand-authored campaign missions; more missions are still in development.
     public static final int NUM_LEVELS = 3;
     public static final String[] LEVEL_NAMES = {
-        "THE POWER STATION",
-        "AROUND PYRAMIDS",
-        "PYRAMID OF SHMUHER"
+        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE"
     };
 
     public static final String[][] LEVEL_BRIEFINGS = {
-        {
-            "MISSION 1: THE POWER STATION",
-            "Time-channels have opened inside",
-            "the power station. Clear the",
-            "corridors and reach the exit."
-        },
-        {
-            "MISSION 2: AROUND PYRAMIDS",
-            "The rift has opened near the",
-            "pyramids. Clear the area and",
-            "find the way out."
-        },
-        {
-            "MISSION 3: PYRAMID OF SHMUHER",
-            "Deep inside the pyramid the",
-            "distortion is strongest. Clear",
-            "the chambers and move on."
-        }
+        {"MISSION 1: POWER STATION", "A rift has torn through the", "station. Fight to the relay and", "jump onto the service platform."},
+        {"MISSION 2: MILITARY BASE", "The rift signal leads to an", "abandoned depot. Cross the", "raised loading bay to proceed."},
+        {"MISSION 3: UNDERGROUND BASE", "The signal descends beneath the", "base. Cross the raised conduit", "and reach the deep access shaft."}
     };
 
     // Monster AI states
@@ -207,6 +189,7 @@ public final class GameWorld {
 
     public int currentLevel = 0;
     public int levelTick = 0;
+    public int exitX, exitZ; // 16.16 world coordinates from the entity sidecar
 
     // Jump state (16.16 world units): '0' key launches, gravity brings the eye back down.
     public int jumpOffset = 0;
@@ -484,6 +467,7 @@ public final class GameWorld {
         this.weaponAnimationSlot = -1;
         this.jumpOffset = 0;
         this.jumpVel = 0;
+        this.exitX = this.exitZ = 0;
 
         String c3bPath = "/levels/level" + (levelIndex + 1) + ".c3b";
         CustomLevelLoader.load(c3bPath, false, this);
@@ -518,8 +502,8 @@ public final class GameWorld {
             int spawnX = dis.readShort();
             int spawnZ = dis.readShort();
             int spawnAng4096 = dis.readShort() & 4095;
-            int exitX = dis.readShort();
-            int exitZ = dis.readShort();
+            this.exitX = dis.readShort() << 16;
+            this.exitZ = dis.readShort() << 16;
 
             this.playerBody.x = spawnX << 16;
             this.playerBody.z = spawnZ << 16;
@@ -1396,7 +1380,7 @@ public final class GameWorld {
                 return;
             }
         }
-        setMessage(TextTable.get("HUD_SECTOR_CLEAR", "SECTOR CLEAR! PRESS * FOR NEXT LEVEL"), 90);
+        setMessage(TextTable.get("HUD_SECTOR_CLEAR", "SECTOR CLEAR! REACH THE EXIT"), 90);
     }
 
     public boolean isSectorClear() {
@@ -1406,17 +1390,16 @@ public final class GameWorld {
         return monCount > 0;
     }
 
-    /** '*' key: use. Clears the level once every enemy is down; doors are not in the portal data yet. */
+    /** The exit is marked in gold on the automap. Defeat enemies, then touch it. */
     public void interactOrNextLevel() {
-        int alive = 0;
-        for (int i = 0; i < monCount; i++) {
-            if (monState[i] != MSTATE_INACTIVE && monState[i] != MSTATE_DEAD) alive++;
-        }
-        if (alive == 0) {
-            levelCompleted = true;
-            return;
-        }
-        setMessage(TextTable.get("HUD_NOTHING", "NOTHING TO USE HERE - CLEAR THE SECTOR"), 40);
+        setMessage(isSectorClear() ? "REACH THE GOLD EXIT ON THE MAP" : "CLEAR ENEMIES, THEN REACH EXIT", 50);
+    }
+
+    private void checkExit() {
+        if (gameOver || !isSectorClear()) return;
+        int dx = (playerBody.x - exitX) >> 16;
+        int dz = (playerBody.z - exitZ) >> 16;
+        if ((long)dx * dx + (long)dz * dz <= 36L * 36L) levelCompleted = true;
     }
 
     /** '0' key: jump. */
@@ -1457,7 +1440,7 @@ public final class GameWorld {
         if (muzzleFlashTimer > 0) muzzleFlashTimer--;
         if (damageFlashTimer > 0) damageFlashTimer--;
         if (hudMessageTimer > 0) {
-            // Loop SECTOR CLEAR message until player presses *: keep timer refreshed
+            // Keep the clearance message visible until another message replaces it.
             if (hudMessage != null && hudMessage.indexOf("SECTOR CLEAR") >= 0) {
                 if (hudMessageTimer < 10) hudMessageTimer = 90;
                 else hudMessageTimer--;
@@ -1470,6 +1453,7 @@ public final class GameWorld {
         updateProjectiles();
         updateBlastFx();
         updateMonsters();
+        checkExit();
     }
 
     private void updateDetachedLimbs() {
