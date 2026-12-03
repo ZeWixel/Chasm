@@ -4,6 +4,25 @@
 > Ресурсы пересобраны из `CSM.BIN` (`python3 tools/build_assets.py`), т.к. в `CSM.BIN` есть
 > `CHASM.INF` с настоящими `[3D_OBJECTS]`/`[WEAPONS]`.
 
+## First-person weapon sprite animation
+
+- User has no feature phone at present and asked to pause optimisation, then replace
+  first-person weapon models with pre-rendered shot/reload animation.
+- Baked all six weapons from their existing textured 3D meshes and animation at both
+  240×288 and 120×144, including flash/no-flash and every existing cooldown tick.
+  Offline projection preserves original RGB/alpha; only the first-person path changes.
+  `WeaponSprites` loads a single indexed frame on demand and clips its transparent
+  pixels into the world buffer. World pickups and monsters remain 3D.
+- Shot/recoil follows the existing ANI frames; the second part adds a small baked
+  lowering/return as visual reload recovery. There is no magazine/reload control or
+  reload sound in the current game, and ammo/cooldown/weapon damage stay unchanged.
+  Slot-specific animation avoids carrying another weapon's flash across a switch.
+- Generated 224 lossless frames (2,777,053 bytes before JAR compression) using
+  `tools/bake_weapon_sprites.sh`; repeated generation matched every asset hash.
+  `WeaponSpritesTest` checks all resources, transparency/clipping/bob, source-render
+  equivalence for idle/first-shot, firing, switching and both viewport sizes. No real
+  phone verification yet. Performance work remains paused per user request.
+
 ## W595: model-work profiling and HUD armour restoration
 
 - User reports no FPS change from `62f2114` early wall rejection; no further wall

@@ -91,6 +91,8 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
   has no name or is not active.
 - `KeyPosTest` — every level must contain its key card, in a real sector, with the
   expected model id (level 1 green 28; levels 2–3 red 27).
+- `WeaponSpritesTest` — checks every weapon sprite at both viewport sizes, alpha,
+  clipping and bobbing, source-render comparisons, frame timing and switching.
 
 ## Rebuilding the assets
 
@@ -192,9 +194,28 @@ the top-right corner of the 3D view.
 - **DEV MODE** (pause menu, third item): toggles god mode and a debug overlay across the top of the 3D view with the player's X/Z position, facing angle, FPS, dismembered-limb count (`LIMBS`) and the shading tag. FPS and LIMBS are shown only in this mode. The setting persists across levels.
 - The icons are cropped at build time by `tools/build_assets.py` into `res/hud_icons.bin`.
 
+## First-person weapon sprites
+
+All six weapons in hand use pre-rendered, transparent sprites at both internal
+resolutions (240×288 and 120×144); world pickups and enemies remain 3D. The
+sprites are baked from the existing weapon models and shot animation in textured
+mode, so their appearance is independent of the model shading setting. Walking bob
+and muzzle-flash frames are retained. After firing, the existing cooldown drives
+shot/recoil frames and a short visual lowering/return for reload recovery. There is
+no separate magazine, reload button or reload sound: ammunition, firing rate and
+switching rules have not changed. The animation and timings are still frame-based.
+
+Sprites are losslessly palette-packed and loaded on demand; only the current decoded
+frame is cached. `res/weapon_sprites/` contains both resolutions and flash variants.
+To regenerate after editing weapon models/animation or `WEAPON_COOLDOWN`, install
+Pillow for Python and run `tools/bake_weapon_sprites.sh /path/to/python`, then
+`./build.sh`. The bake uses the offline `PolyRenderer3D.renderViewWeapon` method;
+the in-game first-person path no longer invokes it. Phone appearance, memory use
+and performance have not yet been verified on an actual device.
+
 ## Polygonal 3D render modes
 
-Monsters, detached limbs, weapons and props use `PolyRenderer3D` (no Z-buffer, painter's order). Cycle the mode from the main menu or pause menu:
+Monsters, detached limbs, world pickups and props use `PolyRenderer3D` (no Z-buffer, painter's order). The first-person weapon is a pre-rendered sprite and does not change with these settings. Cycle the mode from the main menu or pause menu:
 
 | Mode | HUD tag | Description |
 |------|---------|-------------|
@@ -222,14 +243,14 @@ While playing, the overlay updates about once per second with averages per sampl
 frame. `L` = game logic, `R` = complete 3D world/models/effects, `B` = viewport
 scaling plus `drawRGB`, `F` = `flushGraphics`, all in milliseconds. `LEAF` counts
 BSP leaves actually processed, `WALL` counts wall segments submitted from those
-leaves (not necessarily visible), and `MODEL` counts models submitted after the
-coarse view test, including the view weapon. The FPS row also shows `FAST`/`FULL`
+leaves (not necessarily visible), and `MODEL` counts world models submitted after the
+coarse view test; it no longer includes the first-person weapon sprite. The FPS row also shows `FAST`/`FULL`
 resolution and `SF` when flat surfaces are enabled. HUD drawing, other UI work, the frame
 sleep, and profiler overhead are outside these four timings. Device clocks may have
 coarse granularity, and `flushGraphics` timing may not include display work queued
 by the phone. The next row breaks down `R`: `V` = transforming world vertices;
 `G` = BSP traversal, walls, floor/ceiling and their setup; `E` = sector entity pass,
-including lookup, sorting, clip restoration and drawing models. The view weapon and
+including lookup, sorting, clip restoration and drawing models. The view weapon sprite and
 some effects are included in `R` but not `E`. `Q~` estimates the lookup portion of
 `E`: the one-time per-frame sector-bucket build plus a rotating quarter of leaf
 lookups extrapolated to all processed leaves. `M~` samples one in four frames and

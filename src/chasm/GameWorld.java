@@ -205,6 +205,8 @@ public final class GameWorld {
     // ==================== Player & Renderer State ====================
     public final PhysicsBody playerBody = new PhysicsBody(0, 0, 0, 0);
     public final PolyRenderer3D polyRenderer;
+    private final WeaponSprites weaponSprites = new WeaponSprites();
+    private int weaponAnimationSlot = -1;
 
     public int currentLevel = 0;
     public int levelTick = 0;
@@ -490,6 +492,7 @@ public final class GameWorld {
         this.damageFlashTimer = 0;
         this.weaponCooldown = 0;
         this.weaponAnimTick = 0;
+        this.weaponAnimationSlot = -1;
 
         String c3bPath = "/levels/level" + (levelIndex + 1) + ".c3b";
         CustomLevelLoader.load(c3bPath, false, this);
@@ -880,30 +883,16 @@ public final class GameWorld {
         // 1. Render BSP-Portal world + back-to-front sector 3D entities via PolyRenderer3D
         PortalRenderer.renderWorld(playerBody.x, -cameraHeightFP, playerBody.z, playerBody.rotation);
 
-        // 2. Render first-person 3D weapon model (.3O + .ANI) without Z-buffer
-        Model3D weaponModel = polyRenderer.getModel(WEAPON_MODEL_IDS[curWeapon]);
-        if (weaponModel != null) {
-            int fA = 0, fB = 0, interp = 0;
-            if (weaponAnimTick > 0 && weaponModel.fCount > 1) {
-                int totalFrames = weaponModel.fCount - 1;
-                int maxTick = WEAPON_COOLDOWN[curWeapon];
-                int progress = ((maxTick - weaponAnimTick) << 8) / (maxTick > 0 ? maxTick : 1);
-                int scaled = progress * totalFrames;
-                fA = 1 + (scaled >> 8);
-                fB = fA + 1;
-                if (fA >= weaponModel.fCount) fA = weaponModel.fCount - 1;
-                if (fB >= weaponModel.fCount) fB = 0;
-                interp = scaled & 0xFF;
-            }
-            int wBobX = (MathUtils.fastCos(walkBobPhase) * 6) >> 16;
-            int wBobY = Math.abs((MathUtils.fastSin(walkBobPhase) * 5) >> 16);
-            polyRenderer.renderViewWeapon(
-                weaponModel, fA, fB, interp,
-                wBobX, wBobY,
-                muzzleFlashTimer > 0,
-                PortalRenderer.screenBuffer
-            );
-        }
+        // 2. Draw the pre-rendered first-person weapon. World models remain 3D.
+        // The shot/recovery sequence follows the existing cooldown; it does not
+        // introduce magazines or change damage, ammunition, or firing rate.
+        int wBobX = (MathUtils.fastCos(walkBobPhase) * 6) >> 16;
+        int wBobY = Math.abs((MathUtils.fastSin(walkBobPhase) * 5) >> 16);
+        boolean animatingThisWeapon = weaponAnimationSlot == curWeapon;
+        weaponSprites.draw(curWeapon, WEAPON_COOLDOWN[curWeapon],
+                animatingThisWeapon ? weaponAnimTick : 0,
+                animatingThisWeapon && muzzleFlashTimer > 0,
+                wBobX, wBobY, PortalRenderer.screenBuffer);
 
         // 3. Barrel blast: screen flash and fireballs, then the damage tint if the player was hit
         drawBlastFx(PortalRenderer.screenBuffer);
@@ -1144,6 +1133,7 @@ public final class GameWorld {
         if (cost > 0) ammo[curWeapon] -= cost;
         weaponCooldown = WEAPON_COOLDOWN[curWeapon];
         weaponAnimTick = weaponCooldown;
+        weaponAnimationSlot = curWeapon;
         muzzleFlashTimer = 2;
 
         // Sound belongs to the weapon in the slot, in the original arsenal order:
