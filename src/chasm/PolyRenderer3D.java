@@ -311,7 +311,7 @@ public final class PolyRenderer3D {
 
             if (type == ENT_MONSTER) {
                 int mType = world.monType[idx];
-                Model3D model = getModel(mType);
+                Model3D model = getModel(GameWorld.monsterModelId(mType));
                 if (model != null) {
                     int tint = world.monPainTimer[idx] > 0 ? 0x6A1408 : 0;
                     boolean wasTrans = transparentTexHoles;

@@ -36,16 +36,17 @@ public final class GameWorld {
     private final Point2D collisionTestPoint = new Point2D(0, 0);
 
     // ==================== Chasm Gameplay Constants ====================
-    // First three hand-authored campaign missions; more missions are still in development.
-    public static final int NUM_LEVELS = 3;
+    // Hand-authored campaign missions; more missions are still in development.
+    public static final int NUM_LEVELS = 4;
     public static final String[] LEVEL_NAMES = {
-        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE"
+        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS"
     };
 
     public static final String[][] LEVEL_BRIEFINGS = {
         {"MISSION 1: POWER STATION", "Find the office access card.", "Enter the turbine station and", "jump across the service bridge."},
         {"MISSION 2: MILITARY BASE", "Find cards in the guard post", "and warehouse. Cross the raised", "bay to reach cold storage."},
-        {"MISSION 3: UNDERGROUND BASE", "Restore access through the", "service tunnels and turret hall.", "Reach the reactor control room."}
+        {"MISSION 3: UNDERGROUND BASE", "Restore access through the", "service tunnels and turret hall.", "Reach the reactor control room."},
+        {"MISSION 4: SARCOPHAGUS", "Find the green card in the", "service room. Jump the bridge.", "Clear the sarcophagus chamber."}
     };
 
     // Monster AI states
@@ -63,16 +64,19 @@ public final class GameWorld {
     public static final int STATE_PAIN   = MSTATE_PAIN;
     public static final int STATE_DEAD   = MSTATE_DEAD;
 
-    // Order matches model slots 0..10 in models.bin (verified vs https://chasmtherift.fandom.com/wiki/Category:Enemies)
+    // Types 0..10 match model slots 0..10; type 11 uses the appended boss model.
     // Matches monster order in models.bin (MONGF, WMAN, SPIDER, TT_TOWER, FAUST1, DEADMAN1, PANT1, JOKER6, SCELET3, LION4, VIKING4)
     public static final String[] MONSTER_NAMES = {
         "MONG", "STRATOS", "SCORPION", "TURRET", "FAUST", "ZOMBIE",
-        "PUNISHER", "JOKER", "SKELETON", "LIONMAN", "VIKING"
+        "PUNISHER", "JOKER", "SKELETON", "LIONMAN", "VIKING", "SARCOPHAGUS"
     };
 
     public static final int[] MONSTER_MAX_HP = {
-        70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180
+        70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180, 600
     };
+
+    // Boss model is appended after props to preserve existing asset ids.
+    public static int monsterModelId(int type) { return type == 11 ? 37 : type; }
 
     public static final int ENEMY_SIMPLE = 0;
     public static final int ENEMY_AGGRESSIVE = 1;
@@ -524,7 +528,7 @@ public final class GameWorld {
                 int mang = dis.readUnsignedByte();
                 if (i >= MAX_MONSTERS) continue;
 
-                if (mType < 0 || mType > 10) mType = i % 11;
+                if (mType < 0 || mType >= MONSTER_NAMES.length) mType = i % 11;
                 monType[i] = mType;
                 monX[i] = xUnits << 16;
                 monZ[i] = zUnits << 16;
@@ -1319,14 +1323,14 @@ public final class GameWorld {
         int vy = 3 << 16;
 
         // Only real detached geometry becomes a flying limb (some .CAR monsters have no separable head/arm).
-        Model3D parentModel = polyRenderer.getModel(monType[m]);
+        Model3D parentModel = polyRenderer.getModel(monsterModelId(monType[m]));
         boolean hasLimbGeometry = parentModel != null && parentModel.submodels != null
                 && submodelIdx < parentModel.submodels.length
                 && parentModel.submodels[submodelIdx] != null
                 && parentModel.submodels[submodelIdx].vCount > 0
                 && parentModel.submodels[submodelIdx].fCount > 0;
         if (hasLimbGeometry) {
-            spawnDetachedLimb(monType[m], submodelIdx, startX, spawnH, startZ, vx, vy, vz, monAngle[m], floorY);
+            spawnDetachedLimb(monsterModelId(monType[m]), submodelIdx, startX, spawnH, startZ, vx, vy, vz, monAngle[m], floorY);
         }
     }
 

@@ -467,7 +467,7 @@ public class PortalRenderer {
                     screenEndX, screenCeilingEndY, screenFloorEndY, screenFloorEndY, screenFloorEndY, screenEnd.y,
                     clippedTextureStartU + textureOffsetX, clippedTextureEndU - clippedTextureStartU,
                     adjustedTextureOffsetY, wallHeight, adjustedTextureOffsetY, wallHeight,
-                    -cameraX, -cameraZ, viewAngle, relativeCeilingHeight, relativeFloorHeight);
+                    -cameraX, -cameraZ, viewAngle, relativeCeilingHeight, relativeFloorHeight, false);
         }
     }
 
@@ -565,7 +565,8 @@ public class PortalRenderer {
                     screenEndX, frontCeilingEndY, backCeilingEndY, backFloorEndY, frontFloorEndY, screenEnd.y,
                     clippedTextureStartU + textureOffsetX, clippedTextureEndU - clippedTextureStartU,
                     upperTextureOffset, upperWallHeight, lowerTextureOffset, lowerWallHeight,
-                    -cameraX, -cameraZ, viewAngle, frontCeilingHeight, frontFloorHeight);
+                    -cameraX, -cameraZ, viewAngle, frontCeilingHeight, frontFloorHeight,
+                    frontSector.floorTexture == null && backSector.floorTexture != null);
         }
     }
 
@@ -982,7 +983,8 @@ public class PortalRenderer {
                                        int endX, int ceilingEndY, int upperBottomEndY, int lowerTopEndY, int floorEndY, int endDepth,
                                        int textureStartU, int textureRangeU,
                                        int upperTextureOffsetV, int upperWallHeight, int lowerTextureOffsetV, int lowerWallHeight,
-                                       int cameraX, int cameraZ, int viewAngle, int relativeCeiling, int relativeFloor) {
+                                       int cameraX, int cameraZ, int viewAngle, int relativeCeiling, int relativeFloor,
+                                       boolean skyToIndoorPortal) {
 
         int clippedStartX = startX;
         int clippedEndX = endX;
@@ -1083,6 +1085,14 @@ public class PortalRenderer {
                 // floorTexture means the upper physical ceiling is sky.
                 if (floorTexture == null) {
                     drawSkyboxColumn(column, 0, screenCeilingY, viewAngle);
+                    // Sky was painted above the roof line. A room/door behind
+                    // this portal must not paint its ceiling into that sky:
+                    // constrain later geometry to the portal opening. Do not
+                    // cap sky-to-sky portals, which may expose taller outdoor
+                    // geometry and share one continuous sky plane.
+                    if (skyToIndoorPortal && screenCeilingY > floorClip[column]) {
+                        floorClip[column] = (short)Math.min(screenCeilingY, ceilingClip[column]);
+                    }
                 }
 
                 // Draw upper wall or update floor span — 12,12,16 прозрачен -> скайбокс

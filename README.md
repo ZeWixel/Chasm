@@ -6,7 +6,7 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 1. **C3D2/C3B BSP-Portal World Renderer (`PortalRenderer`)**:
    - Adapted from `CovertOps3D-RE`'s BSP-portal engine (`PortalRenderer`, `CustomLevelLoader`, `CustomMaterialSet`, `BSPNode`, `Sector`, `WallDefinition`, `RenderUtils`).
-   - The first three missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level3.c3b`). They contain 158, 152 and 127 traversable cells respectively; each has a 24-unit platform on the route to the far area.
+   - The first four missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level4.c3b`). They contain 158, 152, 127 and 118 traversable cells respectively; each has a 24-unit platform on the route to the far area.
    - They use the industrial texture palette from `RESOURCE.01` / `FLOORS.01`, plus real door and masked-fence textures from `tex.zip`, rather than copying original level geometry.
 
 
@@ -25,8 +25,8 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 ## Branch status (2026-11-11)
 
-Three custom missions ship: **The Power Station**, **The Military Base**, and **The
-Underground Base**. Each has a different layout with rooms, corridors and raised
+Four custom missions ship: **The Power Station**, **The Military Base**, **The
+Underground Base**, and **The Pit of Sarcophagus**. Each has a different layout with rooms, corridors and raised
 platforms; the first two also have outdoor yards. Locked doors open by approaching
 them with the matching green or red card. Cards are reset on level load. Gold keys
 are supported for later past-era maps. All doors stay open after activation.
@@ -36,9 +36,12 @@ Masked fences have true transparent holes and block movement, but not sight or s
 Old `procs*.bin` files are not loaded; switches, moving platforms and original
 procedure-driven doors are not implemented.
 
-This is **not yet the complete 16-level campaign**: the boss for the first episode,
-the remaining 13 missions, later eras, missing enemies/weapons and the full story are
-still outstanding. An automated runtime test traverses one route per current map;
+Mission 4 includes the original Sarcophagus model, but its encounter is a **temporary
+ordinary gunfight**, not the original fan-and-switch puzzle. The toxic drain, moving
+bridge and other original scripted mechanics are not implemented.
+
+This is **not yet the complete 16-level campaign**: the remaining 12 missions, later
+eras, missing enemies/weapons and the full story are still outstanding. An automated runtime test traverses one route per current map;
 a complete human playthrough and feature-phone testing have not been performed.
 
 ## Release Artifacts
@@ -94,14 +97,16 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
 - `PickupTest` — 85 checks of the pickup table: each model id's effect, its HUD name and
   its `GOT …` message, heal/armour caps, ammo limits, weapon switching, the rifle's
   unlimited ammo, dry-weapon fallback and the three key pickups.
-- `LevelItemTest` — loads all three shipped levels and fails on any pickup whose model id
+- `LevelItemTest` — loads all shipped levels and fails on any pickup whose model id
   has no name or is not active.
-- `KeyPosTest` — the three missions contain usable green-card pickups.
+- `KeyPosTest` — the four missions contain usable green-card pickups.
 - `PlatformJumpTest` — portal crossings, steps, jumping, landing, falls and ceilings.
 - `test_campaign.py` / `CampaignRouteTest` — cell limits, connectivity, mandatory jumps,
   cell heights and actual movement through all enemy locations with key/door order.
 - `DoorTest` — locked doors, their keys, line of sight, opening, reset and gold-key support.
 - `MaskedWallTest` — real background through holes, collisions, and entity occlusion.
+- `SkyDoorTest` — indoor ceilings stay below the sky at exterior doors at both resolutions.
+- `SarcophagusTest` — model, provisional combat and mission-clearance gate.
 - `WeaponSpritesTest` — checks every weapon sprite at both viewport sizes, alpha,
   clipping and bobbing, source-render comparisons, frame timing and switching.
 
@@ -122,7 +127,7 @@ python3 tools/build_assets.py
 ```
 
 `tools/build_assets.py` rebuilds the models, UI, sounds, industrial materials and
-the three authored C3B levels. To rebuild just the authored maps using the already
+the four authored C3B levels. To rebuild just the authored maps using the already
 committed industrial materials (no `CSM.BIN` needed), run:
 
 ```bash

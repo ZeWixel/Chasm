@@ -401,7 +401,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
 
         int t = world.levelTick;
         int slot = (t / 96) % GameWorld.MONSTER_NAMES.length;
-        Model3D model = world.polyRenderer.getModel(slot);
+        Model3D model = world.polyRenderer.getModel(GameWorld.monsterModelId(slot));
 
         // Clear the window rectangle in the viewport buffer (centred, same stride).
         int bx = (vw - w) >> 1;

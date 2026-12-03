@@ -15,6 +15,6 @@ public final class KeyPosTest {
             }
             if (!green) throw new AssertionError("missing green card on level " + (lv+1));
         }
-        System.out.println("Green access cards placed in all three missions");
+        System.out.println("Green access cards placed in all shipped missions");
     }
 }

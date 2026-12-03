@@ -43,7 +43,7 @@ def validate(level):
         assert sum(row.count(marker) for row in rows) == 1
     spawn = next((x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c == 'S')
     exit_ = next((x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c == 'E')
-    for entries, allowed in ((level['monsters'], range(11)), (level['items'], range(17,30))):
+    for entries, allowed in ((level['monsters'], range(12)), (level['items'], range(17,30))):
         assert len(entries) <= 48
         for kind,x,y in entries:
             assert kind in allowed and (x,y) in cells and (x,y) not in (spawn, exit_)

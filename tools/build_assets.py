@@ -754,6 +754,9 @@ def build_models_pack():
     for mname, sc in prop_specs:
         all_models.append(extract_3o_world_model(mname, scale=sc))
 
+    # Append the episode-one boss without shifting the established item ids.
+    all_models.append(extract_car_model_with_submodels("SFAG.CAR"))  # 37: Sarcophagus
+
     out = bytearray()
     out.extend(struct.pack(">H", len(all_models)))
     total_tris = 0
