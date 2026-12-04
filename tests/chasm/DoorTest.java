@@ -37,7 +37,24 @@ public final class DoorTest {
         lockedDoor(0,1,0,8,12,GameWorld.ITEM_KEY_GREEN);
         lockedDoor(1,0,1,16,7,GameWorld.ITEM_KEY_RED);
         lockedDoor(2,1,0,9,9,GameWorld.ITEM_KEY_GREEN);
-        // Gold-key door for the later-era maps; the three current maps are industrial.
+        // The city gate is a real gold door next to a raised bridge. Approach
+        // from the court so that the platform height does not affect this test.
+        GameWorld city = new GameWorld(); city.loadLevel(8);
+        for (int i=0;i<city.monCount;i++) city.monState[i]=GameWorld.MSTATE_INACTIVE;
+        SectorData gate=city.getSectorDataAtPoint(c(17),c(12));
+        require(GameWorld.isDoorSector(gate) && gate.ceilingHeight==gate.floorHeight, "city gate missing/initially open");
+        city.playerBody.x=c(17)+(60<<16); city.playerBody.z=c(12);
+        for (int i=0;i<32;i++) city.updateTick();
+        require(gate.ceilingHeight==gate.floorHeight, "city gate opened without gold key");
+        city.applyItemPickup(GameWorld.ITEM_KEY_GREEN);
+        for (int i=0;i<20;i++) city.updateTick();
+        require(gate.ceilingHeight==gate.floorHeight, "city gate opened with green card");
+        city.applyItemPickup(GameWorld.ITEM_KEY_GOLD);
+        for (int i=0;i<20;i++) city.updateTick();
+        require(gate.ceilingHeight==128, "city gate did not open with gold key");
+        city.loadLevel(8);
+        require(!city.hasGoldKey && city.getSectorDataAtPoint(c(17),c(12)).ceilingHeight==0, "city gate/key did not reset");
+        // Also exercise gold door handling independently of level geometry.
         GameWorld w = new GameWorld();
         w.sectors = new SectorData[]{new SectorData((short)0,(short)0,(short)0,(byte)0,(byte)0,(short)8,(short)((8<<8)|6),(short)103)};
         w.playerBody.x=c(8)-(60<<16); w.playerBody.z=c(6);
@@ -48,6 +65,6 @@ public final class DoorTest {
         w.applyItemPickup(GameWorld.ITEM_KEY_GOLD);
         for (int i=0;i<16;i++) tick.invoke(w);
         require(w.sectors[0].ceilingHeight==128, "gold key did not open door");
-        System.out.println("Green/red doors block until correct card, open, pass, and reset; gold door OK");
+        System.out.println("Green/red doors block until correct card, open, pass, and reset; gold door and city gate OK");
     }
 }

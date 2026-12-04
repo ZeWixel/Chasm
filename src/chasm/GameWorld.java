@@ -37,9 +37,9 @@ public final class GameWorld {
 
     // ==================== Chasm Gameplay Constants ====================
     // Hand-authored campaign missions; more missions are still in development.
-    public static final int NUM_LEVELS = 8;
+    public static final int NUM_LEVELS = 9;
     public static final String[] LEVEL_NAMES = {
-        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH", "THE CURSE OF THE PHARAOHS"
+        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH", "THE CURSE OF THE PHARAOHS", "THE CITY OF DANDER"
     };
 
     public static final String[][] LEVEL_BRIEFINGS = {
@@ -50,7 +50,8 @@ public final class GameWorld {
         {"MISSION 5: DEAD RIVER", "A rift leads into ancient Egypt.", "Find the gold key in the ruins.", "Jump to the sealed tomb."},
         {"MISSION 6: UNDERDUNE", "Follow the buried tunnels to", "the key chamber. Jump the ledge", "and unlock the upper sanctuary."},
         {"MISSION 7: TOMB OF DEATH", "Find the gold key in the crypt.", "Jump onto the lava bridge and", "reach the burial chambers."},
-        {"MISSION 8: THE SPHINX", "Find the gold key and cross", "the ledge. Destroy the statue", "to defeat its guardian."}
+        {"MISSION 8: THE SPHINX", "Find the gold key and cross", "the ledge. Destroy the statue", "to defeat its guardian."},
+        {"MISSION 9: CITY OF DANDER", "Search the temple for the key.", "Jump the raised passage and", "unlock the city gate."}
     };
 
     // Monster AI states

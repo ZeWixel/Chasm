@@ -33,6 +33,12 @@ def validate(level):
     cells = {(x, y): (PLATFORM if c in 'PQ' else 0)
              for y, row in enumerate(rows) for x, c in enumerate(row) if c != '#'}
     assert 0 < len(cells) <= 256
+    # Room-specific texture overrides are reserved for the medieval palette.
+    for x0,y0,x1,y1,tex in level.get('wall_regions', []):
+        assert level.get('theme') == 'medieval'
+        assert 0 <= x0 <= x1 < len(rows[0]) and 0 <= y0 <= y1 < len(rows)
+        assert 20 <= tex <= 22
+        assert any((x,y) in cells for y in range(y0,y1+1) for x in range(x0,x1+1))
     # A thin fence is a portal boundary, not a solid cell; it still blocks movement.
     fence_edges = set()
     for x,y,axis in level.get('fences', []):
@@ -141,6 +147,31 @@ def build_materials():
     write_bmp4(str(outdir/'lava.bmp'),64,64,colors,indices)
     egypt.append('flat.39=/textures/custom/campaign/lava.bmp')
     (outdir/'egypt.c3m').write_text('\n'.join(egypt)+'\n')
+    # Medieval city masonry, timber, bookshelves and an iron gate from tex.zip.
+    medieval_files = ['CASTLE01.png', 'HOME128.png', 'GROUND1.png',
+                      'BOOKS1  .png', 'OLD128_1.png', 'CASTLE02.png', 'DUNGATE.png']
+    with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
+        for i, name in enumerate(medieval_files):
+            with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+                temp.write(zf.read(name)); temp.flush()
+                w,h,pixels = read_png(temp.name)
+            rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+            colors, indices = to_indexed_15(rgba)
+            write_bmp4(str(outdir/('medieval%d.bmp' % i)),64,64,colors,indices)
+    medieval = (outdir/'materials.c3m').read_text().splitlines()
+    for i,line in enumerate(medieval):
+        if line.startswith('wall.'):
+            num = int(line.split('=')[0][5:])
+            if 1 <= num <= 25:
+                texture = {20:3, 21:4, 22:5}.get(num, num % 2)
+                medieval[i] = 'wall.%d=/textures/custom/campaign/medieval%d.bmp' % (num, texture)
+            elif num == 47:
+                medieval[i] = 'wall.47=/textures/custom/campaign/medieval6.bmp'
+        elif line.startswith('flat.'):
+            num = int(line.split('=')[0][5:])
+            if 1 <= num <= 6:
+                medieval[i] = 'flat.%d=/textures/custom/campaign/medieval%d.bmp' % (num, 2 if num != 2 else 1)
+    (outdir/'medieval.c3m').write_text('\n'.join(medieval)+'\n')
 
 
 def compile_level(index, level):
@@ -198,7 +229,13 @@ def compile_level(index, level):
             if nb < 0 or sid < nb:
                 door = rows[rects[sid][1]][rects[sid][0]] in 'DGRY' or (
                     nb >= 0 and rows[rects[nb][1]][rects[nb][0]] in 'DGRY')
-                tex = 46 if masked else 47 if door else 1 + (sid * 7 + index * 5) % 25
+                tex = 46 if masked else 47 if door else 1 + (sid * 7 + index * 5) % (19 if level.get('theme') == 'medieval' else 25)
+                if not masked and not door:
+                    x, y = rects[sid][:2]
+                    for x0, y0, x1, y1, region_tex in level.get('wall_regions', []):
+                        if x0 <= x <= x1 and y0 <= y <= y1:
+                            tex = region_tex
+                            break
                 a = surface(sid,tex)
                 b = surface(nb,tex) if nb >= 0 else -1
                 walls.append(dict(sv=vertex(*points[i]), ev=vertex(*points[j]),
@@ -235,7 +272,7 @@ def compile_level(index, level):
             solids.append((ax//SCALE+7,ay//SCALE+7,bx//SCALE+7,by//SCALE+7))
     lvl.pvs = build_pvs(rects, solids)
     # Later eras have their own palette rather than reusing the base textures.
-    materials = 'egypt.c3m' if level.get('theme') == 'egypt' else 'materials.c3m'
+    materials = {'egypt': 'egypt.c3m', 'medieval': 'medieval.c3m'}.get(level.get('theme'), 'materials.c3m')
     path = ROOT / ('res/levels/level%d.c3b' % index)
     c3d2_core.dump_c3b(lvl, '/textures/custom/campaign/' + materials, str(path), None)
     data = bytearray(struct.pack('>hhhhh',px,pz,2048,ex,ez))

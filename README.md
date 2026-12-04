@@ -6,8 +6,8 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 1. **C3D2/C3B BSP-Portal World Renderer (`PortalRenderer`)**:
    - Adapted from `CovertOps3D-RE`'s BSP-portal engine (`PortalRenderer`, `CustomLevelLoader`, `CustomMaterialSet`, `BSPNode`, `Sector`, `WallDefinition`, `RenderUtils`).
-   - The first eight missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level8.c3b`). They contain 158, 152, 127, 118, 164, 132, 164 and 140 traversable cells respectively; each has a 24-unit platform on the route to the far area.
-   - The industrial missions use the `RESOURCE.01` / `FLOORS.01` palette; the Egyptian missions use stone textures from `tex.zip`. They use door and masked-fence textures rather than copying original level geometry.
+   - The first nine missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level9.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140 and 179 traversable cells respectively; each has a 24-unit platform on the route to the far area.
+   - The industrial missions use the `RESOURCE.01` / `FLOORS.01` palette; the Egyptian missions use stone textures from `tex.zip`, and the medieval city uses masonry, timber and bookcase textures from the same archive. They use door and masked-fence textures rather than copying original level geometry.
 
 
 2. **Software 3D Polygon Renderer Without a Z-Buffer (`PolyRenderer3D`)**:
@@ -25,11 +25,11 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 ## Branch status (2026-11-11)
 
-Eight custom missions ship in order: **The Power Station**, **The Military Base**,
-**The Underground Base**, **The Pit of Sarcophagus**, **Dead River**, **Underdune**
-**The Tomb of Death** and **The Curse of The Pharaohs**. Each has
-rooms, corridors and raised platforms; the first, second and fifth have outdoor areas.
-The fifth starts the Egyptian era; missions 5–8 use gold keys. Locked doors open by
+Nine custom missions ship in order: **The Power Station**, **The Military Base**,
+**The Underground Base**, **The Pit of Sarcophagus**, **Dead River**, **Underdune**,
+**The Tomb of Death**, **The Curse of The Pharaohs** and **The City of Dander**. Each has
+rooms, corridors and raised platforms; the first, second, fifth and ninth have outdoor areas.
+The fifth starts the Egyptian era; missions 5–9 use gold keys. Locked doors open by
 approaching with the matching key, and keys reset on level load.
 
 To complete a level, defeat every enemy and press `*`; there is no exit marker.
@@ -48,7 +48,14 @@ the available demo assets do not contain the Sphinx model, so the guardian tempo
 uses the Lionman model, and the original timed collapse/escape is not implemented.
 As on other levels, press `*` after every enemy is defeated.
 
-This is **not yet the complete 16-level campaign**: 8 missions, subsequent eras,
+Mission 9 begins the medieval episode: explore a street, an inn, a library and a
+temple holding the gold key, then jump the raised passage to the city gate. It is
+an original, compact interpretation, not a replica of Dander. Its enemy roster uses
+available models; the original Werehog is not yet included. The exit rule still
+only requires killing every enemy and pressing `*`, so the route test does not prove
+that every combat strategy must visit the gate or make the jump.
+
+This is **not yet the complete 16-level campaign**: 7 missions, subsequent eras,
 missing enemies/weapons and the full story are still outstanding. An automated
 runtime test traverses one route per map, and scripted encounters test both bosses in
 both AI modes. A complete human playthrough and feature-phone testing have not been
