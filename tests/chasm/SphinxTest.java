@@ -35,6 +35,7 @@ public final class SphinxTest {
         int b=guardian(w), p=statue(w);
         check(w.monState[b]==GameWorld.MSTATE_DORMANT,"guardian not dormant");
         w.interactOrNextLevel(); check(!w.levelCompleted && !w.isSectorClear(),"dormant guardian allowed exit");
+        check("SHOOT THE STATUE".equals(w.hudMessage), "missing dormant guardian hint");
         w.damageMonster(b, 10000);
         check(w.monState[b] == GameWorld.MSTATE_DORMANT,"hidden guardian accepted damage");
         int[] a=new int[PortalRenderer.SCREEN_BUFFER_SIZE], z=new int[a.length];
@@ -45,8 +46,6 @@ public final class SphinxTest {
         check(hp(w,p)==192 && w.monState[b]==GameWorld.MSTATE_DORMANT,"early release or rifle miss");
         shoot(w);
         check(hp(w,p)==168 && w.monState[b]!=GameWorld.MSTATE_DORMANT && w.isCrackedStatue(p),"guardian not released");
-        int bossHP=w.monHP[b]; w.damageMonster(b,10000);
-        check(w.monHP[b]==bossHP && w.monState[b]!=GameWorld.MSTATE_DEAD,"guardian should resist weapons");
         w.interactOrNextLevel(); check(!w.levelCompleted,"exited with boss alive");
         for(int i=0;i<50 && w.propActive[p] && !w.gameOver;i++) shoot(w);
         check(!w.gameOver,"player died during scripted rifle fight, mode="+behavior);
@@ -56,6 +55,33 @@ public final class SphinxTest {
         w.updateTick();check(w.monstersKilled==kills,"boss counted twice");
         w.interactOrNextLevel(); check(w.levelCompleted,"* did not complete mission");
         w.loadLevel(7);check(w.monState[guardian(w)]==GameWorld.MSTATE_DORMANT && w.propActive[statue(w)] && !w.isCrackedStatue(statue(w)),"encounter failed to reset");
+    }
+    // A guardian standing directly between player and statue previously absorbed
+    // every shot without taking damage, making this position effectively unwinnable.
+    static void blockedStatue(int behavior) throws Exception {
+        GameWorld w=setup(); w.enemyBehavior=behavior; w.health=100; w.armor=0;
+        int b=guardian(w), p=statue(w);
+        for (int i=0;i<8;i++) shoot(w);
+        check(w.monState[b]!=GameWorld.MSTATE_DORMANT, "guardian did not awaken");
+        w.monX[b]=c(16); w.monZ[b]=c(12);
+        w.monSector[b]=w.getSectorAtPoint(w.monX[b],w.monZ[b]);
+        w.monState[b]=GameWorld.MSTATE_CHASE; w.monStateTick[b]=0;
+        int before=w.monHP[b]; shoot(w);
+        check(w.monHP[b]<before, "guardian in front of statue absorbed rifle shot");
+        for(int i=0;i<30 && w.monState[b]!=GameWorld.MSTATE_DEAD && !w.gameOver;i++) {
+            w.playerBody.rotation=MathUtils.fastAtan2(w.monX[b]-w.playerBody.x,w.monZ[b]-w.playerBody.z);
+            shoot(w);
+        }
+        check(!w.gameOver && w.monState[b]==GameWorld.MSTATE_DEAD, "cannot defeat guardian with rifle, mode="+behavior);
+        check(w.propActive[p] && w.isSectorClear(), "guardian kill should allow completion without statue remains");
+        int kills=w.monstersKilled;
+        // Killing the remains later must not count the same guardian twice.
+        for(int i=0;i<40 && w.propActive[p];i++) {
+            w.playerBody.rotation=MathUtils.fastAtan2(w.propX[p]-w.playerBody.x,w.propZ[p]-w.playerBody.z);
+            shoot(w);
+        }
+        check(!w.propActive[p] && w.monstersKilled==kills, "statue double-counted guardian");
+        w.interactOrNextLevel(); check(w.levelCompleted, "direct guardian defeat did not complete mission");
     }
     static void weapons(int weapon) throws Exception {
         GameWorld w=setup();w.devMode=true;int p=statue(w);
@@ -79,7 +105,8 @@ public final class SphinxTest {
     }
     public static void main(String[] args) throws Exception {
         fight(GameWorld.ENEMY_SIMPLE);fight(GameWorld.ENEMY_AGGRESSIVE);
+        blockedStatue(GameWorld.ENEMY_SIMPLE);blockedStatue(GameWorld.ENEMY_AGGRESSIVE);
         weapons(1);weapons(2);weapons(3);weapons(4);weapons(5);occlusion();
-        System.out.println("Sphinx statue gating, real rifle combat, projectiles, occlusion and reset OK");
+        System.out.println("Sphinx statue and guardian fights, blocked-statue regression, projectiles, occlusion and reset OK");
     }
 }

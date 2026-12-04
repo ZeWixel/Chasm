@@ -497,7 +497,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
 
         String[] items = {
             TextTable.get("MENU_START", "START MISSION"),
-            TextTable.get("MENU_MAP_PREFIX", "MAP: ") + GameWorld.LEVEL_NAMES[selectedStartLevel],
+            TextTable.get("MENU_MAP_PREFIX", "MAP: ") + GameWorld.levelDisplayName(selectedStartLevel),
             TextTable.get("MENU_OPTIONS", "OPTIONS"),
             TextTable.get("MENU_CONTROLS", "CONTROLS & HELP"),
             TextTable.get("MENU_EXIT", "EXIT GAME")
@@ -528,17 +528,26 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         int listY = boxY + 7;
         for (int i = 0; i < items.length; i++) {
             int iy = listY + i * 22;
+            String label = fitText(items[i], smallFont, boxW - 24);
             if (i == menuCursor) {
                 g.setColor(0x3A2C14);
                 g.fillRect(boxX + 8, iy - 2, boxW - 16, 19);
                 g.setColor(0xFFE066);
                 g.drawRect(boxX + 8, iy - 2, boxW - 17, 18);
-                g.drawString(items[i], scrW >> 1, iy, Graphics.TOP | Graphics.HCENTER);
+                g.drawString(label, scrW >> 1, iy, Graphics.TOP | Graphics.HCENTER);
             } else {
                 g.setColor(0xC8C4B4);
-                g.drawString(items[i], scrW >> 1, iy, Graphics.TOP | Graphics.HCENTER);
+                g.drawString(label, scrW >> 1, iy, Graphics.TOP | Graphics.HCENTER);
             }
         }
+    }
+
+    private static String fitText(String text, Font font, int width) {
+        if (font.stringWidth(text) <= width) return text;
+        String suffix = "...";
+        int end = text.length();
+        while (end > 0 && font.stringWidth(text.substring(0, end) + suffix) > width) end--;
+        return text.substring(0, end) + suffix;
     }
 
     private void drawBriefingScreen(Graphics g) {
@@ -552,7 +561,9 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
 
         g.setFont(bold);
         g.setColor(0xFFCC44);
-        g.drawString(GameWorld.LEVEL_NAMES[world.currentLevel], scrW >> 1, 18, Graphics.TOP | Graphics.HCENTER);
+        String title = GameWorld.levelDisplayName(world.currentLevel);
+        if (bold.stringWidth(title) > scrW - 20) g.setFont(small);
+        g.drawString(fitText(title, g.getFont(), scrW - 20), scrW >> 1, 18, Graphics.TOP | Graphics.HCENTER);
 
         g.setFont(small);
         g.setColor(0xD0D8C8);
@@ -605,7 +616,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
                 g.setColor(0x101410);
                 g.fillRect(0, topY, scrW, 16);
                 g.setColor(0xFFE066);
-                g.drawString(world.hudMessage, scrW >> 1, topY + 1, Graphics.TOP | Graphics.HCENTER);
+                g.drawString(fitText(world.hudMessage, smallFont, scrW - 8), scrW >> 1, topY + 1, Graphics.TOP | Graphics.HCENTER);
             } else if (isSectorClear) {
                 // Draw empty banner background even during flash-off to keep height
                 g.setColor(0x101410);

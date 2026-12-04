@@ -7,6 +7,20 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'tools'))
 from build_campaign import load_maps, validate
 levels = load_maps()
+# The generated manifests must not use any actively assigned wall texture as a
+# horizontal surface; also protect the deliberately chosen era-specific flats.
+for name, slots in (('materials', (1,2,4,5)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4))):
+    manifest = {}
+    for line in (root/'res/textures/custom/campaign'/ (name + '.c3m')).read_text().splitlines():
+        if '=' in line:
+            k,v = line.split('=',1); manifest[k] = v
+    walls = {manifest['wall.%d' % n] for n in range(1,26)}
+    floors = {manifest['flat.%d' % n] for n in slots}
+    assert not walls & floors, (name, 'wall texture assigned to flat', walls & floors)
+    for path in floors: assert (root/'res'/path.lstrip('/')).is_file(), path
+    # Catch duplicated wall art even if copied under a new filename.
+    wall_data = {(root/'res'/p.lstrip('/')).read_bytes() for p in walls}
+    assert not any((root/'res'/p.lstrip('/')).read_bytes() in wall_data for p in floors), (name, 'wall art copied to flat')
 with open('/tmp/chasm_campaign_paths.txt', 'w') as out:
     out.write(str(len(levels))+'\n')
     for level in levels:

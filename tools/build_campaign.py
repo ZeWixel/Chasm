@@ -125,6 +125,20 @@ def build_materials():
             rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
             colors, indices = to_indexed_15(rgba)
             write_bmp4(str(outdir/('egypt%d.bmp' % i)),64,64,colors,indices)
+    # Dedicated horizontal surfaces, selected from the F_ flat texture atlas.
+    # Never reuse architectural wall art as a floor or indoor ceiling.
+    flat_files = {'egypt_floor': 'F_0003.png', 'egypt_ceiling': 'F_0215.png',
+                  'egypt_stone': 'F_0150.png', 'medieval_ground': 'F_0151.png',
+                  'medieval_ceiling': 'F_0215.png', 'medieval_wood': 'F_0002.png',
+                  'medieval_stone': 'F_0045.png'}
+    with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
+        for output, name in flat_files.items():
+            with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+                temp.write(zf.read(name)); temp.flush()
+                w,h,pixels = read_png(temp.name)
+            rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+            colors, indices = to_indexed_15(rgba)
+            write_bmp4(str(outdir/(output+'.bmp')),64,64,colors,indices)
     egypt = (outdir/'materials.c3m').read_text().splitlines()
     for i,line in enumerate(egypt):
         if line.startswith('wall.'):
@@ -134,7 +148,7 @@ def build_materials():
         elif line.startswith('flat.'):
             num=int(line.split('=')[0][5:])
             if 1 <= num <= 6:
-                egypt[i]='flat.%d=/textures/custom/campaign/egypt%d.bmp' % (num, 2 if num != 2 else 0)
+                egypt[i]='flat.%d=/textures/custom/campaign/%s.bmp' % (num, {1:'egypt_floor', 2:'egypt_ceiling'}.get(num, 'egypt_stone'))
     # Static molten rock texture, baked offline for low-memory J2ME.
     # The hazards themselves are sector-based, not dependent on this texture.
     import math
@@ -170,7 +184,7 @@ def build_materials():
         elif line.startswith('flat.'):
             num = int(line.split('=')[0][5:])
             if 1 <= num <= 6:
-                medieval[i] = 'flat.%d=/textures/custom/campaign/medieval%d.bmp' % (num, 2 if num != 2 else 1)
+                medieval[i] = 'flat.%d=/textures/custom/campaign/%s.bmp' % (num, {1:'medieval_ground', 2:'medieval_ceiling', 3:'medieval_wood'}.get(num, 'medieval_stone'))
     (outdir/'medieval.c3m').write_text('\n'.join(medieval)+'\n')
 
 
@@ -250,8 +264,22 @@ def compile_level(index, level):
     door_types = {'D': 100, 'G': 101, 'R': 102, 'Y': 103}
     for i,(x0,y0,x1,y1,sky,h) in enumerate(rects):
         kind = rows[y0][x0]
+        theme = level.get('theme')
+        if kind == 'L':
+            floor_tex = 39
+        elif theme == 'egypt':
+            floor_tex = 1 if sky else 3
+        elif theme == 'medieval':
+            # The inn and library have wood floors; outdoor streets are cobbled.
+            region = next((t for ax,ay,bx,by,t in level.get('wall_regions', [])
+                           if ax <= x0 <= bx and ay <= y0 <= by), None)
+            floor_tex = 3 if region in (20,21) else 1 if sky else 4
+        else:
+            # The original MAP.01 flat atlas also contains vertical wood and
+            # brick images (slots 3 and 6), so do not use them as floor art.
+            floor_tex = (1,2,4,5)[(i+index) % 4]
         sectors.append(dict(floor=h, ceil=128, ceil_tex=51 if sky else 2,
-                            floor_tex=39 if kind == 'L' else 1 + ((i+index) % 6),
+                            floor_tex=floor_tex,
                             light_packed=(12 + (i%3)) << 4,
                             tag=(x0 << 8) | y0 if kind in door_types else 0,
                             type=104 if kind == 'L' else door_types.get(kind, 0)))

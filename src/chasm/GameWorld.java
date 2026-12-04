@@ -50,9 +50,14 @@ public final class GameWorld {
         {"MISSION 5: DEAD RIVER", "A rift leads into ancient Egypt.", "Find the gold key in the ruins.", "Jump to the sealed tomb."},
         {"MISSION 6: UNDERDUNE", "Follow the buried tunnels to", "the key chamber. Jump the ledge", "and unlock the upper sanctuary."},
         {"MISSION 7: TOMB OF DEATH", "Find the gold key in the crypt.", "Jump onto the lava bridge and", "reach the burial chambers."},
-        {"MISSION 8: THE SPHINX", "Find the gold key and cross", "the ledge. Destroy the statue", "to defeat its guardian."},
+        {"MISSION 8: THE SPHINX", "Find the gold key and cross", "the ledge. Shoot the statue,", "then defeat it or its guardian."},
         {"MISSION 9: CITY OF DANDER", "Search the temple for the key.", "Jump the raised passage and", "unlock the city gate."}
     };
+
+    /** One-based mission numbers are UI labels; resource indexes stay zero-based. */
+    public static String levelDisplayName(int index) {
+        return (index + 1) + ". " + LEVEL_NAMES[index];
+    }
 
     // Monster AI states
     public static final int MSTATE_INACTIVE = 0;
@@ -509,7 +514,7 @@ public final class GameWorld {
         String entPath = "/levels/entities" + (levelIndex + 1) + ".bin";
         loadEntitiesSidecar(entPath);
 
-        setMessage(LEVEL_NAMES[levelIndex], 45);
+        setMessage(levelDisplayName(levelIndex), 45);
     }
 
     private void loadEntitiesSidecar(String entPath) {
@@ -697,10 +702,11 @@ public final class GameWorld {
         if (!isShootableProp(p) || damage <= 0) return;
         int before = propHP[p];
         propHP[p] -= damage;
+        if (before == SPHINX_STATUE_HP) setMessage("STATUE HIT", 50);
         if (before > SPHINX_STATUE_HP / 2 && propHP[p] <= SPHINX_STATUE_HP / 2) {
             for (int m = 0; m < monCount; m++) if (monType[m] == 12 && monState[m] == MSTATE_DORMANT) {
                 monState[m] = MSTATE_CHASE; monStateTick[m] = 0;
-                setMessage("GUARDIAN RELEASED - DESTROY STATUE", 90);
+                setMessage("SHOOT THE GUARDIAN", 90);
             }
         }
         if (propHP[p] <= 0) {
@@ -1273,9 +1279,10 @@ public final class GameWorld {
     public void damageMonster(int m, int damage) {
         if (m < 0 || m >= monCount) return;
         if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) return;
-        // Episode bosses resist weapons: use the fan or destroy the statue.
-        if (monType[m] == 11 || monType[m] == 12) {
-            if (hudMessageTimer < 10) setMessage(monType[m] == 11 ? "LURE SARCOPHAGUS INTO FAN" : "DESTROY THE STATUE", 50);
+        // Sarcophagus needs the fan. The released guardian can be shot: it
+        // must not become an invulnerable shield between the player and statue.
+        if (monType[m] == 11) {
+            if (hudMessageTimer < 10) setMessage("LURE SARCOPHAGUS INTO FAN", 50);
             return;
         }
 
@@ -1453,7 +1460,18 @@ public final class GameWorld {
         return true;
     }
 
+    private boolean onlyDormantGuardianLeft() {
+        boolean found = false;
+        for (int i = 0; i < monCount; i++) {
+            if (monState[i] == MSTATE_INACTIVE || monState[i] == MSTATE_DEAD) continue;
+            if (monType[i] != 12 || monState[i] != MSTATE_DORMANT) return false;
+            found = true;
+        }
+        return found;
+    }
+
     private void checkAllMonstersCleared() {
+        if (onlyDormantGuardianLeft()) { setMessage("SHOOT THE STATUE", 90); return; }
         for (int i = 0; i < monCount; i++) {
             if (monState[i] != MSTATE_INACTIVE && monState[i] != MSTATE_DEAD) {
                 return;
@@ -1473,6 +1491,7 @@ public final class GameWorld {
     public void interactOrNextLevel() {
         if (gameOver) return;
         if (isSectorClear()) { levelCompleted = true; return; }
+        if (onlyDormantGuardianLeft()) { setMessage("SHOOT THE STATUE", 90); return; }
         for (int i = 0; i < propCount; i++) {
             if (!propActive[i] || propModelId[i] != FAN_SWITCH_MODEL) continue;
             int dx = Math.abs(playerBody.x - propX[i]) >> 16;

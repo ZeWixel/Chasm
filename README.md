@@ -7,7 +7,7 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 1. **C3D2/C3B BSP-Portal World Renderer (`PortalRenderer`)**:
    - Adapted from `CovertOps3D-RE`'s BSP-portal engine (`PortalRenderer`, `CustomLevelLoader`, `CustomMaterialSet`, `BSPNode`, `Sector`, `WallDefinition`, `RenderUtils`).
    - The first nine missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level9.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140 and 179 traversable cells respectively; each has a 24-unit platform on the route to the far area.
-   - The industrial missions use the `RESOURCE.01` / `FLOORS.01` palette; the Egyptian missions use stone textures from `tex.zip`, and the medieval city uses masonry, timber and bookcase textures from the same archive. They use door and masked-fence textures rather than copying original level geometry.
+   - The industrial missions use the `RESOURCE.01` / `FLOORS.01` palette; the Egyptian missions use stone textures from `tex.zip`, and the medieval city uses masonry, timber and bookcase textures from the same archive. Horizontal surfaces use separately selected floor/ceiling textures, including stone, sand, cobbles and wood. They use door and masked-fence textures rather than copying original level geometry.
 
 
 2. **Software 3D Polygon Renderer Without a Z-Buffer (`PolyRenderer3D`)**:
@@ -42,8 +42,10 @@ moving bridge and other original scripted mechanisms are not implemented.
 
 Mission 7 includes a damaging lava pool with a safe raised bridge; touching lava
 deals damage periodically, while jumping above it is safe. Mission 8 has a two-stage
-statue encounter: shooting the statue releases its guardian; destroying the remains
-defeats it. This is a **simplified interpretation**, not the original Sphinx encounter:
+statue encounter: shooting the statue releases its guardian; then either shooting
+the guardian or destroying the statue defeats it. The guardian can no longer act as
+an invulnerable shield in front of the statue, and a hint appears when it is the last
+hidden enemy. This is a **simplified interpretation**, not the original Sphinx encounter:
 the available demo assets do not contain the Sphinx model, so the guardian temporarily
 uses the Lionman model, and the original timed collapse/escape is not implemented.
 As on other levels, press `*` after every enemy is defeated.
