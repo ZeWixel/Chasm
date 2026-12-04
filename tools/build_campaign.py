@@ -28,7 +28,7 @@ def load_maps():
 def validate(level):
     rows = level['rows']
     assert rows and all(len(row) == len(rows[0]) for row in rows)
-    assert all(c in '#.POSEDGRYQL' for row in rows for c in row)
+    assert all(c in '#.POSEDGRYQLC' for row in rows for c in row)
     assert not any('L' in row for row in rows) or level.get('theme') == 'egypt', 'lava needs the Egyptian material set'
     cells = {(x, y): (PLATFORM if c in 'PQ' else 0)
              for y, row in enumerate(rows) for x, c in enumerate(row) if c != '#'}
@@ -204,13 +204,14 @@ def compile_level(index, level):
             isolated.update(((x,y-1),(x,y)))
     def zone(x,y):
         c = rows[y][x]
-        # Doors are isolated; sky, raised floors and lava each need distinct sectors.
-        return (cells[x,y], c in 'OQ' or (c == 'S' and level.get('sky_start', False)), (x,y) if c in 'DGRY' or (x,y) in isolated else ('lava' if c == 'L' else None))
+        # Doors are isolated; sky, ceiling height, raised floors and lava split sectors.
+        # C is a level-floor covered passage with a 24-unit-thick overhead lintel.
+        return (cells[x,y], c in 'OQ' or (c == 'S' and level.get('sky_start', False)), (x,y) if c in 'DGRY' or (x,y) in isolated else ('lava' if c == 'L' else None), 104 if c == 'C' else 128)
     rects, owners = [], {}
     for x0,y0 in sorted(cells, key=lambda p:(p[1],p[0])):
         if (x0,y0) not in unassigned:
             continue
-        height, sky, door = zone(x0,y0)
+        height, sky, door, ceiling = zone(x0,y0)
         key = zone(x0,y0)
         x1 = x0 + 1
         while x1-x0 < 7 and (x1,y0) in unassigned and zone(x1,y0) == key:
@@ -222,7 +223,7 @@ def compile_level(index, level):
         for y in range(y0,y1):
             for x in range(x0,x1):
                 unassigned.remove((x,y)); owners[x,y] = sid
-        rects.append((x0,y0,x1,y1,sky,height))
+        rects.append((x0,y0,x1,y1,sky,height,ceiling))
 
     verts, vmap, surfaces, walls = [], {}, [], []
     def vertex(x,y):
@@ -255,14 +256,14 @@ def compile_level(index, level):
                 walls.append(dict(sv=vertex(*points[i]), ev=vertex(*points[j]),
                                   flags=(12 if door else 4) if nb >= 0 else 1, type=50 if masked else 0, special=0, front=a, back=b))
             i = j
-    for sid,(x0,y0,x1,y1,sky,height) in enumerate(rects):
+    for sid,(x0,y0,x1,y1,sky,height,ceiling) in enumerate(rects):
         edge(sid, [(x0,y) for y in range(y0,y1+1)], [owners.get((x0-1,y),-1) for y in range(y0,y1)])
         edge(sid, [(x,y1) for x in range(x0,x1+1)], [owners.get((x,y1),-1) for x in range(x0,x1)])
         edge(sid, [(x1,y) for y in range(y1,y0-1,-1)], [owners.get((x1,y-1),-1) for y in range(y1,y0,-1)])
         edge(sid, [(x,y0) for x in range(x1,x0-1,-1)], [owners.get((x-1,y0-1),-1) for x in range(x1,x0,-1)])
     sectors = []
     door_types = {'D': 100, 'G': 101, 'R': 102, 'Y': 103}
-    for i,(x0,y0,x1,y1,sky,h) in enumerate(rects):
+    for i,(x0,y0,x1,y1,sky,h,ceiling) in enumerate(rects):
         kind = rows[y0][x0]
         theme = level.get('theme')
         if kind == 'L':
@@ -278,7 +279,7 @@ def compile_level(index, level):
             # The original MAP.01 flat atlas also contains vertical wood and
             # brick images (slots 3 and 6), so do not use them as floor art.
             floor_tex = (1,2,4,5)[(i+index) % 4]
-        sectors.append(dict(floor=h, ceil=128, ceil_tex=51 if sky else 2,
+        sectors.append(dict(floor=h, ceil=ceiling, ceil_tex=51 if sky else 2,
                             floor_tex=floor_tex,
                             light_packed=(12 + (i%3)) << 4,
                             tag=(x0 << 8) | y0 if kind in door_types else 0,

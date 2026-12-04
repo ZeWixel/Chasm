@@ -6,7 +6,7 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 1. **C3D2/C3B BSP-Portal World Renderer (`PortalRenderer`)**:
    - Adapted from `CovertOps3D-RE`'s BSP-portal engine (`PortalRenderer`, `CustomLevelLoader`, `CustomMaterialSet`, `BSPNode`, `Sector`, `WallDefinition`, `RenderUtils`).
-   - The first nine missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level9.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140 and 179 traversable cells respectively; each has a 24-unit platform on the route to the far area.
+   - The first nine missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level9.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140 and 179 traversable cells respectively; each has a 24-unit platform on the route to the objective.
    - The industrial missions use the `RESOURCE.01` / `FLOORS.01` palette; the Egyptian missions use stone textures from `tex.zip`, and the medieval city uses masonry, timber and bookcase textures from the same archive. Horizontal surfaces use separately selected floor/ceiling textures, including stone, sand, cobbles and wood. They use door and masked-fence textures rather than copying original level geometry.
 
 
@@ -51,7 +51,9 @@ uses the Lionman model, and the original timed collapse/escape is not implemente
 As on other levels, press `*` after every enemy is defeated.
 
 Mission 9 begins the medieval episode: explore a street, an inn, a library and a
-temple holding the gold key, then jump the raised passage to the city gate. It is
+temple holding the gold key; jump onto the raised area inside the temple, then walk
+through the level-floor covered passage to the city gate. Mission 5 uses the same
+flat entrance with an overhead lintel and a raised key area. It is
 an original, compact interpretation, not a replica of Dander. Its enemy roster uses
 available models; the original Werehog is not yet included. The exit rule still
 only requires killing every enemy and pressing `*`, so the route test does not prove
@@ -125,6 +127,7 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
 - `DoorTest` — locked doors, their keys, line of sight, opening, reset and gold-key support.
 - `MaskedWallTest` — real background through holes, collisions, and entity occlusion.
 - `SkyDoorTest` — indoor ceilings stay below the sky at exterior doors at both resolutions.
+- `CoveredPassageTest` — level-floor entrances, overhead lintels, locked doors and sky clipping in missions 5 and 9.
 - `SarcophagusTest` — fan animation, switching, weapon immunity, player hazard and boss luring in both AI modes.
 - `LavaTest` — contact damage, jumping, recovery to the bridge and death/reset.
 - `SphinxTest` — staged statue, guardian, weapon damage, occlusion and reset.
@@ -148,7 +151,7 @@ python3 tools/build_assets.py
 ```
 
 `tools/build_assets.py` rebuilds the models, UI, sounds, industrial materials and
-the eight authored C3B levels. To rebuild just the authored maps using the already
+the nine authored C3B levels. To rebuild just the authored maps using the already
 committed industrial materials (no `CSM.BIN` needed), run:
 
 ```bash
@@ -158,7 +161,8 @@ python3 tools/build_campaign.py
 `C3D2_SCRIPTS` may point to the compiler's `scripts` directory; the default is
 `/tmp/CovertOps3D-RE/scripts`. Map source and placements are in
 `tools/campaign/levels.json`. Validation rejects disconnected cells, maps over 256
-cells, inaccessible key/door sequences and an objective reachable without jumping. `tools/build_assets.py` itself
+cells, inaccessible key/door sequences and an objective reachable without jumping. `C` grid cells
+represent level-floor covered passages with a 24-unit overhead lintel. `tools/build_assets.py` itself
 still uses absolute paths (`ROOT_DIR = /home/user/Chasm`,
 `CSM_BIN = /tmp/ChasmTheRift/CSM.BIN`); adjust them for other checkouts.
 

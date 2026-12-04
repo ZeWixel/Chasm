@@ -37,8 +37,7 @@ public final class DoorTest {
         lockedDoor(0,1,0,8,12,GameWorld.ITEM_KEY_GREEN);
         lockedDoor(1,0,1,16,7,GameWorld.ITEM_KEY_RED);
         lockedDoor(2,1,0,9,9,GameWorld.ITEM_KEY_GREEN);
-        // The city gate is a real gold door next to a raised bridge. Approach
-        // from the court so that the platform height does not affect this test.
+        // The city gate is a real gold door after a level-floor covered passage.
         GameWorld city = new GameWorld(); city.loadLevel(8);
         for (int i=0;i<city.monCount;i++) city.monState[i]=GameWorld.MSTATE_INACTIVE;
         SectorData gate=city.getSectorDataAtPoint(c(17),c(12));

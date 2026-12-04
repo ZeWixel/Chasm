@@ -47,11 +47,11 @@ public final class GameWorld {
         {"MISSION 2: MILITARY BASE", "Find cards in the guard post", "and warehouse. Cross the raised", "bay to reach cold storage."},
         {"MISSION 3: UNDERGROUND BASE", "Restore access through the", "service tunnels and turret hall.", "Reach the reactor control room."},
         {"MISSION 4: SARCOPHAGUS", "Find the green card and jump", "the bridge. Use * at the switch,", "then lure the boss into the fan."},
-        {"MISSION 5: DEAD RIVER", "A rift leads into ancient Egypt.", "Find the gold key in the ruins.", "Jump to the sealed tomb."},
+        {"MISSION 5: DEAD RIVER", "A rift leads into ancient Egypt.", "Jump to the key in the ruins.", "Unlock the passage to the tomb."},
         {"MISSION 6: UNDERDUNE", "Follow the buried tunnels to", "the key chamber. Jump the ledge", "and unlock the upper sanctuary."},
         {"MISSION 7: TOMB OF DEATH", "Find the gold key in the crypt.", "Jump onto the lava bridge and", "reach the burial chambers."},
         {"MISSION 8: THE SPHINX", "Find the gold key and cross", "the ledge. Shoot the statue,", "then defeat it or its guardian."},
-        {"MISSION 9: CITY OF DANDER", "Search the temple for the key.", "Jump the raised passage and", "unlock the city gate."}
+        {"MISSION 9: CITY OF DANDER", "Jump to the temple key.", "Cross the covered passage and", "unlock the city gate."}
     };
 
     /** One-based mission numbers are UI labels; resource indexes stay zero-based. */
