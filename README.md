@@ -6,8 +6,8 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 1. **C3D2/C3B BSP-Portal World Renderer (`PortalRenderer`)**:
    - Adapted from `CovertOps3D-RE`'s BSP-portal engine (`PortalRenderer`, `CustomLevelLoader`, `CustomMaterialSet`, `BSPNode`, `Sector`, `WallDefinition`, `RenderUtils`).
-   - The first twelve missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level12.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140, 170, 169, 152 and 133 traversable cells respectively; each has a 24-unit platform on the route to the objective.
-   - The industrial missions use the `RESOURCE.01` / `FLOORS.01` palette; the Egyptian missions use stone textures from `tex.zip`, and the medieval city uses masonry, timber and bookcase textures from the same archive. Horizontal surfaces use separately selected floor/ceiling textures, including stone, sand, cobbles and wood. They use door and masked-fence textures rather than copying original level geometry.
+   - The first fourteen missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level14.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140, 170, 169, 152, 133, 126 and 182 traversable cells respectively; each has a 24-unit platform on the route to the objective.
+   - The industrial missions use the `RESOURCE.01` / `FLOORS.01` palette; the Egyptian missions use stone textures from `tex.zip`, the medieval city uses masonry, timber and bookcase textures, and the fourth episode uses technological wall textures from the same archive. Horizontal surfaces use separately selected floor/ceiling textures, including stone, sand, cobbles and wood. They use door and masked-fence textures rather than copying original level geometry.
 
 
 2. **Software 3D Polygon Renderer Without a Z-Buffer (`PolyRenderer3D`)**:
@@ -25,12 +25,14 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 ## Branch status (2026-11-11)
 
-Twelve custom missions ship in order: **The Power Station**, **The Military Base**,
+Fourteen custom missions ship in order: **The Power Station**, **The Military Base**,
 **The Underground Base**, **The Pit of Sarcophagus**, **Dead River**, **Underdune**,
 **The Tomb of Death**, **The Curse of The Pharaohs**, **The City of Dander**,
-**The Fortress of Desolation**, **Subterranean Horror** and **Phantom's Keep**. Each has rooms, corridors
-and raised platforms; the first, second, fifth, ninth, tenth and twelfth have outdoor areas.
-The fifth starts the Egyptian era; missions 5–12 use gold keys. Locked doors open by
+**The Fortress of Desolation**, **Subterranean Horror**, **Phantom's Keep**,
+**The Weird Dimension** and **Forsaken in Time**. Each has rooms, corridors and
+raised platforms; the first, second, fifth, ninth, tenth, twelfth and thirteenth have
+outdoor areas. The fifth starts the Egyptian era; missions 5–12 use gold keys and
+missions 13–14 return to access cards. Locked doors open by
 approaching with the matching key, and keys reset on level load. Covered areas use
 ceilings 24 units below the outdoor wall top, and exterior doorways have supporting
 jambs and lintels even when open. Outdoor start and exit markers remain open to sky.
@@ -54,8 +56,8 @@ the available demo assets do not contain the Sphinx model, so the guardian uses 
 Sarcophagus model as requested, and the original timed collapse/escape is not implemented.
 The freestanding boss statue is an independently built two-sided approximation made from
 two back-to-back copies of the original Pharaoh front. Ordinary Pharaoh statues remain
-single-sided and are placed against solid walls, facing the room. On death, both
-Sarcophagus encounters eject textured arm and head fragments. Since the original
+single-sided and are placed against solid walls, facing the room. On death, the
+Sarcophagus-model encounters eject textured arm and head fragments. Since the original
 asset has no detached parts, these are approximations cut from its main mesh;
 they are not original gore models. The fan boss remains weapon-immune.
 As on other levels, press `*` after every enemy is defeated.
@@ -79,13 +81,19 @@ Mission 12, Phantom's Keep, has a gold-key route to an outdoor arena. Press `*`
 near each of the three switches; after all are active, lure the weapon-immune boss
 onto the glowing circle. The fight is an independently authored approximation of
 the original three-switch light puzzle, not a recreation: the available data lacks
-the Phantom model, so the boss uses a Stratos model and ordinary enemy attacks.
+the Phantom model, so the boss uses the Sarcophagus model and ordinary enemy attacks.
+When an original boss model is unavailable, Sarcophagus is the chosen fallback.
 The switch order is unrestricted and the effect is a floor marker, not the original
-light beam. Missions 13–16 have not yet been implemented.
+light beam.
 
-This is **not yet the complete 16-level campaign**: 7 missions, subsequent eras,
-missing enemies/weapons and the full story are still outstanding. An automated
-runtime test traverses one route per map, and scripted encounters test both bosses in
+Missions 13 and 14 begin the final era with technological corridors, a rift yard,
+raised key chambers and green/red access doors. They are independently authored
+interpretations, not original layouts; unavailable episode-four enemies use the
+existing roster. Tests walk the key routes with the other enemies removed.
+
+This is **not yet the complete 16-level campaign**: missions 15–16, missing
+enemies/weapons and the full story are still outstanding. An automated
+runtime test traverses one route per map, and scripted encounters test the bosses in
 both AI modes. A complete human playthrough and feature-phone testing have not been
 performed.
 
@@ -144,7 +152,7 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
   unlimited ammo, dry-weapon fallback and the three key pickups.
 - `LevelItemTest` — loads all shipped levels and fails on any pickup whose model id
   has no name or is not active.
-- `KeyPosTest` — the industrial missions have green cards and the Egyptian missions have gold keys.
+- `KeyPosTest` — green cards in industrial/future missions and gold keys in Egyptian/medieval missions.
 - `PlatformJumpTest` — portal crossings, steps, jumping, landing, falls and ceilings.
 - `test_campaign.py` / `CampaignRouteTest` — cell limits, connectivity, mandatory jumps,
   cell heights and actual movement through all enemy locations with key/door order.
@@ -156,7 +164,8 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
 - `SarcophagusTest` — fan animation, switching, weapon immunity, player hazard and boss luring in both AI modes.
 - `LavaTest` — contact damage, jumping, recovery to the bridge and death/reset.
 - `PhantomTest` — switch gating, light visibility, weapon immunity, real boss chase and a spawn-to-finish movement run (other enemies removed, god mode).
-- `NextMissionsTest` — missions 10–11 load, enemy damage, completion and reset in both AI modes.
+- `NextMissionsTest` — missions 10–11 and 13–14 load, enemy damage, completion and reset in both AI modes.
+- `FutureMissionTest` — missions 13–14: real key collection, locked-door blocking, jumps and reset with enemies removed.
 - `StatueModelTest` — wall-mounted statue placement, both rendered sides of the boss statue and the Sarcophagus model.
 - `SphinxTest` — staged statue, guardian, weapon damage from both sides, occlusion and reset.
 - `WeaponSpritesTest` — checks every weapon sprite at both viewport sizes, alpha,
@@ -179,7 +188,7 @@ python3 tools/build_assets.py
 ```
 
 `tools/build_assets.py` rebuilds the models, UI, sounds, industrial materials and
-the twelve authored C3B levels. To rebuild just the authored maps using the already
+the fourteen authored C3B levels. To rebuild just the authored maps using the already
 committed industrial materials (no `CSM.BIN` needed), run:
 
 ```bash
@@ -440,6 +449,8 @@ The HP and blast values above are the values chosen for this port. They were not
 | 10 | Fortress courtyard, raised key chamber and keep | 169 | 18 / 71 | 8 |
 | 11 | Underground halls, raised key chamber and vault | 152 | 20 / 77 | 8 |
 | 12 | Keep, key chamber, bridge and light-trap arena | 133 | 11 / 46 | 8 |
+| 13 | Dimensional facility, raised card chamber and rift yard | 126 | 12 / 49 | 8 |
+| 14 | Security hub, green/red key route and final chamber | 182 | 21 / 84 | 10 |
 
 The designs are condensed interpretations, not replicas of the original layouts.
 References include the [Power Station walkthrough](https://chasmtherift.fandom.com/wiki/The_Power_Station),

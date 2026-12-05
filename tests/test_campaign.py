@@ -55,7 +55,7 @@ for mode in ('missing_switch', 'missing_light', 'indoor_light'):
         raise AssertionError('invalid Phantom encounter accepted: '+mode)
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
-for name, slots in (('materials', (1,2,4,5)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4))):
+for name, slots in (('materials', (1,2,4,5)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4)), ('future', (1,2,4,5))):
     manifest = {}
     for line in (root/'res/textures/custom/campaign'/ (name + '.c3m')).read_text().splitlines():
         if '=' in line:

@@ -7,7 +7,7 @@ public final class KeyPosTest {
         for (int lv=0;lv<GameWorld.NUM_LEVELS;lv++) {
             w.loadLevel(lv);
             boolean found=false;
-            int expected = lv < 4 ? GameWorld.ITEM_KEY_GREEN : GameWorld.ITEM_KEY_GOLD;
+            int expected = lv < 4 || lv >= 12 ? GameWorld.ITEM_KEY_GREEN : GameWorld.ITEM_KEY_GOLD;
             for (int i=0;i<w.itemCount;i++) {
                 if (w.itemModelId[i] == expected) {
                     if (!w.itemActive[i] || w.itemSector[i] == null) throw new AssertionError("bad key");

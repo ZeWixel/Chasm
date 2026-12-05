@@ -37,9 +37,9 @@ public final class GameWorld {
 
     // ==================== Chasm Gameplay Constants ====================
     // Hand-authored campaign missions; more missions are still in development.
-    public static final int NUM_LEVELS = 12;
+    public static final int NUM_LEVELS = 14;
     public static final String[] LEVEL_NAMES = {
-        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH", "THE CURSE OF THE PHARAOHS", "THE CITY OF DANDER", "THE FORTRESS OF DESOLATION", "SUBTERRANEAN HORROR", "PHANTOM'S KEEP"
+        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH", "THE CURSE OF THE PHARAOHS", "THE CITY OF DANDER", "THE FORTRESS OF DESOLATION", "SUBTERRANEAN HORROR", "PHANTOM'S KEEP", "THE WEIRD DIMENSION", "FORSAKEN IN TIME"
     };
 
     public static final String[][] LEVEL_BRIEFINGS = {
@@ -54,7 +54,9 @@ public final class GameWorld {
         {"MISSION 9: CITY OF DANDER", "Jump to the temple key.", "Cross the covered passage and", "unlock the city gate."},
         {"MISSION 10: THE FORTRESS", "Explore the fortress courtyard.", "Jump to the gold key, then", "unlock the keep and clear it."},
         {"MISSION 11: SUBTERRANEAN", "Explore the ancient passages.", "Jump up to retrieve the key,", "then unlock the lower vault."},
-        {"MISSION 12: PHANTOM KEEP", "Find the gold key and bridge.", "Activate three switches, then", "lure the phantom into light."}
+        {"MISSION 12: PHANTOM KEEP", "Find the gold key and bridge.", "Activate three switches, then", "lure the phantom into light."},
+        {"MISSION 13: WEIRD DIMENSION", "Find the green access card.", "Jump to the card, unlock the", "rift yard and clear it."},
+        {"MISSION 14: FORSAKEN IN TIME", "Recover the green card above.", "Use it to find the red card,", "then open the final chamber."}
     };
 
     /** One-based mission numbers are UI labels; resource indexes stay zero-based. */
@@ -78,8 +80,8 @@ public final class GameWorld {
     public static final int STATE_PAIN   = MSTATE_PAIN;
     public static final int STATE_DEAD   = MSTATE_DEAD;
 
-    // Types 0..10 match model slots; 11/12 are Sarcophagus encounters and
-    // 13 is a temporary Stratos stand-in for the unavailable Phantom model.
+    // Types 0..10 match model slots. Types 11..13 use the Sarcophagus mesh:
+    // missing boss models must fall back to Sarcophagus, not ordinary enemies.
     // Matches monster order in models.bin (MONGF, WMAN, SPIDER, TT_TOWER, FAUST1, DEADMAN1, PANT1, JOKER6, SCELET3, LION4, VIKING4)
     public static final String[] MONSTER_NAMES = {
         "MONG", "STRATOS", "SCORPION", "TURRET", "FAUST", "ZOMBIE",
@@ -90,8 +92,9 @@ public final class GameWorld {
         70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180, 600, 600, 600
     };
 
-    // Both Sarcophagus encounters share a mesh; Phantom uses a Stratos stand-in.
-    public static int monsterModelId(int type) { return type == 11 || type == 12 ? 37 : type == 13 ? 1 : type; }
+    // Sarcophagus is the agreed fallback for unavailable boss models.
+    public static final int BOSS_FALLBACK_MODEL = 37;
+    public static int monsterModelId(int type) { return type >= 11 && type <= 13 ? BOSS_FALLBACK_MODEL : type; }
 
     public static final int ENEMY_SIMPLE = 0;
     public static final int ENEMY_AGGRESSIVE = 1;
@@ -1390,7 +1393,7 @@ public final class GameWorld {
         // Spawn physical detached 3D limb submodel slightly toward player and to the limb's side
         SectorData secData = getSectorDataAtPoint(monX[m], monZ[m]);
         int floorY = (secData != null ? secData.floorHeight : 0) << 16;
-        int spawnH = floorY + (((monType[m] == 11 || monType[m] == 12)
+        int spawnH = floorY + (((monType[m] == 11 || monType[m] == 12 || monType[m] == 13)
                 ? (submodelIdx == Model3D.SUBMODEL_HEAD ? 75 : 55)
                 : (submodelIdx == Model3D.SUBMODEL_HEAD ? 34 : 22)) << 16);
 
@@ -1555,6 +1558,7 @@ public final class GameWorld {
                 int dx = Math.abs(monX[m] - propX[p]) >> 16, dz = Math.abs(monZ[m] - propZ[p]) >> 16;
                 if (dx <= 48 && dz <= 48 && dx * dx + dz * dz <= 48 * 48
                         && hasLineOfSight(monX[m], monZ[m], propX[p], propZ[p])) {
+                    dismemberSarcophagusOnDeath(m);
                     monHP[m] = 0; monState[m] = MSTATE_DEAD; monStateTick[m] = 0;
                     monFrameA[m] = 8; monFrameB[m] = 9; monInterp[m] = 0;
                     monstersKilled++; SoundManager.playSfx(SoundManager.SFX_MON_DIE);

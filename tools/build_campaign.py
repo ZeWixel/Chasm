@@ -239,6 +239,25 @@ def build_materials():
                 medieval[i] = 'flat.%d=/textures/custom/campaign/%s.bmp' % (num, {1:'medieval_ground', 2:'medieval_ceiling', 3:'medieval_wood'}.get(num, 'medieval_stone'))
     (outdir/'medieval.c3m').write_text('\n'.join(medieval)+'\n')
 
+    # Fourth episode: industrial/alien walls from the shipped texture archive.
+    # Reuse the separately authored physical industrial flats, never wall art.
+    future_files = ['ALI_01  .png', 'ALI_02  .png', 'ALIENG01.png', 'BTECH01 .png', '07_ALI_0.png']
+    with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
+        for i, name in enumerate(future_files):
+            with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+                temp.write(zf.read(name)); temp.flush()
+                w,h,pixels = read_png(temp.name)
+            rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+            colors,indices = to_indexed_15(rgba)
+            write_bmp4(str(outdir/('future%d.bmp' % i)),64,64,colors,indices)
+    future = (outdir/'materials.c3m').read_text().splitlines()
+    for i,line in enumerate(future):
+        if line.startswith('wall.'):
+            num = int(line.split('=')[0][5:])
+            if 1 <= num <= 25:
+                future[i] = 'wall.%d=/textures/custom/campaign/future%d.bmp' % (num, num % len(future_files))
+    (outdir/'future.c3m').write_text('\n'.join(future)+'\n')
+
 
 def compile_level(index, level):
     sys.path.insert(0, os.environ.get('C3D2_SCRIPTS', '/tmp/CovertOps3D-RE/scripts'))
@@ -354,7 +373,7 @@ def compile_level(index, level):
             solids.append((ax//SCALE+7,ay//SCALE+7,bx//SCALE+7,by//SCALE+7))
     lvl.pvs = build_pvs(rects, solids)
     # Later eras have their own palette rather than reusing the base textures.
-    materials = {'egypt': 'egypt.c3m', 'medieval': 'medieval.c3m'}.get(level.get('theme'), 'materials.c3m')
+    materials = {'egypt': 'egypt.c3m', 'medieval': 'medieval.c3m', 'future': 'future.c3m'}.get(level.get('theme'), 'materials.c3m')
     path = ROOT / ('res/levels/level%d.c3b' % index)
     c3d2_core.dump_c3b(lvl, '/textures/custom/campaign/' + materials, str(path), None)
     data = bytearray(struct.pack('>hhhhh',px,pz,2048,ex,ez))

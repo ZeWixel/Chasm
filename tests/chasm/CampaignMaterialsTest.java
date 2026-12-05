@@ -16,14 +16,14 @@ public final class CampaignMaterialsTest {
         for (int level=0; level<GameWorld.NUM_LEVELS; level++) {
             require(GameWorld.levelDisplayName(level).equals((level+1) + ". " + GameWorld.LEVEL_NAMES[level]), "level number");
             w.loadLevel(level);
-            String material = level < 4 ? "materials" : level < 8 ? "egypt" : "medieval";
+            String material = level < 4 ? "materials" : level < 8 ? "egypt" : level < 12 ? "medieval" : "future";
             CustomMaterialSet set = CustomMaterialSet.load("/textures/custom/campaign/" + material + ".c3m");
             for (int i=0; i<w.sectors.length; i++) {
                 SectorData s = w.sectors[i];
                 // Legacy renderer field names are inverted: ceilingTexture is the physical floor.
                 int floorSlot = s.ceilingTextureId & 255;
                 int ceilingSlot = s.floorTextureId & 255;
-                require(level < 4 ? floorSlot==1 || floorSlot==2 || floorSlot==4 || floorSlot==5
+                require(level < 4 || level >= 12 ? floorSlot==1 || floorSlot==2 || floorSlot==4 || floorSlot==5
                         : level < 8 ? floorSlot==1 || floorSlot==3 || floorSlot==39
                         : floorSlot==1 || floorSlot==3 || floorSlot==4, "invalid floor slot level " + (level+1));
                 require(s.ceilingTexture != null && Arrays.equals(s.ceilingTexture.pixelData, set.getFlatTexture(floorSlot).pixelData), "incorrect floor binding");

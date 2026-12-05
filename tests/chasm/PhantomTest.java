@@ -12,7 +12,7 @@ public final class PhantomTest {
         PortalRenderer.setFastResolution(fast!=0);
         GameWorld w=new GameWorld();w.loadLevel(11);w.enemyBehavior=behavior;
         int b=boss(w),light=prop(w,GameWorld.PHANTOM_LIGHT_MODEL,0);
-        check(w.monHP[b]==600 && GameWorld.monsterModelId(13)==1,"boss model/health");
+        check(w.monHP[b]==600 && GameWorld.monsterModelId(13)==37,"boss model/health");
         check(w.polyRenderer.getModel(41)!=null,"light model missing");
         for(int i=0;i<w.monCount;i++)if(i!=b)w.monState[i]=GameWorld.MSTATE_DEAD;
         for(int i=0;i<w.itemCount;i++)w.itemActive[i]=false;
@@ -37,10 +37,15 @@ public final class PhantomTest {
         // Render from a cell behind the light, with and without its prop.
         w.monX[b]=c(22);w.monZ[b]=c(12);w.monSector[b]=w.getSectorAtPoint(w.monX[b],w.monZ[b]);w.monState[b]=GameWorld.MSTATE_CHASE;w.monStateTick[b]=0;
         w.playerBody.x=c(22);w.playerBody.z=c(16);w.playerBody.rotation=MathUtils.HALF_CIRCLE;
-        int[] withLight=render(w);w.propActive[light]=false;int[] withoutLight=render(w);w.propActive[light]=true;
+        int[] withLight=render(w);
+        w.monType[b]=1;int[] stratosImage=render(w);w.monType[b]=13;
+        check(difference(withLight,stratosImage)>12,"boss still renders the Stratos model");
+        w.propActive[light]=false;int[] withoutLight=render(w);w.propActive[light]=true;
         check(difference(withLight,withoutLight)>20,"active floor light not rendered fast="+fast);
         for(int i=0;i<220 && w.monState[b]!=GameWorld.MSTATE_DEAD && !w.gameOver;i++)w.updateTick();
         check(!w.gameOver && w.monState[b]==GameWorld.MSTATE_DEAD,"lure failed behavior="+behavior+" fast="+fast+" boss="+(w.monX[b]>>16)+","+(w.monZ[b]>>16));
+        int fragments=0;for(int i=0;i<GameWorld.MAX_LIMBS;i++)if(w.limbActive[i] && w.limbMonsterType[i]==37)fragments++;
+        check(fragments==3,"Sarcophagus boss death must eject three fragments");
         int kills=w.monstersKilled;w.updateTick();check(w.monstersKilled==kills,"boss death counted twice");
         check(w.isSectorClear() && !w.levelCompleted,"boss death did not unlock completion");
         w.interactOrNextLevel();check(w.levelCompleted,"cannot finish Phantom Keep");
