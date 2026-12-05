@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+"""Compile the hand-authored campaign grids into C3B and entity sidecars.
+
+Requires CovertOps3D-RE's scripts directory in C3D2_SCRIPTS (defaults to the
+same /tmp checkout as build_assets.py). No retail MAP geometry is used.
+"""
+import json
+import os
+from pathlib import Path
+import struct
+import sys
+import tempfile
+import zipfile
+from collections import deque
+
+ROOT = Path(__file__).resolve().parents[1]
+from pvs import build_pvs
+from png_to_bmp4 import read_png, to_indexed_15, write_bmp4
+
+SCALE = 96
+PLATFORM = 24
+OUTDOOR_CEILING = 128
+INDOOR_CEILING = 104  # 24-unit roof/lintel above every covered space
+
+
+def is_sky(level, x, y):
+    c = level['rows'][y][x]
+    return c in 'OQ' or (c == 'S' and level.get('sky_start', False)) or (c == 'E' and level.get('sky_exit', False))
+
+
+def load_maps():
+    return json.loads((ROOT / 'tools/campaign/levels.json').read_text())
+
+
+def validate(level):
+    rows = level['rows']
+    assert rows and all(len(row) == len(rows[0]) for row in rows)
+    assert all(c in '#.POSEDGRYQLC' for row in rows for c in row)
+    assert not any('L' in row for row in rows) or level.get('theme') == 'egypt', 'lava needs the Egyptian material set'
+    cells = {(x, y): (PLATFORM if c in 'PQ' else 0)
+             for y, row in enumerate(rows) for x, c in enumerate(row) if c != '#'}
+    assert 0 < len(cells) <= 256
+    for marker in 'SE':
+        for y,row in enumerate(rows):
+            for x,c in enumerate(row):
+                if c != marker or is_sky(level, x, y): continue
+                neighbours = [(x+dx,y+dy) for dx,dy in ((-1,0),(1,0),(0,-1),(0,1)) if (x+dx,y+dy) in cells]
+                assert len(neighbours) < 2 or not all(is_sky(level, *p) for p in neighbours), 'indoor marker surrounded by sky'
+    # Covered components need structural support at an adjacent solid wall;
+    # stray indoor start/exit cells inside a courtyard otherwise become floating roofs.
+    covered = {p for p in cells if not is_sky(level, *p)}
+    while covered:
+        start = next(iter(covered)); covered.remove(start)
+        pending = [start]; supported = False
+        while pending:
+            x,y = pending.pop()
+            for nx,ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+                if (nx,ny) not in cells:
+                    supported = True
+                elif (nx,ny) in covered:
+                    covered.remove((nx,ny)); pending.append((nx,ny))
+        assert supported, 'unsupported covered component'
+    # Door cells form openings through a wall, not free-standing roof panels.
+    # Solid cells on opposite sides are the jambs supporting the lintel.
+    for y,row in enumerate(rows):
+        for x,c in enumerate(row):
+            if c not in 'DGRY': continue
+            solid = lambda p: p not in cells
+            assert (solid((x-1,y)) and solid((x+1,y))) or (solid((x,y-1)) and solid((x,y+1))), 'door missing supporting jambs'
+    # Room-specific texture overrides are reserved for the medieval palette.
+    for x0,y0,x1,y1,tex in level.get('wall_regions', []):
+        assert level.get('theme') == 'medieval'
+        assert 0 <= x0 <= x1 < len(rows[0]) and 0 <= y0 <= y1 < len(rows)
+        assert 20 <= tex <= 22
+        assert any((x,y) in cells for y in range(y0,y1+1) for x in range(x0,x1+1))
+    # A thin fence is a portal boundary, not a solid cell; it still blocks movement.
+    fence_edges = set()
+    for x,y,axis in level.get('fences', []):
+        assert axis in ('v','h')
+        a,b = ((x-1,y),(x,y)) if axis == 'v' else ((x,y-1),(x,y))
+        assert a in cells and b in cells and cells[a] == cells[b], 'invalid fence'
+        fence_edges.add(frozenset((a,b)))
+    for marker in 'SE':
+        assert sum(row.count(marker) for row in rows) == 1
+    spawn = next((x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c == 'S')
+    exit_ = next((x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c == 'E')
+    for entries, allowed in ((level['monsters'], range(15)), (level['items'], range(17,30))):
+        assert len(entries) <= 48
+        for kind,x,y in entries:
+            assert kind in allowed and (x,y) in cells and (x,y) not in (spawn, exit_)
+            assert rows[y][x] not in 'DGRY', 'pickup or monster inside door'
+    assert len(level['monsters']) <= 24
+    props = level.get('props', [])
+    assert len(props) <= 24
+    for prop in props:
+        assert len(prop) in (5,6)
+        kind,x,y,ox,oz = prop[:5]
+        angle = prop[5] if len(prop) == 6 else (6 if kind == 38 else 2 if kind in (39,40) else 0)
+        assert kind in (30,31,32,36,38,39,40,41,42,43) and (x,y) in cells and rows[y][x] not in 'DGRY'
+        assert 0 <= angle < 8
+        if kind == 31:
+            # FARAON's open back extends 3 world units along local +Y.
+            # Anchor it flush to a solid north/south wall and face into the room.
+            assert ox == 0 and ((oz == -45 and angle == 4 and (x,y-1) not in cells) or
+                                (oz == 45 and angle == 0 and (x,y+1) not in cells)), 'wall statue must face away from its support'
+        else:
+            assert abs(ox) <= 30 and abs(oz) <= 30
+    # A fan encounter has exactly one non-solid switch and one fan, and a boss.
+    for kind in (38, 39):
+        assert sum(p[0] == kind for p in props) == (1 if any(m[0] == 11 for m in level["monsters"]) else 0)
+    assert sum(m[0] == 11 for m in level["monsters"]) <= 1
+    assert sum(m[0] == 12 for m in level['monsters']) <= 1
+    assert sum(p[0] == 40 for p in props) == sum(m[0] == 12 for m in level['monsters']), 'statue and guardian must be paired'
+    phantom_count = sum(m[0] == 13 for m in level['monsters'])
+    assert phantom_count <= 1
+    assert sum(p[0] == 41 for p in props) == 3 * phantom_count, 'phantom needs three switches'
+    assert sum(p[0] == 42 for p in props) == phantom_count, 'phantom needs one light marker'
+    if phantom_count:
+        light = next(p for p in props if p[0] == 42)
+        assert is_sky(level, light[1], light[2]), 'phantom light must be open to sky'
+        assert len({(p[1],p[2]) for p in props if p[0] == 41}) == 3, 'switches must be distinct'
+    judge_count = sum(m[0] == 14 for m in level['monsters'])
+    assert judge_count <= 1
+    assert sum(p[0] == 43 for p in props) == judge_count, 'time judge must have one heart'
+    def reach(step):
+        # States include collected keys. A locked door may never serve as the
+        # only route to its own key. Pickups are collected on entering a cell.
+        key_at = {(x,y): 1 << (kind-27) for kind,x,y in level['items'] if 27 <= kind <= 29}
+        required = {'R': 1, 'G': 2, 'Y': 4}
+        seen, q = {(spawn, 0)}, deque([(spawn, 0)])
+        while q:
+            (x,y), mask = q.popleft()
+            for p in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+                if p not in cells or abs(cells[p]-cells[x,y]) > step or frozenset(((x,y),p)) in fence_edges:
+                    continue
+                if required.get(rows[p[1]][p[0]], 0) & ~mask:
+                    continue
+                state = (p, mask | key_at.get(p, 0))
+                if state not in seen:
+                    seen.add(state); q.append(state)
+        return {p for p,mask in seen}
+    assert len(reach(PLATFORM)) == len(cells), 'unreachable cell or key/door deadlock'
+    assert exit_ not in reach(16), 'objective can be reached without a jump'
+    return cells, spawn, exit_
+
+
+def build_materials():
+    # Preserve real alpha from a Chasm fence PNG. C3B walls use RGB 12,12,16
+    # as the transparent palette colour instead of BMP alpha.
+    outdir = ROOT / 'res/textures/custom/campaign'
+    outdir.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
+        raw = zf.read('FENC_2  .png')
+        door_raw = zf.read('DOOR3.png')
+    with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+        temp.write(raw); temp.flush()
+        w,h,pixels = read_png(temp.name)
+    rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+    colors,indices = to_indexed_15(rgba)
+    bmp = outdir/'fence.bmp'
+    write_bmp4(str(bmp),64,64,colors,indices)
+    data = bytearray(bmp.read_bytes()); data[54:58] = bytes((16,12,12,0)); bmp.write_bytes(data)
+    with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+        temp.write(door_raw); temp.flush()
+        w,h,pixels = read_png(temp.name)
+    rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+    colors,indices = to_indexed_15(rgba)
+    write_bmp4(str(outdir/'door.bmp'),64,64,colors,indices)
+    source = (ROOT/'res/textures/custom/L1/materials.c3m').read_text()
+    (outdir/'materials.c3m').write_text(source + 'wall.46=/textures/custom/campaign/fence.bmp\n'
+                                       + 'wall.47=/textures/custom/campaign/door.bmp\n')
+    # Egyptian stone textures from the same shipped texture archive. Keep the
+    # normal door/fence mappings and all renderer material IDs intact.
+    egypt_files = ['PYR1.png', 'PYR2.png', 'P_STON1.png', 'P_FAR1  .png']
+    with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
+        for i, name in enumerate(egypt_files):
+            with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+                temp.write(zf.read(name)); temp.flush()
+                w,h,pixels = read_png(temp.name)
+            rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+            colors, indices = to_indexed_15(rgba)
+            write_bmp4(str(outdir/('egypt%d.bmp' % i)),64,64,colors,indices)
+    # Dedicated horizontal surfaces, selected from the F_ flat texture atlas.
+    # Never reuse architectural wall art as a floor or indoor ceiling.
+    flat_files = {'egypt_floor': 'F_0003.png', 'egypt_ceiling': 'F_0215.png',
+                  'egypt_stone': 'F_0150.png', 'medieval_ground': 'F_0151.png',
+                  'medieval_ceiling': 'F_0215.png', 'medieval_wood': 'F_0002.png',
+                  'medieval_stone': 'F_0045.png'}
+    with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
+        for output, name in flat_files.items():
+            with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+                temp.write(zf.read(name)); temp.flush()
+                w,h,pixels = read_png(temp.name)
+            rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+            colors, indices = to_indexed_15(rgba)
+            write_bmp4(str(outdir/(output+'.bmp')),64,64,colors,indices)
+    egypt = (outdir/'materials.c3m').read_text().splitlines()
+    for i,line in enumerate(egypt):
+        if line.startswith('wall.'):
+            num=int(line.split('=')[0][5:])
+            if 1 <= num <= 25:
+                egypt[i]='wall.%d=/textures/custom/campaign/egypt%d.bmp' % (num, num % 4)
+        elif line.startswith('flat.'):
+            num=int(line.split('=')[0][5:])
+            if 1 <= num <= 6:
+                egypt[i]='flat.%d=/textures/custom/campaign/%s.bmp' % (num, {1:'egypt_floor', 2:'egypt_ceiling'}.get(num, 'egypt_stone'))
+    # Static molten rock texture, baked offline for low-memory J2ME.
+    # The hazards themselves are sector-based, not dependent on this texture.
+    import math
+    colors = [(0,0,0)] + [(min(255, 48+14*i), min(230, 5+8*i), max(0, i-5)) for i in range(15)]
+    indices = []
+    for y in range(64):
+        for x in range(64):
+            v = math.sin(x*.28 + math.sin(y*.19)*2) + math.sin(y*.26 + math.cos(x*.16)*2)
+            indices.append(max(1,min(15,8+int(v*3))))
+    write_bmp4(str(outdir/'lava.bmp'),64,64,colors,indices)
+    egypt.append('flat.39=/textures/custom/campaign/lava.bmp')
+    (outdir/'egypt.c3m').write_text('\n'.join(egypt)+'\n')
+    # Medieval city masonry, timber, bookshelves and an iron gate from tex.zip.
+    medieval_files = ['CASTLE01.png', 'HOME128.png', 'GROUND1.png',
+                      'BOOKS1  .png', 'OLD128_1.png', 'CASTLE02.png', 'DUNGATE.png']
+    with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
+        for i, name in enumerate(medieval_files):
+            with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+                temp.write(zf.read(name)); temp.flush()
+                w,h,pixels = read_png(temp.name)
+            rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+            colors, indices = to_indexed_15(rgba)
+            write_bmp4(str(outdir/('medieval%d.bmp' % i)),64,64,colors,indices)
+    medieval = (outdir/'materials.c3m').read_text().splitlines()
+    for i,line in enumerate(medieval):
+        if line.startswith('wall.'):
+            num = int(line.split('=')[0][5:])
+            if 1 <= num <= 25:
+                texture = {20:3, 21:4, 22:5}.get(num, num % 2)
+                medieval[i] = 'wall.%d=/textures/custom/campaign/medieval%d.bmp' % (num, texture)
+            elif num == 47:
+                medieval[i] = 'wall.47=/textures/custom/campaign/medieval6.bmp'
+        elif line.startswith('flat.'):
+            num = int(line.split('=')[0][5:])
+            if 1 <= num <= 6:
+                medieval[i] = 'flat.%d=/textures/custom/campaign/%s.bmp' % (num, {1:'medieval_ground', 2:'medieval_ceiling', 3:'medieval_wood'}.get(num, 'medieval_stone'))
+    (outdir/'medieval.c3m').write_text('\n'.join(medieval)+'\n')
+
+    # Fourth episode: industrial/alien walls from the shipped texture archive.
+    # Reuse the separately authored physical industrial flats, never wall art.
+    future_files = ['ALI_01  .png', 'ALI_02  .png', 'ALIENG01.png', 'BTECH01 .png', '07_ALI_0.png']
+    with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
+        for i, name in enumerate(future_files):
+            with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+                temp.write(zf.read(name)); temp.flush()
+                w,h,pixels = read_png(temp.name)
+            rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+            colors,indices = to_indexed_15(rgba)
+            write_bmp4(str(outdir/('future%d.bmp' % i)),64,64,colors,indices)
+    future = (outdir/'materials.c3m').read_text().splitlines()
+    for i,line in enumerate(future):
+        if line.startswith('wall.'):
+            num = int(line.split('=')[0][5:])
+            if 1 <= num <= 25:
+                future[i] = 'wall.%d=/textures/custom/campaign/future%d.bmp' % (num, num % len(future_files))
+    (outdir/'future.c3m').write_text('\n'.join(future)+'\n')
+
+
+def compile_level(index, level):
+    sys.path.insert(0, os.environ.get('C3D2_SCRIPTS', '/tmp/CovertOps3D-RE/scripts'))
+    import c3d2_core
+    cells, spawn, exit_ = validate(level)
+    unassigned = set(cells)
+    rows = level['rows']
+    fence_points, isolated = set(), set()
+    for x,y,axis in level.get('fences', []):
+        if axis == 'v':
+            fence_points.add(frozenset(((x,y),(x,y+1))))
+            isolated.update(((x-1,y),(x,y)))
+        else:
+            fence_points.add(frozenset(((x,y),(x+1,y))))
+            isolated.update(((x,y-1),(x,y)))
+    def zone(x,y):
+        c = rows[y][x]
+        # Doors are isolated; sky, ceiling height, raised floors and lava split sectors.
+        # Every covered room has an overhead lintel wherever it meets the sky.
+        sky = is_sky(level, x, y)
+        return (cells[x,y], sky, (x,y) if c in 'DGRY' or (x,y) in isolated else ('lava' if c == 'L' else None), OUTDOOR_CEILING if sky else INDOOR_CEILING)
+    rects, owners = [], {}
+    for x0,y0 in sorted(cells, key=lambda p:(p[1],p[0])):
+        if (x0,y0) not in unassigned:
+            continue
+        height, sky, door, ceiling = zone(x0,y0)
+        key = zone(x0,y0)
+        x1 = x0 + 1
+        while x1-x0 < 7 and (x1,y0) in unassigned and zone(x1,y0) == key:
+            x1 += 1
+        y1 = y0 + 1
+        while y1-y0 < 7 and all((x,y1) in unassigned and zone(x,y1) == key for x in range(x0,x1)):
+            y1 += 1
+        sid = len(rects)
+        for y in range(y0,y1):
+            for x in range(x0,x1):
+                unassigned.remove((x,y)); owners[x,y] = sid
+        rects.append((x0,y0,x1,y1,sky,height,ceiling))
+
+    verts, vmap, surfaces, walls = [], {}, [], []
+    def vertex(x,y):
+        p = ((x - 7) * SCALE, (y - 7) * SCALE)
+        if p not in vmap:
+            vmap[p] = len(verts); verts.append(p)
+        return vmap[p]
+    def surface(sid, tex):
+        surfaces.append(dict(ox=0,oy=0,upper=tex,lower=tex,main=tex,sector=sid))
+        return len(surfaces)-1
+    def edge(sid, points, neighbours):
+        i = 0
+        while i < len(neighbours):
+            nb = neighbours[i]; j = i+1
+            masked = frozenset((points[i], points[i+1])) in fence_points
+            while j < len(neighbours) and neighbours[j] == nb and not masked and frozenset((points[j], points[j+1])) not in fence_points:
+                j += 1
+            if nb < 0 or sid < nb:
+                door = rows[rects[sid][1]][rects[sid][0]] in 'DGRY' or (
+                    nb >= 0 and rows[rects[nb][1]][rects[nb][0]] in 'DGRY')
+                tex = 46 if masked else 47 if door else 1 + (sid * 7 + index * 5) % (19 if level.get('theme') == 'medieval' else 25)
+                if not masked and not door:
+                    x, y = rects[sid][:2]
+                    for x0, y0, x1, y1, region_tex in level.get('wall_regions', []):
+                        if x0 <= x <= x1 and y0 <= y <= y1:
+                            tex = region_tex
+                            break
+                a = surface(sid,tex)
+                b = surface(nb,tex) if nb >= 0 else -1
+                walls.append(dict(sv=vertex(*points[i]), ev=vertex(*points[j]),
+                                  flags=(12 if door else 4) if nb >= 0 else 1, type=50 if masked else 0, special=0, front=a, back=b))
+            i = j
+    for sid,(x0,y0,x1,y1,sky,height,ceiling) in enumerate(rects):
+        edge(sid, [(x0,y) for y in range(y0,y1+1)], [owners.get((x0-1,y),-1) for y in range(y0,y1)])
+        edge(sid, [(x,y1) for x in range(x0,x1+1)], [owners.get((x,y1),-1) for x in range(x0,x1)])
+        edge(sid, [(x1,y) for y in range(y1,y0-1,-1)], [owners.get((x1,y-1),-1) for y in range(y1,y0,-1)])
+        edge(sid, [(x,y0) for x in range(x1,x0-1,-1)], [owners.get((x-1,y0-1),-1) for x in range(x1,x0,-1)])
+    sectors = []
+    door_types = {'D': 100, 'G': 101, 'R': 102, 'Y': 103}
+    for i,(x0,y0,x1,y1,sky,h,ceiling) in enumerate(rects):
+        kind = rows[y0][x0]
+        theme = level.get('theme')
+        if kind == 'L':
+            floor_tex = 39
+        elif theme == 'egypt':
+            floor_tex = 1 if sky else 3
+        elif theme == 'medieval':
+            # The inn and library have wood floors; outdoor streets are cobbled.
+            region = next((t for ax,ay,bx,by,t in level.get('wall_regions', [])
+                           if ax <= x0 <= bx and ay <= y0 <= by), None)
+            floor_tex = 3 if region in (20,21) else 1 if sky else 4
+        else:
+            # The original MAP.01 flat atlas also contains vertical wood and
+            # brick images (slots 3 and 6), so do not use them as floor art.
+            floor_tex = (1,2,4,5)[(i+index) % 4]
+        sectors.append(dict(floor=h, ceil=ceiling, ceil_tex=51 if sky else 2,
+                            floor_tex=floor_tex,
+                            light_packed=(12 + (i%3)) << 4,
+                            tag=(x0 << 8) | y0 if kind in door_types else 0,
+                            type=104 if kind == 'L' else door_types.get(kind, 0)))
+    def center(cell):
+        x,y=cell
+        return ((x-7)*SCALE + SCALE//2, (y-7)*SCALE + SCALE//2)
+    px,pz = center(spawn); ex,ez = center(exit_)
+    lvl = c3d2_core.LEGACY.Level()
+    lvl.vertices, lvl.walls, lvl.surfaces, lvl.sectors = verts, walls, surfaces, sectors
+    lvl.objects = [dict(x=px,z=pz,angle=2048,type=1,param=0)]
+    report = c3d2_core.LEGACY.rebuild_derived(lvl, validate=True)
+    if report.fail_samples:
+        raise RuntimeError('BSP validation failed: %r' % report.fail_samples[:3])
+    solids = []
+    for w in walls:
+        if w['back'] < 0:
+            ax,ay = verts[w['sv']]; bx,by = verts[w['ev']]
+            solids.append((ax//SCALE+7,ay//SCALE+7,bx//SCALE+7,by//SCALE+7))
+    lvl.pvs = build_pvs(rects, solids)
+    # Later eras have their own palette rather than reusing the base textures.
+    materials = {'egypt': 'egypt.c3m', 'medieval': 'medieval.c3m', 'future': 'future.c3m'}.get(level.get('theme'), 'materials.c3m')
+    path = ROOT / ('res/levels/level%d.c3b' % index)
+    c3d2_core.dump_c3b(lvl, '/textures/custom/campaign/' + materials, str(path), None)
+    data = bytearray(struct.pack('>hhhhh',px,pz,2048,ex,ez))
+    data += struct.pack('>H',len(level['monsters']))
+    for kind,x,y in level['monsters']:
+        a,b = center((x,y)); data += struct.pack('>BhhB',kind,a,b,0)
+    data += struct.pack('>H',len(level['items']))
+    for kind,x,y in level['items']:
+        a,b = center((x,y)); data += struct.pack('>Bhh',kind,a,b)
+    props = level.get('props', [])
+    data += struct.pack('>H',len(props))
+    for prop in props:
+        kind,x,y,ox,oz = prop[:5]
+        angle = prop[5] if len(prop) == 6 else (6 if kind == 38 else 2 if kind in (39,40) else 0)
+        a,b = center((x,y))
+        half = 17 if kind == 30 else 20 if kind == 40 else 14 if kind in (31,32,36) else 0  # machinery is non-solid
+        data += struct.pack('>BhhBhh',kind,a+ox,b+oz,angle,half,half)
+    (ROOT / ('res/levels/entities%d.bin' % index)).write_bytes(data)
+    print('level %d: %s, %d cells, %d sectors, %d walls; jump required' %
+          (index,level['name'],len(cells),len(rects),len(walls)))
+
+
+def build_all_levels():
+    build_materials()
+    for index, level in enumerate(load_maps(), 1):
+        compile_level(index, level)
+
+
+if __name__ == '__main__':
+    build_all_levels()

@@ -40,6 +40,8 @@ public final class PolyRenderer3D {
     private static final int NEAR_CLIP_FP = 6 << 16;
 
     public int shadingMode = SHADE_VERTEX_PAINT;
+    /** Optional perspective-correct model texture mapping; affine is the default. */
+    public boolean perspectiveCorrect = false;
     // When true, texel indices 0/255 are treated as fully transparent holes (weapon view)
     // instead of falling back to the flat polygon colour.
     private boolean transparentTexHoles = false;
@@ -117,6 +119,54 @@ public final class PolyRenderer3D {
         return models[id];
     }
 
+    // Lists are indexed by original entity slots. Iterating source slots in
+    // reverse preserves the old category/slot order for equal-depth ties.
+    private final int[] nextMon = new int[GameWorld.MAX_MONSTERS];
+    private final int[] nextLimb = new int[GameWorld.MAX_LIMBS];
+    private final int[] nextItem = new int[GameWorld.MAX_ITEMS];
+    private final int[] nextProp = new int[GameWorld.MAX_PROPS];
+    private final int[] nextProj = new int[GameWorld.MAX_PROJ];
+    // Package-private reference path retained for pixel-exact regression tests.
+    boolean useSectorBuckets = true;
+
+    void prepareSectorBuckets(GameWorld world) {
+        for (int i = 0; i < world.bspSectors.length; i++) {
+            Sector s = world.bspSectors[i];
+            s.renderMonHead = s.renderLimbHead = s.renderItemHead = -1;
+            s.renderPropHead = s.renderProjHead = -1;
+        }
+        for (int i = world.monCount - 1; i >= 0; i--) {
+            Sector s = world.monSector[i];
+            if (s != null && world.monState[i] != GameWorld.MSTATE_INACTIVE && world.monState[i] != GameWorld.MSTATE_DORMANT) {
+                nextMon[i] = s.renderMonHead; s.renderMonHead = i;
+            }
+        }
+        for (int i = GameWorld.MAX_LIMBS - 1; i >= 0; i--) {
+            Sector s = world.limbSector[i];
+            if (s != null && world.limbActive[i]) {
+                nextLimb[i] = s.renderLimbHead; s.renderLimbHead = i;
+            }
+        }
+        for (int i = world.itemCount - 1; i >= 0; i--) {
+            Sector s = world.itemSector[i];
+            if (s != null && world.itemActive[i]) {
+                nextItem[i] = s.renderItemHead; s.renderItemHead = i;
+            }
+        }
+        for (int i = world.propCount - 1; i >= 0; i--) {
+            Sector s = world.propSector[i];
+            if (s != null && world.propActive[i]) {
+                nextProp[i] = s.renderPropHead; s.renderPropHead = i;
+            }
+        }
+        for (int i = GameWorld.MAX_PROJ - 1; i >= 0; i--) {
+            Sector s = world.projSector[i];
+            if (s != null && world.projActive[i]) {
+                nextProj[i] = s.renderProjHead; s.renderProjHead = i;
+            }
+        }
+    }
+
     /**
      * Called by PortalRenderer during its back-to-front sector pass.
      * Sector.floorClip[x] and Sector.ceilingClip[x] already hold the exact
@@ -132,11 +182,17 @@ public final class PolyRenderer3D {
             int cosAngle,
             int[] screenBuffer) {
 
+        // Time one rotating quarter of leaf scans to limit profiling overhead.
+        // This is an estimate, not a separate rendering pass.
+        boolean sampleScan = PortalRenderer.profiling
+                && ((PortalRenderer.profileScanCursor++ & 3) == PortalRenderer.profileScanPhase);
+        long scanStart = sampleScan ? System.currentTimeMillis() : 0;
         int count = 0;
 
         // 1. Collect Monsters in this sector
-        for (int i = 0; i < world.monCount && count < 96; i++) {
-            if (world.monState[i] == GameWorld.MSTATE_INACTIVE) continue;
+        for (int i = useSectorBuckets ? sector.renderMonHead : 0; i >= 0 && i < world.monCount && count < 96;
+                i = useSectorBuckets ? nextMon[i] : i + 1) {
+            if (world.monState[i] == GameWorld.MSTATE_INACTIVE || world.monState[i] == GameWorld.MSTATE_DORMANT) continue;
             if (world.monSector[i] != sector) continue;
             int rx = world.monX[i] - cameraX;
             int rz = world.monZ[i] - cameraZ;
@@ -150,7 +206,8 @@ public final class PolyRenderer3D {
         }
 
         // 2. Collect Detached Body Parts (severed limbs/heads from dismemberment)
-        for (int i = 0; i < GameWorld.MAX_LIMBS && count < 96; i++) {
+        for (int i = useSectorBuckets ? sector.renderLimbHead : 0; i >= 0 && i < GameWorld.MAX_LIMBS && count < 96;
+                i = useSectorBuckets ? nextLimb[i] : i + 1) {
             if (!world.limbActive[i]) continue;
             if (world.limbSector[i] != sector) continue;
             int rx = world.limbX[i] - cameraX;
@@ -165,7 +222,8 @@ public final class PolyRenderer3D {
         }
 
         // 3. Collect 3D Items (pickups)
-        for (int i = 0; i < world.itemCount && count < 96; i++) {
+        for (int i = useSectorBuckets ? sector.renderItemHead : 0; i >= 0 && i < world.itemCount && count < 96;
+                i = useSectorBuckets ? nextItem[i] : i + 1) {
             if (!world.itemActive[i]) continue;
             if (world.itemSector[i] != sector) continue;
             int rx = world.itemX[i] - cameraX;
@@ -180,7 +238,8 @@ public final class PolyRenderer3D {
         }
 
         // 4. Collect 3D Props (barrels, crates, columns)
-        for (int i = 0; i < world.propCount && count < 96; i++) {
+        for (int i = useSectorBuckets ? sector.renderPropHead : 0; i >= 0 && i < world.propCount && count < 96;
+                i = useSectorBuckets ? nextProp[i] : i + 1) {
             if (!world.propActive[i]) continue;
             if (world.propSector[i] != sector) continue;
             int rx = world.propX[i] - cameraX;
@@ -195,7 +254,8 @@ public final class PolyRenderer3D {
         }
 
         // 5. Collect Projectiles & Gibs
-        for (int i = 0; i < GameWorld.MAX_PROJ && count < 96; i++) {
+        for (int i = useSectorBuckets ? sector.renderProjHead : 0; i >= 0 && i < GameWorld.MAX_PROJ && count < 96;
+                i = useSectorBuckets ? nextProj[i] : i + 1) {
             if (!world.projActive[i]) continue;
             if (world.projSector[i] != sector) continue;
             int rx = world.projX[i] - cameraX;
@@ -209,7 +269,12 @@ public final class PolyRenderer3D {
             }
         }
 
+        if (sampleScan) {
+            PortalRenderer.profileScanMs += (int)(System.currentTimeMillis() - scanStart);
+            PortalRenderer.profileScanSamples++;
+        }
         if (count == 0) return;
+        long modelStart = PortalRenderer.profileModelSample ? System.currentTimeMillis() : 0;
 
         // Sort entities in this sector BACK-TO-FRONT (largest depth first)
         for (int i = 1; i < count; i++) {
@@ -248,7 +313,7 @@ public final class PolyRenderer3D {
 
             if (type == ENT_MONSTER) {
                 int mType = world.monType[idx];
-                Model3D model = getModel(mType);
+                Model3D model = getModel(GameWorld.monsterModelId(mType));
                 if (model != null) {
                     int tint = world.monPainTimer[idx] > 0 ? 0x6A1408 : 0;
                     boolean wasTrans = transparentTexHoles;
@@ -264,6 +329,19 @@ public final class PolyRenderer3D {
                         shadeFactor, tint, true, screenBuffer
                     );
                     transparentTexHoles = wasTrans;
+                    if (world.monPainTimer[idx] > 0) {
+                        int rx = world.monX[idx] - cameraX;
+                        int rz = world.monZ[idx] - cameraZ;
+                        int viewX = (int)(((long)cosAngle * rx - (long)sinAngle * rz) >> 16);
+                        int depth = entDepth[i];
+                        int halfW = PortalRenderer.HALF_VIEWPORT_WIDTH;
+                        int sx = halfW + (int)(((long)viewX * halfW) / depth);
+                        int sy = PortalRenderer.HALF_VIEWPORT_HEIGHT
+                                + (int)(((long)(camWorldH - floorHFixed - (25 << 16)) * halfW) / depth);
+                        int size = (int)(((long)(22 << 16) * halfW) / depth);
+                        size = Math.max(4, Math.min(52, size));
+                        ImpactSprites.blood(sx, sy, size, screenBuffer);
+                    }
                 }
             } else if (type == ENT_LIMB) {
                 Model3D parent = getModel(world.limbMonsterType[idx]);
@@ -281,7 +359,7 @@ public final class PolyRenderer3D {
                         world.limbAngle[idx],
                         limbFrame, limbFrame, 0,
                         0xFF,
-                        (MODEL_TO_WORLD_FP * 3) >> 1,
+                        world.limbMonsterType[idx] == 37 ? MODEL_TO_WORLD_FP : (MODEL_TO_WORLD_FP * 3) >> 1,
                         cameraX, camWorldH, cameraZ, sinAngle, cosAngle,
                         shadeFactor, 0, true, screenBuffer
                     );
@@ -307,19 +385,26 @@ public final class PolyRenderer3D {
                     transparentTexHoles = wasTrans;
                 }
             } else if (type == ENT_PROP) {
-                Model3D model = getModel(world.propModelId[idx]);
-                if (model != null) {
+                int propId = world.propModelId[idx];
+                Model3D model = getModel(propId == GameWorld.PHANTOM_SWITCH_MODEL ? 38 : propId == GameWorld.PHANTOM_LIGHT_MODEL ? 41 : propId == GameWorld.JUDGE_HEART_MODEL ? 42 : propId);
+                if (model != null && (propId != GameWorld.PHANTOM_LIGHT_MODEL || world.phantomLightOn)
+                        && (propId != GameWorld.JUDGE_HEART_MODEL || world.judgeStunTicks > 0)) {
                     boolean wasTrans = transparentTexHoles;
                     transparentTexHoles = model.texData != null;
                     renderWorldModel(
                         model,
                         world.propX[idx], floorHFixed, world.propZ[idx],
-                        world.propAngle[idx],
-                        0, 0, 0,
+                        propId == GameWorld.JUDGE_HEART_MODEL ? world.playerBody.rotation : world.propAngle[idx],
+                        propId == GameWorld.JUDGE_HEART_MODEL ? (world.levelTick >> 2) & 3 : world.propModelId[idx] == GameWorld.FAN_MODEL && world.fanOn ? (world.levelTick >> 1) & 7 : 0,
+                        propId == GameWorld.JUDGE_HEART_MODEL ? (world.levelTick >> 2) & 3 : world.propModelId[idx] == GameWorld.FAN_MODEL && world.fanOn ? (world.levelTick >> 1) & 7 : 0,
+                        0,
                         0xFF,
                         MODEL_TO_WORLD_FP,
                         cameraX, camWorldH, cameraZ, sinAngle, cosAngle,
-                        shadeFactor, 0, true, screenBuffer
+                        propId == GameWorld.PHANTOM_LIGHT_MODEL ? 256 : shadeFactor,
+                        world.isCrackedStatue(idx) ? 0x482010 :
+                          propId == GameWorld.PHANTOM_SWITCH_MODEL && (world.phantomSwitchMask & (1 << idx)) != 0 ? 0x303000 : 0,
+                        true, screenBuffer
                     );
                     transparentTexHoles = wasTrans;
                 }
@@ -349,6 +434,10 @@ public final class PolyRenderer3D {
         }
         } catch (RuntimeException e) {
             // A malformed entity must never freeze the frame: skip the rest of this sector.
+        }
+        if (PortalRenderer.profileModelSample) {
+            PortalRenderer.profileModelMs += (int)(System.currentTimeMillis() - modelStart);
+            PortalRenderer.profileModelLeaves++;
         }
     }
 
@@ -383,6 +472,7 @@ public final class PolyRenderer3D {
         int radiusFP = 48 << 16;
         if (baseVX + radiusFP < -baseVZ || baseVX - radiusFP > baseVZ) return;
 
+        if (PortalRenderer.profiling) PortalRenderer.profileModels++;
         int baseVY = camWorldH - worldY;
 
         int vc = model.vCount;
@@ -545,6 +635,7 @@ public final class PolyRenderer3D {
             int[] screenBuffer) {
 
         if (weaponModel == null) return;
+        if (PortalRenderer.profiling) PortalRenderer.profileModels++;
         int vc = weaponModel.vCount;
         if (vc > 256) vc = 256;
 
@@ -559,6 +650,8 @@ public final class PolyRenderer3D {
         // +X is screen right, model Z is up. Anything with depth < WEAPON_NEAR is behind the lens.
         final int halfW = PortalRenderer.HALF_VIEWPORT_WIDTH;
         final int halfH = PortalRenderer.HALF_VIEWPORT_HEIGHT;
+        bobX = bobX * PortalRenderer.VIEWPORT_WIDTH / 240;
+        bobY = bobY * PortalRenderer.VIEWPORT_HEIGHT / 288;
         final int WEAPON_NEAR = 120;
         for (int v = 0; v < vc; v++) {
             int i3 = v * 3;
@@ -679,12 +772,21 @@ public final class PolyRenderer3D {
             mode = SHADE_FLAT;
         }
         if (mode == SHADE_TEXTURE) {
-            if (transparentTexHoles) {
+            int[] atlasPalette = model.texPalette != null ? model.texPalette : texRGB;
+            if (perspectiveCorrect) {
+                int fallback = applyShadeAndTint(model.triFlatRGB[t], totalShade, tintRGB);
+                fillPerspectiveTexture(
+                    scrX[i0], scrY[i0], vz[i0], model.triU[t * 3] & 255, model.triV[t * 3] & 65535,
+                    scrX[i1], scrY[i1], vz[i1], model.triU[t * 3 + 1] & 255, model.triV[t * 3 + 1] & 65535,
+                    scrX[i2], scrY[i2], vz[i2], model.triU[t * 3 + 2] & 255, model.triV[t * 3 + 2] & 65535,
+                    model.texData, model.texH, atlasPalette, totalShade, tintRGB, fallback,
+                    transparentTexHoles, usePortalClips, screenBuffer);
+            } else if (transparentTexHoles) {
                 fillTriangleTexturedTransparent(
                     scrX[i0], scrY[i0], model.triU[t * 3] & 0xFF, model.triV[t * 3] & 0xFFFF,
                     scrX[i1], scrY[i1], model.triU[t * 3 + 1] & 0xFF, model.triV[t * 3 + 1] & 0xFFFF,
                     scrX[i2], scrY[i2], model.triU[t * 3 + 2] & 0xFF, model.triV[t * 3 + 2] & 0xFFFF,
-                    model.texData, model.texH, texRGB, totalShade, tintRGB,
+                    model.texData, model.texH, atlasPalette, totalShade, tintRGB,
                     usePortalClips, screenBuffer
                 );
             } else {
@@ -693,7 +795,7 @@ public final class PolyRenderer3D {
                     scrX[i0], scrY[i0], model.triU[t * 3] & 0xFF, model.triV[t * 3] & 0xFFFF,
                     scrX[i1], scrY[i1], model.triU[t * 3 + 1] & 0xFF, model.triV[t * 3 + 1] & 0xFFFF,
                     scrX[i2], scrY[i2], model.triU[t * 3 + 2] & 0xFF, model.triV[t * 3 + 2] & 0xFFFF,
-                    model.texData, model.texH, texRGB, totalShade, fallback, tintRGB,
+                    model.texData, model.texH, atlasPalette, totalShade, fallback, tintRGB,
                     usePortalClips, screenBuffer
                 );
             }
@@ -724,6 +826,41 @@ public final class PolyRenderer3D {
                 scrX[i2], scrY[i2],
                 rgb, usePortalClips, screenBuffer
             );
+        }
+    }
+
+    /** Correct interpolation of u/z, v/z and 1/z. Optional, slower path. */
+    static void fillPerspectiveTexture(int x0, int y0, int z0, int u0, int v0,
+            int x1, int y1, int z1, int u1, int v1,
+            int x2, int y2, int z2, int u2, int v2,
+            byte[] tex, int texH, int[] palette, int shade, int tint, int fallback,
+            boolean transparent, boolean clip, int[] buf) {
+        if (z0 <= 0 || z1 <= 0 || z2 <= 0 || texH <= 0) return;
+        double area = ((double)x1 - x0) * ((double)y2 - y0) - ((double)y1 - y0) * ((double)x2 - x0);
+        if (area == 0) return;
+        int minX = Math.max(0, Math.min(x0, Math.min(x1, x2)));
+        int maxX = Math.min(PortalRenderer.VIEWPORT_WIDTH - 1, Math.max(x0, Math.max(x1, x2)));
+        int minY = Math.max(0, Math.min(y0, Math.min(y1, y2)));
+        int maxY = Math.min(PortalRenderer.VIEWPORT_HEIGHT - 1, Math.max(y0, Math.max(y1, y2)));
+        if (minX > maxX || minY > maxY) return;
+        double q0 = 1.0 / z0, q1 = 1.0 / z1, q2 = 1.0 / z2;
+        int[] lut = buildShadeLut(palette, shade, tint, fallback);
+        int width = PortalRenderer.VIEWPORT_WIDTH;
+        for (int y = minY; y <= maxY; y++) {
+            for (int x = minX; x <= maxX; x++) {
+                if (clip && (y < Sector.floorClip[x] || y > Sector.ceilingClip[x])) continue;
+                double a = (((double)x1 - x) * ((double)y2 - y) - ((double)y1 - y) * ((double)x2 - x)) / area;
+                double b = (((double)x2 - x) * ((double)y0 - y) - ((double)y2 - y) * ((double)x0 - x)) / area;
+                double c = 1.0 - a - b;
+                if (a < -0.000001 || b < -0.000001 || c < -0.000001) continue;
+                double denom = a * q0 + b * q1 + c * q2;
+                if (denom <= 0) continue;
+                int u = (int)((a * q0 * u0 + b * q1 * u1 + c * q2 * u2) / denom);
+                int v = (int)((a * q0 * v0 + b * q1 * v1 + c * q2 * v2) / denom);
+                if (v < 0) v = 0; else if (v >= texH) v = texH - 1;
+                int index = tex[(v << 6) + (u & 63)] & 255;
+                if (!transparent || (index != 0 && index != 255)) buf[y * width + x] = lut[index];
+            }
         }
     }
 
@@ -1144,34 +1281,42 @@ public final class PolyRenderer3D {
         int seg2H = y2 - y1;
         long s2S = seg2H > 0 ? ((long) (x2 - x1) << 16) / seg2H : 0;
 
+        // Initialize once at the first visible row. Advancing by the exact
+        // fixed-point slope avoids two long multiplications per scanline.
+        long xa16 = ((long)x0 << 16) + lxS * (startY - y0);
+        long xb16 = startY <= y1
+                ? (seg1H > 0 ? ((long)x0 << 16) + s1S * (startY - y0) : (long)x1 << 16)
+                : ((long)x1 << 16) + s2S * (startY - y1);
         for (int y = startY; y <= endY; y++) {
-            int dy = y - y0;
-            long xa16 = ((long) x0 << 16) + lxS * dy;
-            long xb16;
-            if (y <= y1) {
-                xb16 = seg1H > 0 ? ((long) x0 << 16) + s1S * dy : (long) x1 << 16;
-            } else {
-                xb16 = ((long) x1 << 16) + s2S * (y - y1);
-            }
-
             int xa = (int) (xa16 >> 16);
             int xb = (int) (xb16 >> 16);
             if (xa > xb) { int t = xa; xa = xb; xb = t; }
-            if (xb < 0 || xa >= width) continue;
-            if (xa < 0) xa = 0;
-            if (xb >= width) xb = width - 1;
+            if (xb >= 0 && xa < width) {
+                if (xa < 0) xa = 0;
+                if (xb >= width) xb = width - 1;
 
-            int rowOffset = y * width;
-            if (usePortalClips) {
-                for (int x = xa; x <= xb; x++) {
-                    if (y >= floorClip[x] && y <= ceilClip[x]) {
+                int rowOffset = y * width;
+                if (usePortalClips) {
+                    for (int x = xa; x <= xb; x++) {
+                        if (y >= floorClip[x] && y <= ceilClip[x]) {
+                            screenBuffer[rowOffset + x] = color;
+                        }
+                    }
+                } else {
+                    for (int x = xa; x <= xb; x++) {
                         screenBuffer[rowOffset + x] = color;
                     }
                 }
+            }
+            xa16 += lxS;
+            if (y == y1) {
+                // Restart at x1: the rounded first-edge slope need not land
+                // exactly on the shared vertex.
+                xb16 = ((long)x1 << 16) + s2S;
+            } else if (y < y1) {
+                xb16 += s1S;
             } else {
-                for (int x = xa; x <= xb; x++) {
-                    screenBuffer[rowOffset + x] = color;
-                }
+                xb16 += s2S;
             }
         }
     }

@@ -78,11 +78,32 @@ public final class CollisionSystem {
         return false;
     }
 
+    /**
+     * Portal clearance for the player's feet in world-space 16.16 units.
+     * Low steps can be walked up; higher ledges require actual jump height.
+     * Check the whole body against the lower of the two ceilings.
+     */
+    static boolean isWallBlockingPlayer(SectorData current, WallDefinition wall, int feetHeight) {
+        if (wall.isCollidable() || wall.isMaskedFence()) return true;
+        if (wall.frontSurface == null || wall.backSurface == null || current == null) return true;
+        SectorData a = wall.frontSurface.linkedSector, b = wall.backSurface.linkedSector;
+        if (a == null || b == null) return true;
+        int openingFloor = Math.max(a.floorHeight, b.floorHeight) << 16;
+        int openingCeiling = Math.min(a.ceilingHeight, b.ceilingHeight) << 16;
+        int maxStepHeight = (current.floorHeight + MIN_WALL_HEIGHT) << 16;
+        int allowedFloor = feetHeight > maxStepHeight ? feetHeight : maxStepHeight;
+        if (openingFloor > allowedFloor) return true;
+        int effectiveFeet = feetHeight > openingFloor ? feetHeight : openingFloor;
+        return (long)effectiveFeet + ((long)MIN_CEILING_CLEARANCE << 16) > openingCeiling;
+    }
+
     static boolean isWallSolid(WallDefinition wall) {
         if (wall.backSurface == null || wall.frontSurface == null) return true;
         SectorData backSector = wall.backSurface.linkedSector;
         SectorData frontSector = wall.frontSurface.linkedSector;
 
+        if ((GameWorld.isDoorSector(backSector) && backSector.ceilingHeight - backSector.floorHeight < MIN_CEILING_CLEARANCE)
+                || (GameWorld.isDoorSector(frontSector) && frontSector.ceilingHeight - frontSector.floorHeight < MIN_CEILING_CLEARANCE)) return true;
         if (backSector.ceilingHeight - backSector.floorHeight <= 0) return true;
         if (frontSector.ceilingHeight - frontSector.floorHeight <= 0) return true;
 

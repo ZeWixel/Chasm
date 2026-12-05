@@ -36,35 +36,35 @@ public final class GameWorld {
     private final Point2D collisionTestPoint = new Point2D(0, 0);
 
     // ==================== Chasm Gameplay Constants ====================
-    // Playable levels with data present in the CSM.BIN used by this build.
-    // MAP.99 is the briefing background, not a playable mission, so it is not included.
-    public static final int NUM_LEVELS = 3;
+    // Hand-authored campaign missions; more missions are still in development.
+    public static final int NUM_LEVELS = 16;
     public static final String[] LEVEL_NAMES = {
-        "THE POWER STATION",
-        "AROUND PYRAMIDS",
-        "PYRAMID OF SHMUHER"
+        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH", "THE CURSE OF THE PHARAOHS", "THE CITY OF DANDER", "THE FORTRESS OF DESOLATION", "SUBTERRANEAN HORROR", "PHANTOM'S KEEP", "THE WEIRD DIMENSION", "FORSAKEN IN TIME", "ABREAST WITH TERROR", "BEYOND REALITY"
     };
 
     public static final String[][] LEVEL_BRIEFINGS = {
-        {
-            "MISSION 1: THE POWER STATION",
-            "Time-channels have opened inside",
-            "the power station. Clear the",
-            "corridors and reach the exit."
-        },
-        {
-            "MISSION 2: AROUND PYRAMIDS",
-            "The rift has opened near the",
-            "pyramids. Clear the area and",
-            "find the way out."
-        },
-        {
-            "MISSION 3: PYRAMID OF SHMUHER",
-            "Deep inside the pyramid the",
-            "distortion is strongest. Clear",
-            "the chambers and move on."
-        }
+        {"MISSION 1: POWER STATION", "Find the office access card.", "Enter the turbine station and", "jump across the service bridge."},
+        {"MISSION 2: MILITARY BASE", "Find cards in the guard post", "and warehouse. Cross the raised", "bay to reach cold storage."},
+        {"MISSION 3: UNDERGROUND BASE", "Restore access through the", "service tunnels and turret hall.", "Reach the reactor control room."},
+        {"MISSION 4: SARCOPHAGUS", "Find the green card and jump", "the bridge. Use * at the switch,", "then lure the boss into the fan."},
+        {"MISSION 5: DEAD RIVER", "A rift leads into ancient Egypt.", "Jump to the key in the ruins.", "Unlock the passage to the tomb."},
+        {"MISSION 6: UNDERDUNE", "Follow the buried tunnels to", "the key chamber. Jump the ledge", "and unlock the upper sanctuary."},
+        {"MISSION 7: TOMB OF DEATH", "Find the gold key in the crypt.", "Jump onto the lava bridge and", "reach the burial chambers."},
+        {"MISSION 8: THE SPHINX", "Find the gold key and cross", "the ledge. Shoot the statue,", "then defeat it or its guardian."},
+        {"MISSION 9: CITY OF DANDER", "Jump to the temple key.", "Cross the covered passage and", "unlock the city gate."},
+        {"MISSION 10: THE FORTRESS", "Explore the fortress courtyard.", "Jump to the gold key, then", "unlock the keep and clear it."},
+        {"MISSION 11: SUBTERRANEAN", "Explore the ancient passages.", "Jump up to retrieve the key,", "then unlock the lower vault."},
+        {"MISSION 12: PHANTOM KEEP", "Find the gold key and bridge.", "Activate three switches, then", "lure the phantom into light."},
+        {"MISSION 13: WEIRD DIMENSION", "Find the green access card.", "Jump to the card, unlock the", "rift yard and clear it."},
+        {"MISSION 14: FORSAKEN IN TIME", "Recover the green card above.", "Use it to find the red card,", "then open the final chamber."},
+        {"MISSION 15: ABREAST", "Find both access cards.", "Cross the storage halls and", "clear the upper sector."},
+        {"MISSION 16: BEYOND REALITY", "Find the green access card.", "Stun the Time Judge, then", "destroy its exposed heart."}
     };
+
+    /** One-based mission numbers are UI labels; resource indexes stay zero-based. */
+    public static String levelDisplayName(int index) {
+        return (index + 1) + ". " + Localization.levelName(index, LEVEL_NAMES[index]);
+    }
 
     // Monster AI states
     public static final int MSTATE_INACTIVE = 0;
@@ -73,6 +73,7 @@ public final class GameWorld {
     public static final int MSTATE_ATTACK   = 3;
     public static final int MSTATE_PAIN     = 4;
     public static final int MSTATE_DEAD     = 5;
+    public static final int MSTATE_DORMANT  = 6; // hidden guardian, still required for clearance
 
     // Compatibility aliases for HUD / minimap
     public static final int STATE_IDLE   = MSTATE_IDLE;
@@ -81,32 +82,121 @@ public final class GameWorld {
     public static final int STATE_PAIN   = MSTATE_PAIN;
     public static final int STATE_DEAD   = MSTATE_DEAD;
 
-    // Order matches model slots 0..10 in models.bin (verified vs https://chasmtherift.fandom.com/wiki/Category:Enemies)
+    // Types 0..10 match model slots. Types 11..14 use the Sarcophagus mesh:
+    // missing boss models must fall back to Sarcophagus, not ordinary enemies.
     // Matches monster order in models.bin (MONGF, WMAN, SPIDER, TT_TOWER, FAUST1, DEADMAN1, PANT1, JOKER6, SCELET3, LION4, VIKING4)
     public static final String[] MONSTER_NAMES = {
         "MONG", "STRATOS", "SCORPION", "TURRET", "FAUST", "ZOMBIE",
-        "PUNISHER", "JOKER", "SKELETON", "LIONMAN", "VIKING"
+        "PUNISHER", "JOKER", "SKELETON", "LIONMAN", "VIKING", "SARCOPHAGUS", "SARCOPHAGUS GUARDIAN", "PHANTOM", "TIME JUDGE"
     };
 
     public static final int[] MONSTER_MAX_HP = {
-        70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180
+        70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180, 600, 600, 600, 600
     };
+
+    // Sarcophagus is the agreed fallback for unavailable boss models.
+    public static final int BOSS_FALLBACK_MODEL = 37;
+    public static int monsterModelId(int type) { return type >= 11 && type <= 14 ? BOSS_FALLBACK_MODEL : type; }
 
     public static final int ENEMY_SIMPLE = 0;
     public static final int ENEMY_AGGRESSIVE = 1;
     public int enemyBehavior = ENEMY_SIMPLE; // 0 = default 380, 1 = aggressive ~1.6x visibility
-    public static final String[] ENEMY_BEHAVIOR_NAMES = { "SIMPLE", "AGGRESSIVE" };
+    public static final String[] ENEMY_BEHAVIOR_NAMES = { "EASY", "CLASSIC" };
+    // LIFE and Kick/Rock powers from the original CSM.BIN CHASM.INF. Viking,
+    // Lion and bosses absent from the shareware archive use retail values. Attacks in
+    // this port remain simplified: each enemy has one instant-hit attack.
+    static final int[] CLASSIC_HP = { 100, 140, 50, 120, 150, 100, 260, 100, 220, 230, 230, 8000, 200, 6000, 6000 };
+    static final int[] CLASSIC_MELEE = { 15, 10, 15, 20, 20, 20, 40, 20, 25, 45, 45, 80, 80, 40, 25 };
+    static final int[] CLASSIC_RANGED = { 16, 10, 15, 20, 100, 20, 42, 25, 40, 45, 45, 100, 90, 10, 25 };
+    public int monsterMaxHealth(int type) { return enemyBehavior == ENEMY_AGGRESSIVE ? CLASSIC_HP[type] : MONSTER_MAX_HP[type]; }
+    public int monsterAttackDamage(int type, int distanceFP) {
+        if (enemyBehavior != ENEMY_AGGRESSIVE) return 6 + (type >> 1);
+        return distanceFP < (48 << 16) ? CLASSIC_MELEE[type] : CLASSIC_RANGED[type];
+    }
+    public void setDifficulty(int difficulty) {
+        int old = enemyBehavior;
+        enemyBehavior = difficulty == ENEMY_AGGRESSIVE ? ENEMY_AGGRESSIVE : ENEMY_SIMPLE;
+        if (old == enemyBehavior) return;
+        for (int i = 0; i < monCount; i++) {
+            if (monState[i] == MSTATE_INACTIVE || monState[i] == MSTATE_DEAD) continue;
+            int oldMax = monMaxHP[i], newMax = monsterMaxHealth(monType[i]);
+            if (oldMax > 0) monHP[i] = Math.max(1, (int)(((long)monHP[i] * newMax + oldMax - 1) / oldMax));
+            monMaxHP[i] = newMax;
+        }
+        for (int i = 0; i < propCount; i++) if (propActive[i] && propModelId[i] == JUDGE_HEART_MODEL) {
+            int from = old == ENEMY_AGGRESSIVE ? 300 : JUDGE_HEART_HP;
+            int to = enemyBehavior == ENEMY_AGGRESSIVE ? 300 : JUDGE_HEART_HP;
+            propHP[i] = Math.max(1, (int)(((long)propHP[i] * to + from - 1) / from));
+        }
+    }
 
+    // Weapon slots follow the original Chasm arsenal (CHASM.INF [WEAPONS], keys 1..8):
+    //   0 Rifle (unlimited ammo), 1 Super Shotgun, 2 Volcano, 3 BladeGun,
+    //   4 Laser Crossbow, 5 Grenader. Slots 6/7 (Land Mines, Mega Destroyer) are not ported.
+    // The names carry no slot digit (the HUD shows the name only, and the pickup message
+    // is "GOT <name>"); the old "1:RIFT RIFLE" strings produced "GOT1:RIFT RIFLE".
     public static final String[] WEAPON_NAMES = {
-        "1:RIFT RIFLE",
-        "2:DOUBLE SHOTGUN",
-        "3:CHAINGUN",
-        "4:CROSSBOW",
-        "5:SAW LAUNCHER",
-        "6:MEGAZAPPER"
+        "RIFLE",
+        "SUPER SHOTGUN",
+        "VOLCANO",
+        "BLADEGUN",
+        "LASER CROSSBOW",
+        "GRENADER"
     };
 
+    // Weapon-in-hand models (models.bin 11..16 = OGUN6, RIF_H5, V8H, DISK, CROSS, GR4).
+    // Slot 3 (BladeGun) uses the DISK model, slot 4 (Laser Crossbow) uses CROSS.
     public static final int[] WEAPON_MODEL_IDS = { 11, 12, 13, 14, 15, 16 };
+
+    // Per-weapon ammo cap, from the CHASM.INF "Limit" column. Slot 0 is unlimited.
+    public static final int[] WEAPON_AMMO_LIMIT = { 0, 50, 200, 50, 40, 50 };
+
+    // ==================== Pickup models (models.bin 17..29) ====================
+    // One id per model, in the exact order tools/build_assets.py writes the .3O files:
+    //   17 LIFE.3O (medkit)      18 BIGLIFE.3O (mega health)
+    //   19 ARMOR3.3O (body armour) 20 HELMET1.3O (helmet)
+    //   21 BAG.3O (ammo backpack) 22 W_RIFLE.3O (super shotgun pickup)
+    //   23 W_VCANO.3O (Volcano)   24 WDISK.3O (BladeGun)
+    //   25 WCROSS.3O (crossbow)   26 W_GR.3O (Grenader)
+    // 27 red card, 28 green card, 29 golden key (used in past-era missions).
+    // The effects are the original CHASM.INF [3D_OBJECTS] a_codes (see README.md).
+    public static final int ITEM_FIRST       = 17;
+    public static final int ITEM_MEDKIT      = 17;
+    public static final int ITEM_MEGA_HEALTH = 18;
+    public static final int ITEM_BODY_ARMOR  = 19;
+    public static final int ITEM_HELMET      = 20;
+    public static final int ITEM_AMMO_PACK   = 21;
+    public static final int ITEM_W_SHOTGUN   = 22;
+    public static final int ITEM_W_VOLCANO   = 23;
+    public static final int ITEM_W_BLADEGUN  = 24;
+    public static final int ITEM_W_CROSSBOW  = 25;
+    public static final int ITEM_W_GRENADER  = 26;
+    public static final int ITEM_KEY_RED     = 27;
+    public static final int ITEM_KEY_GREEN   = 28;
+    public static final int ITEM_KEY_GOLD    = 29;
+    public static final int ITEM_LAST        = 29;
+
+    public static final int NOMINAL_HEALTH = 100;
+    public static final int MAX_HEALTH     = 200;
+    public static final int MAX_ARMOR      = 200;
+
+    /** Display names for pickup models, indexed by model id (17..29). */
+    public static final String[] ITEM_NAMES = new String[ITEM_LAST + 1];
+    static {
+        ITEM_NAMES[ITEM_MEDKIT]      = "MEDKIT";
+        ITEM_NAMES[ITEM_MEGA_HEALTH] = "MEGA HEALTH";
+        ITEM_NAMES[ITEM_BODY_ARMOR]  = "BODY ARMOR";
+        ITEM_NAMES[ITEM_HELMET]      = "HELMET";
+        ITEM_NAMES[ITEM_AMMO_PACK]   = "AMMO PACK";
+        ITEM_NAMES[ITEM_W_SHOTGUN]   = "SUPER SHOTGUN";
+        ITEM_NAMES[ITEM_W_VOLCANO]   = "VOLCANO";
+        ITEM_NAMES[ITEM_W_BLADEGUN]  = "BLADEGUN";
+        ITEM_NAMES[ITEM_W_CROSSBOW]  = "LASER CROSSBOW";
+        ITEM_NAMES[ITEM_W_GRENADER]  = "GRENADER";
+        ITEM_NAMES[ITEM_KEY_RED]     = "RED CARD";
+        ITEM_NAMES[ITEM_KEY_GREEN]   = "GREEN CARD";
+        ITEM_NAMES[ITEM_KEY_GOLD]    = "GOLD KEY";
+    }
 
     // Открытый текст: переопределяет хардкод если есть res/open/texts/strings.txt
     static {
@@ -128,16 +218,28 @@ public final class GameWorld {
                 String v = TextTable.get("WEAPON_" + i, null);
                 if (v != null) WEAPON_NAMES[i] = v;
             }
+            for (int i = ITEM_FIRST; i <= ITEM_LAST; i++) {
+                if (ITEM_NAMES[i] == null) continue;
+                String v = TextTable.get("ITEM_" + i, null);
+                if (v != null) ITEM_NAMES[i] = v;
+            }
         } catch (Throwable t) {}
     }
     public static final int[] WEAPON_COOLDOWN  = { 5, 11, 3, 9, 8, 14 };
-    public static final int[] WEAPON_DAMAGE    = { 24, 52, 18, 42, 48, 85 };
-    public static final int[] WEAPON_AMMO_COST = { 1, 2, 1, 1, 1, 2 };
+    /** Grenader projectile damage; a player bolt with this damage explodes on impact. */
+    public static final int GRENADE_DAMAGE = 85;
+    public static final int[] WEAPON_DAMAGE    = { 24, 52, 18, 42, 48, GRENADE_DAMAGE };
+    // Slot 0 is the rifle: unlimited, so it never consumes ammo.
+    public static final int[] WEAPON_AMMO_COST = { 0, 2, 1, 1, 1, 2 };
+    // Ammo added to each owned weapon by an ammo pack (BAG.3O), CHASM.INF DAm.
+    public static final int[] WEAPON_AMMO_PACK = { 0, 10, 10, 20, 10, 5 };
 
     // Monster AI states
     // ==================== Player & Renderer State ====================
     public final PhysicsBody playerBody = new PhysicsBody(0, 0, 0, 0);
     public final PolyRenderer3D polyRenderer;
+    private final WeaponSprites weaponSprites = new WeaponSprites();
+    private int weaponAnimationSlot = -1;
 
     public int currentLevel = 0;
     public int levelTick = 0;
@@ -145,8 +247,9 @@ public final class GameWorld {
     // Jump state (16.16 world units): '0' key launches, gravity brings the eye back down.
     public int jumpOffset = 0;
     public int jumpVel = 0;
-    public int health = 100;
-    public int armor = 25;
+    public int health = NOMINAL_HEALTH;
+    public int armor = 0;
+    public boolean hasRedKey, hasGreenKey, hasGoldKey;
     public int curWeapon = 0;
     public final boolean[] weaponOwned = new boolean[6];
     public final int[] ammo = new int[6];
@@ -160,6 +263,16 @@ public final class GameWorld {
     public String hudMessage = "CHASM: THE RIFT";
     public int hudMessageTimer = 45;
     public boolean levelCompleted = false;
+    public static final int FAN_SWITCH_MODEL = 38, FAN_MODEL = 39, SPHINX_STATUE_MODEL = 40;
+    private static final int SPHINX_STATUE_HP = 360;
+    private static final int SECTOR_LAVA = 104;
+    public boolean fanOn = false;
+    public static final int PHANTOM_SWITCH_MODEL = 41, PHANTOM_LIGHT_MODEL = 42;
+    public int phantomSwitchMask = 0;
+    public int phantomSwitchCount = 0;
+    public boolean phantomLightOn = false;
+    public static final int JUDGE_HEART_MODEL = 43, JUDGE_HEART_HP = 240, JUDGE_STUN_TICKS = 320;
+    public int judgeStunTicks = 0;
 
     /** Developer mode (pause menu toggle): god mode + extra debug HUD. Persists across levels. */
     public boolean devMode = false;
@@ -283,19 +396,16 @@ public final class GameWorld {
     }
 
     public void resetInventory() {
-        health = 100;
-        armor = 25;
+        health = NOMINAL_HEALTH;
+        armor = 0;
+        hasRedKey = hasGreenKey = hasGoldKey = false;
         curWeapon = 0;
         for (int i = 0; i < 6; i++) {
-            weaponOwned[i] = (i <= 1); // Start with Rift Rifle + Double Shotgun
+            // As in the original game the player starts with the rifle and nothing else;
+            // every other weapon is a pickup. The rifle needs no ammo.
+            weaponOwned[i] = (i == 0);
             ammo[i] = 0;
         }
-        ammo[0] = 60;
-        ammo[1] = 24;
-        ammo[2] = 50;
-        ammo[3] = 12;
-        ammo[4] = 12;
-        ammo[5] = 10;
         limbsSevered = 0;
         monstersKilled = 0;
     }
@@ -414,14 +524,23 @@ public final class GameWorld {
         this.currentLevel = levelIndex;
         this.levelTick = 0;
         this.levelCompleted = false;
+        this.fanOn = false;
+        this.phantomSwitchMask = this.phantomSwitchCount = 0;
+        this.phantomLightOn = false;
+        this.judgeStunTicks = 0;
         this.gameOver = false;
         this.muzzleFlashTimer = 0;
         this.damageFlashTimer = 0;
         this.weaponCooldown = 0;
         this.weaponAnimTick = 0;
+        this.weaponAnimationSlot = -1;
+        this.jumpOffset = 0;
+        this.jumpVel = 0;
+        this.hasRedKey = this.hasGreenKey = this.hasGoldKey = false;
 
         String c3bPath = "/levels/level" + (levelIndex + 1) + ".c3b";
         CustomLevelLoader.load(c3bPath, false, this);
+        initializeDoors();
 
         if (this.worldOrigin != null) {
             this.playerBody.copyFrom(this.worldOrigin);
@@ -440,7 +559,7 @@ public final class GameWorld {
         String entPath = "/levels/entities" + (levelIndex + 1) + ".bin";
         loadEntitiesSidecar(entPath);
 
-        setMessage(LEVEL_NAMES[levelIndex], 45);
+        setMessage(levelDisplayName(levelIndex), 45);
     }
 
     private void loadEntitiesSidecar(String entPath) {
@@ -453,8 +572,8 @@ public final class GameWorld {
             int spawnX = dis.readShort();
             int spawnZ = dis.readShort();
             int spawnAng4096 = dis.readShort() & 4095;
-            int exitX = dis.readShort();
-            int exitZ = dis.readShort();
+            dis.readShort(); // legacy exit coordinates: completion is via * after clearing
+            dis.readShort();
 
             this.playerBody.x = spawnX << 16;
             this.playerBody.z = spawnZ << 16;
@@ -470,14 +589,14 @@ public final class GameWorld {
                 int mang = dis.readUnsignedByte();
                 if (i >= MAX_MONSTERS) continue;
 
-                if (mType < 0 || mType > 10) mType = i % 11;
+                if (mType < 0 || mType >= MONSTER_NAMES.length) mType = i % 11;
                 monType[i] = mType;
                 monX[i] = xUnits << 16;
                 monZ[i] = zUnits << 16;
                 monAngle[i] = MathUtils.fastAtan2(monX[i] - playerBody.x, monZ[i] - playerBody.z);
-                monMaxHP[i] = MONSTER_MAX_HP[mType];
+                monMaxHP[i] = monsterMaxHealth(mType);
                 monHP[i] = monMaxHP[i];
-                monState[i] = (i == 0) ? MSTATE_CHASE : MSTATE_IDLE;
+                monState[i] = mType == 12 ? MSTATE_DORMANT : (i == 0) ? MSTATE_CHASE : MSTATE_IDLE;
                 monStateTick[i] = i * 3;
                 monFrameA[i] = 0;
                 monFrameB[i] = 1;
@@ -488,25 +607,24 @@ public final class GameWorld {
                 monDetourTicks[i] = 0;
             }
 
-            // Items: >H count, then >Bhh (modelId 17..28, ix, iz)
+            // Ignore invalid ids and compact valid items within the 48-slot cap.
             int iCount = dis.readUnsignedShort();
-            this.itemCount = iCount < MAX_ITEMS ? iCount : MAX_ITEMS;
+            this.itemCount = 0;
             for (int i = 0; i < iCount; i++) {
                 int modelId = dis.readUnsignedByte();
                 int xUnits = dis.readShort();
                 int zUnits = dis.readShort();
-                if (i >= MAX_ITEMS) continue;
-
-                if (modelId < 17 || modelId > 29) modelId = 17 + (i % 12);
-                itemActive[i] = true;
-                itemType[i] = modelId - 17;
-                itemModelId[i] = modelId;
-                itemX[i] = xUnits << 16;
-                itemZ[i] = zUnits << 16;
-                itemSector[i] = getSectorAtPoint(itemX[i], itemZ[i]);
+                if (modelId < ITEM_FIRST || modelId > ITEM_LAST || itemCount >= MAX_ITEMS) continue;
+                int slot = itemCount++;
+                itemActive[slot] = true;
+                itemType[slot] = modelId - ITEM_FIRST;
+                itemModelId[slot] = modelId;
+                itemX[slot] = xUnits << 16;
+                itemZ[slot] = zUnits << 16;
+                itemSector[slot] = getSectorAtPoint(itemX[slot], itemZ[slot]);
             }
 
-            // Props: >H count, then >BhhB (modelId 30..32, px, pz, pang)
+            // Props: >H count, then >BhhBhh (model id, position, angle, half-extents)
             int pCount = dis.readUnsignedShort();
             this.propCount = pCount < MAX_PROPS ? pCount : MAX_PROPS;
             for (int i = 0; i < pCount; i++) {
@@ -518,12 +636,14 @@ public final class GameWorld {
                 int halfZ = dis.readShort();
                 if (i >= MAX_PROPS) continue;
 
-                if (modelId < 30 || modelId > 32) modelId = 30 + (i % 3);
+                if ((modelId < 30 || modelId > 32) && modelId != 36
+                        && modelId != FAN_SWITCH_MODEL && modelId != FAN_MODEL && modelId != SPHINX_STATUE_MODEL
+                        && modelId != PHANTOM_SWITCH_MODEL && modelId != PHANTOM_LIGHT_MODEL && modelId != JUDGE_HEART_MODEL) modelId = 30;
                 propActive[i] = true;
                 propHalfX[i] = halfX << 16;
                 propHalfZ[i] = halfZ << 16;
                 propModelId[i] = modelId;
-                propHP[i] = BARREL_HP;
+                propHP[i] = modelId == SPHINX_STATUE_MODEL ? SPHINX_STATUE_HP : modelId == JUDGE_HEART_MODEL ? (enemyBehavior == ENEMY_AGGRESSIVE ? 300 : JUDGE_HEART_HP) : BARREL_HP;
                 propX[i] = xUnits << 16;
                 propZ[i] = zUnits << 16;
                 propAngle[i] = MathUtils.fromAngle4096((pang & 7) << 9);
@@ -532,7 +652,7 @@ public final class GameWorld {
 
             // A monster can spawn inside a prop box (e.g. the same cell as a barrel); push it out.
             for (int m = 0; m < monCount; m++) {
-                pushMonsterOutOfProps(m);
+                if (monState[m] != MSTATE_DORMANT) pushMonsterOutOfProps(m);
             }
 
             dis.close();
@@ -545,6 +665,14 @@ public final class GameWorld {
         int nx = monX[m] + dx;
         int nz = monZ[m] + dz;
         if (insidePropBox(nx, nz) || !hasLineOfSight(monX[m], monZ[m], nx, nz)) return false;
+        // Fences are visible/shootable through, but monsters cannot walk through them.
+        if (wallDefinitions != null) for (int i = 0; i < wallDefinitions.length; i++) {
+            WallDefinition fence = wallDefinitions[i];
+            if (!fence.isMaskedFence() || fence.disabled) continue;
+            Point2D a = vertices[fence.startVertexId & 0xFFFF];
+            Point2D b = vertices[fence.endVertexId & 0xFFFF];
+            if (CollisionSystem.doLineSegmentsIntersect(monX[m], monZ[m], nx, nz, a.x, a.y, b.x, b.y)) return false;
+        }
         moveMonsterTo(m, nx, nz);
         return true;
     }
@@ -564,7 +692,7 @@ public final class GameWorld {
         for (int pass = 0; pass < 2; pass++) {
             boolean hit = false;
             for (int p = 0; p < propCount; p++) {
-                if (!propActive[p]) continue;
+                if (!isSolidProp(p)) continue;
                 int hx = propHalfX[p] + CollisionSystem.COLLISION_RADIUS;
                 int hz = propHalfZ[p] + CollisionSystem.COLLISION_RADIUS;
                 int ox = monX[m] - propX[p];
@@ -589,7 +717,7 @@ public final class GameWorld {
     /** True when (x, z) is inside any static prop box, grown by the monster collision radius. */
     private boolean insidePropBox(int x, int z) {
         for (int p = 0; p < propCount; p++) {
-            if (!propActive[p]) continue;
+            if (!isSolidProp(p)) continue;
             int hx = propHalfX[p] + CollisionSystem.COLLISION_RADIUS;
             int hz = propHalfZ[p] + CollisionSystem.COLLISION_RADIUS;
             int ox = x - propX[p];
@@ -605,6 +733,61 @@ public final class GameWorld {
     }
 
     // ==================== Barrel helpers (restored from 055acab, door-free) ====================
+    private boolean isSolidProp(int p) {
+        return propActive[p] && propModelId[p] != FAN_SWITCH_MODEL && propModelId[p] != FAN_MODEL
+                && propModelId[p] != PHANTOM_SWITCH_MODEL && propModelId[p] != PHANTOM_LIGHT_MODEL
+                && propModelId[p] != JUDGE_HEART_MODEL;
+    }
+    private boolean isShootableProp(int p) {
+        return isBarrel(p) || (p >= 0 && p < propCount && propActive[p]
+                && (propModelId[p] == SPHINX_STATUE_MODEL || (propModelId[p] == JUDGE_HEART_MODEL && judgeStunTicks > 0)));
+    }
+    public boolean isCrackedStatue(int p) {
+        return p >= 0 && p < propCount && propActive[p] && propModelId[p] == SPHINX_STATUE_MODEL
+                && propHP[p] <= SPHINX_STATUE_HP / 2;
+    }
+    private void damageShootableProp(int p, int damage) {
+        if (isBarrel(p)) { damageBarrel(p, damage); return; }
+        if (!isShootableProp(p) || damage <= 0) return;
+        if (propModelId[p] == JUDGE_HEART_MODEL) {
+            propHP[p] -= damage;
+            if (propHP[p] <= 0) {
+                propActive[p] = false; judgeStunTicks = 0;
+                SoundManager.playSfx(SoundManager.SFX_ROCKET);
+                spawnBlastFx(propX[p], propZ[p]);
+                for (int m = 0; m < monCount; m++) if (monType[m] == 14 && monState[m] != MSTATE_DEAD && monState[m] != MSTATE_INACTIVE) {
+                    dismemberSarcophagusOnDeath(m);
+                    monHP[m] = 0; monState[m] = MSTATE_DEAD; monStateTick[m] = 0;
+                    monFrameA[m] = 8; monFrameB[m] = 9; monInterp[m] = 0;
+                    monstersKilled++; SoundManager.playSfx(SoundManager.SFX_MON_DIE);
+                }
+                setMessage("TIME JUDGE DEFEATED", 75); checkAllMonstersCleared();
+            } else setMessage("HEART HIT", 30);
+            return;
+        }
+        int before = propHP[p];
+        propHP[p] -= damage;
+        if (before == SPHINX_STATUE_HP) setMessage("STATUE HIT", 50);
+        if (before > SPHINX_STATUE_HP / 2 && propHP[p] <= SPHINX_STATUE_HP / 2) {
+            for (int m = 0; m < monCount; m++) if (monType[m] == 12 && monState[m] == MSTATE_DORMANT) {
+                monState[m] = MSTATE_CHASE; monStateTick[m] = 0;
+                setMessage("SHOOT THE GUARDIAN", 90);
+            }
+        }
+        if (propHP[p] <= 0) {
+            propActive[p] = false;
+            SoundManager.playSfx(SoundManager.SFX_ROCKET);
+            spawnBlastFx(propX[p], propZ[p]);
+            for (int m = 0; m < monCount; m++) if (monType[m] == 12 && monState[m] != MSTATE_DEAD && monState[m] != MSTATE_INACTIVE) {
+                if (monState[m] != MSTATE_DORMANT) dismemberSarcophagusOnDeath(m);
+                monHP[m] = 0; monState[m] = MSTATE_DEAD; monStateTick[m] = 0;
+                monFrameA[m] = 8; monFrameB[m] = 9; monInterp[m] = 0;
+                monstersKilled++; SoundManager.playSfx(SoundManager.SFX_MON_DIE);
+            }
+            setMessage("STATUE DESTROYED", 75);
+            checkAllMonstersCleared();
+        }
+    }
     public boolean isBarrel(int p) {
         return p >= 0 && p < propCount && propActive[p] && propModelId[p] == BARREL_MODEL;
     }
@@ -638,19 +821,26 @@ public final class GameWorld {
                 }
             }
             for (int m = 0; m < monCount; m++) {
-                if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+                if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
                 int d = blastDistance(cx, cz, monX[m], monZ[m]);
                 if (d < BARREL_BLAST_RADIUS) {
                     int dmg = blastDamage(d);
                     if (dmg > 0) damageMonster(m, dmg);
                 }
             }
+            damageBossPropsInBlast(cx, cz);
             int pd = blastDistance(cx, cz, playerBody.x, playerBody.z);
             if (pd < BARREL_BLAST_RADIUS) {
                 blastFlashTimer = BLAST_FLASH_TICKS;
                 int dmg = blastDamage(pd);
                 if (dmg > 0) damagePlayer(dmg);
             }
+        }
+    }
+    private void damageBossPropsInBlast(int cx, int cz) {
+        for (int p = 0; p < propCount; p++) if (isShootableProp(p) && !isBarrel(p)) {
+            int d = blastDistance(cx, cz, propX[p], propZ[p]);
+            if (d < BARREL_BLAST_RADIUS) damageShootableProp(p, blastDamage(d));
         }
     }
     private void spawnBlastFx(int cx, int cz) {
@@ -666,7 +856,7 @@ public final class GameWorld {
         blastFxZ[slot] = cz;
         blastFxLeft[slot] = BLAST_FX_LIFE;
     }
-    private void triggerMegazapperBlast(int cx, int cz) {
+    private void triggerGrenadeBlast(int cx, int cz) {
         SoundManager.playSfx(SoundManager.SFX_ROCKET);
         spawnBlastFx(cx, cz);
         for (int k = 0; k < 4; k++) spawnProjectile(false, PROJ_GIB, cx, 8 << 16, cz, nextRand() & 0xFFFF, 0);
@@ -693,18 +883,20 @@ public final class GameWorld {
                 if (propHP[q] <= 0) { propActive[q] = false; blastQueue[tail++] = q; }
             }
             for (int m = 0; m < monCount; m++) {
-                if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+                if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
                 int d = blastDistance(bx, bz, monX[m], monZ[m]);
                 if (d < BARREL_BLAST_RADIUS) { int dmg = blastDamage(d); if (dmg > 0) damageMonster(m, dmg); }
             }
+            damageBossPropsInBlast(bx, bz);
             int pd = blastDistance(bx, bz, playerBody.x, playerBody.z);
             if (pd < BARREL_BLAST_RADIUS) { blastFlashTimer = BLAST_FLASH_TICKS; int dmg = blastDamage(pd); if (dmg > 0) damagePlayer(dmg); }
         }
         for (int m = 0; m < monCount; m++) {
-            if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+            if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
             int d = blastDistance(cx, cz, monX[m], monZ[m]);
             if (d < BARREL_BLAST_RADIUS) { int dmg = blastDamage(d); if (dmg > 0) damageMonster(m, dmg); }
         }
+        damageBossPropsInBlast(cx, cz);
         int pd = blastDistance(cx, cz, playerBody.x, playerBody.z);
         if (pd < BARREL_BLAST_RADIUS) { blastFlashTimer = BLAST_FLASH_TICKS; int dmg = blastDamage(pd); if (dmg > 0) damagePlayer(dmg); }
     }
@@ -733,6 +925,7 @@ public final class GameWorld {
             if (!PortalRenderer.projectLast(blastFxX[i], blastFxY[i], blastFxZ[i], blastScreen)) continue;
             int age = BLAST_FX_LIFE - left;
             int radius = age < 6 ? 3 + age * 4 : 27 - (age - 6) * 6;
+            radius = radius * PortalRenderer.VIEWPORT_WIDTH / 240;
             if (radius < 2) radius = 2;
             drawFireball(buf, blastScreen[0], blastScreen[1], radius, 255 * left / BLAST_FX_LIFE);
         }
@@ -803,30 +996,18 @@ public final class GameWorld {
         // 1. Render BSP-Portal world + back-to-front sector 3D entities via PolyRenderer3D
         PortalRenderer.renderWorld(playerBody.x, -cameraHeightFP, playerBody.z, playerBody.rotation);
 
-        // 2. Render first-person 3D weapon model (.3O + .ANI) without Z-buffer
-        Model3D weaponModel = polyRenderer.getModel(WEAPON_MODEL_IDS[curWeapon]);
-        if (weaponModel != null) {
-            int fA = 0, fB = 0, interp = 0;
-            if (weaponAnimTick > 0 && weaponModel.fCount > 1) {
-                int totalFrames = weaponModel.fCount - 1;
-                int maxTick = WEAPON_COOLDOWN[curWeapon];
-                int progress = ((maxTick - weaponAnimTick) << 8) / (maxTick > 0 ? maxTick : 1);
-                int scaled = progress * totalFrames;
-                fA = 1 + (scaled >> 8);
-                fB = fA + 1;
-                if (fA >= weaponModel.fCount) fA = weaponModel.fCount - 1;
-                if (fB >= weaponModel.fCount) fB = 0;
-                interp = scaled & 0xFF;
-            }
-            int wBobX = (MathUtils.fastCos(walkBobPhase) * 6) >> 16;
-            int wBobY = Math.abs((MathUtils.fastSin(walkBobPhase) * 5) >> 16);
-            polyRenderer.renderViewWeapon(
-                weaponModel, fA, fB, interp,
-                wBobX, wBobY,
-                muzzleFlashTimer > 0,
-                PortalRenderer.screenBuffer
-            );
-        }
+        // 2. Draw the pre-rendered first-person weapon. World models remain 3D.
+        // The shot/recovery sequence follows the existing cooldown; it does not
+        // introduce magazines or change damage, ammunition, or firing rate.
+        int wBobX = (MathUtils.fastCos(walkBobPhase) * 6) >> 16;
+        int wBobY = Math.abs((MathUtils.fastSin(walkBobPhase) * 5) >> 16);
+        boolean animatingThisWeapon = weaponAnimationSlot == curWeapon;
+        weaponSprites.draw(curWeapon, WEAPON_COOLDOWN[curWeapon],
+                animatingThisWeapon ? weaponAnimTick : 0,
+                animatingThisWeapon && muzzleFlashTimer > 0,
+                wBobX, wBobY, PortalRenderer.screenBuffer);
+        if (animatingThisWeapon && muzzleFlashTimer > 0)
+            ImpactSprites.muzzle(curWeapon, wBobX, wBobY, PortalRenderer.screenBuffer);
 
         // 3. Barrel blast: screen flash and fireballs, then the damage tint if the player was hit
         drawBlastFx(PortalRenderer.screenBuffer);
@@ -867,13 +1048,15 @@ public final class GameWorld {
         int proposedZ = playerBody.z + dz;
 
         SectorData curSector = getSectorDataAtPoint(playerBody.x, playerBody.z);
+        int oldFloor = curSector != null ? curSector.floorHeight << 16 : 0;
+        int feetHeight = oldFloor + jumpOffset;
         collisionTestPoint.x = proposedX;
         collisionTestPoint.y = proposedZ;
 
         if (wallDefinitions != null) {
             for (int i = 0; i < wallDefinitions.length; i++) {
                 WallDefinition wall = wallDefinitions[i];
-                if (wall.isCollidable() || CollisionSystem.isWallPassableForSector(curSector, wall)) {
+                if (CollisionSystem.isWallBlockingPlayer(curSector, wall, feetHeight)) {
                     CollisionSystem.resolveWallCollision(collisionTestPoint, wall, vertices);
                 }
             }
@@ -883,7 +1066,7 @@ public final class GameWorld {
         // Axis-aligned boxes with the player's collision radius added keep this to a few
         // compares per prop, with no allocation on the frame path.
         for (int p = 0; p < propCount; p++) {
-            if (!propActive[p]) continue;
+            if (!isSolidProp(p)) continue;
             int hx = propHalfX[p] + CollisionSystem.COLLISION_RADIUS;
             int hz = propHalfZ[p] + CollisionSystem.COLLISION_RADIUS;
             int ox = collisionTestPoint.x - propX[p];
@@ -902,7 +1085,7 @@ public final class GameWorld {
         // Monster cylinder collision so player cannot walk inside live monsters
         int minDist = 20 << 16;
         for (int m = 0; m < monCount; m++) {
-            if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+            if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
             int mx = collisionTestPoint.x - monX[m];
             int mz = collisionTestPoint.y - monZ[m];
             if (Math.abs(mx) < minDist && Math.abs(mz) < minDist) {
@@ -916,6 +1099,15 @@ public final class GameWorld {
 
         playerBody.x = collisionTestPoint.x;
         playerBody.z = collisionTestPoint.y;
+        SectorData landedSector = getSectorDataAtPoint(playerBody.x, playerBody.z);
+        int newFloor = landedSector != null ? landedSector.floorHeight << 16 : oldFloor;
+        if (newFloor != oldFloor) {
+            // Keep feet at the same world height while crossing a portal. Walking
+            // up a low step snaps to its surface; stepping down starts a fall.
+            if (feetHeight < newFloor) feetHeight = newFloor;
+            jumpOffset = feetHeight - newFloor;
+            if (jumpOffset == 0 && jumpVel < 0) jumpVel = 0;
+        }
         walkBobPhase = MathUtils.wrapAngle(walkBobPhase + 26000);
 
         checkItemPickups();
@@ -927,71 +1119,120 @@ public final class GameWorld {
             if (!itemActive[i]) continue;
             if (Math.abs(playerBody.x - itemX[i]) < pickupRadius
                     && Math.abs(playerBody.z - itemZ[i]) < pickupRadius) {
-                int modelId = itemModelId[i];
-                // 17 medkit, 18 armor, 19 rifle weapon, 20 shotgun, 21 chaingun ammo, 22 crossbow, 23 saw, 24 crossbow ammo, 25 saw ammo, 26 megazapper
-                if (modelId == 17 && health >= 100) continue;
-                itemActive[i] = false;
-                if (modelId == 17) {
-                    health = Math.min(100, health + 25);
-                    setMessage(TextTable.get("HUD_MEDKIT", "MEDKIT +25 HP"), 25);
-                } else if (modelId == 18) {
-                    armor = Math.min(100, armor + 25);
-                    setMessage(TextTable.get("HUD_ARMOR", "ARMOR +25"), 25);
-                } else if (modelId == 19) {
-                    weaponOwned[0] = true; ammo[0] = Math.min(200, ammo[0] + 15);
-                    if (curWeapon < 0) curWeapon = 0;
-                    setMessage(TextTable.get("HUD_GOT_PREFIX", "GOT ") + WEAPON_NAMES[0], 30);
-                } else if (modelId == 20) {
-                    weaponOwned[1] = true; ammo[1] = Math.min(200, ammo[1] + 15);
-                    if (curWeapon < 1) curWeapon = 1;
-                    setMessage(TextTable.get("HUD_GOT_PREFIX", "GOT ") + WEAPON_NAMES[1], 30);
-                } else if (modelId == 21) {
-                    // Chaingun ammo (small box 79)
-                    ammo[2] = Math.min(200, ammo[2] + 15);
-                    if (!weaponOwned[2]) { weaponOwned[2] = true; if (curWeapon < 2) curWeapon = 2; }
-                    setMessage(TextTable.get("HUD_GOT_PREFIX", "GOT ") + WEAPON_NAMES[2] + " AMMO", 30);
-                } else if (modelId == 22) {
-                    weaponOwned[3] = true; ammo[3] = Math.min(200, ammo[3] + 15);
-                    if (curWeapon < 3) curWeapon = 3;
-                    setMessage(TextTable.get("HUD_GOT_PREFIX", "GOT ") + WEAPON_NAMES[3], 30);
-                } else if (modelId == 23) {
-                    weaponOwned[4] = true; ammo[4] = Math.min(200, ammo[4] + 15);
-                    if (curWeapon < 4) curWeapon = 4;
-                    setMessage(TextTable.get("HUD_GOT_PREFIX", "GOT ") + WEAPON_NAMES[4], 30);
-                } else if (modelId == 24) {
-                    // Crossbow ammo (disk 53)
-                    ammo[3] = Math.min(200, ammo[3] + 8);
-                    if (!weaponOwned[3]) { weaponOwned[3] = true; if (curWeapon < 3) curWeapon = 3; }
-                    setMessage(TextTable.get("HUD_GOT_PREFIX", "GOT ") + WEAPON_NAMES[3] + " AMMO", 30);
-                } else if (modelId == 25) {
-                    // Saw ammo (disc 205)
-                    ammo[4] = Math.min(200, ammo[4] + 8);
-                    if (!weaponOwned[4]) { weaponOwned[4] = true; if (curWeapon < 4) curWeapon = 4; }
-                    setMessage(TextTable.get("HUD_GOT_PREFIX", "GOT ") + WEAPON_NAMES[4] + " AMMO", 30);
-                } else if (modelId == 26) {
-                    weaponOwned[5] = true; ammo[5] = Math.min(200, ammo[5] + 8);
-                    if (curWeapon < 5) curWeapon = 5;
-                    setMessage(TextTable.get("HUD_GOT_PREFIX", "GOT ") + WEAPON_NAMES[5], 30);
-                } else if (modelId >= 27 && modelId <= 29) {
-                    // Keys 27 red, 28 green, 29 blue - not used in ITEMS but for doors (handled via proc), give ammo + message
-                    ammo[0] = Math.min(200, ammo[0] + 5);
-                    setMessage("GOT KEY " + (modelId - 26), 30);
-                } else {
-                    // Fallback for unknown via old %8 logic
-                    int t = itemType[i] % 8;
-                    if (t >= 2) {
-                        int w = t - 2;
-                        if (w >= 0 && w < 6) {
-                            weaponOwned[w] = true;
-                            ammo[w] = Math.min(200, ammo[w] + 15);
-                            if (curWeapon < w) curWeapon = w;
-                            setMessage(TextTable.get("HUD_GOT_PREFIX", "GOT ") + WEAPON_NAMES[w], 30);
-                        }
-                    }
+                // The effect, the name and the 3D model all come from the same model id,
+                // so a model can never grant something else than what it looks like.
+                if (applyItemPickup(itemModelId[i])) {
+                    itemActive[i] = false;
+                    SoundManager.playSfx(SoundManager.SFX_PICKUP);
                 }
-                SoundManager.playSfx(SoundManager.SFX_PICKUP);
             }
         }
+    }
+
+    /**
+     * Applies one pickup model (models.bin 17..29) to the player and shows its name.
+     * Returns true when the item was consumed; a full-health medkit, a full ammo pack
+     * or a weapon already at its ammo cap stays on the floor.
+     *
+     * Values follow the original CHASM.INF [3D_OBJECTS] a_codes / [WEAPONS] table:
+     *  - life +20 up to 100, biglife +100 up to 200,
+     *  - armor3 +200, helmet1 +100 (both capped at 200),
+     *  - weapon pickups grant the weapon and its "Start" ammo,
+     *  - BAG.3O is the ammo backpack: it tops up every owned weapon.
+     */
+    public boolean applyItemPickup(int modelId) {
+        switch (modelId) {
+            case ITEM_MEDKIT:
+                if (health >= NOMINAL_HEALTH) return false;
+                health = Math.min(NOMINAL_HEALTH, health + 20);
+                break;
+            case ITEM_MEGA_HEALTH:
+                if (health >= MAX_HEALTH) return false;
+                health = Math.min(MAX_HEALTH, health + 100);
+                break;
+            case ITEM_BODY_ARMOR:
+                if (armor >= MAX_ARMOR) return false;
+                armor = Math.min(MAX_ARMOR, armor + 200);
+                break;
+            case ITEM_HELMET:
+                if (armor >= MAX_ARMOR) return false;
+                armor = Math.min(MAX_ARMOR, armor + 100);
+                break;
+            case ITEM_AMMO_PACK:
+                if (!pickupAmmoPack()) return false;
+                break;
+            case ITEM_W_SHOTGUN:
+                // CHASM.INF ACode 2 -> weapon slot 2 (Super Shotgun), Start 10.
+                if (!pickupWeapon(1, 10)) return false;
+                break;
+            case ITEM_W_VOLCANO:
+                // ACode 3 -> Volcano, Start 50.
+                if (!pickupWeapon(2, 50)) return false;
+                break;
+            case ITEM_W_BLADEGUN:
+                // ACode 4 -> BladeGun, Start 20.
+                if (!pickupWeapon(3, 20)) return false;
+                break;
+            case ITEM_W_CROSSBOW:
+                // ACode 5 -> Laser Crossbow, Start 20.
+                if (!pickupWeapon(4, 20)) return false;
+                break;
+            case ITEM_W_GRENADER:
+                // ACode 6 -> Grenader, Start 5.
+                if (!pickupWeapon(5, 5)) return false;
+                break;
+            case ITEM_KEY_RED:
+                if (hasRedKey) return false;
+                hasRedKey = true;
+                break;
+            case ITEM_KEY_GREEN:
+                if (hasGreenKey) return false;
+                hasGreenKey = true;
+                break;
+            case ITEM_KEY_GOLD:
+                if (hasGoldKey) return false;
+                hasGoldKey = true;
+                break;
+            default:
+                // 30.. are props/effects, not pickups; leave the entity alone.
+                return false;
+        }
+        showItemMessage(modelId);
+        return true;
+    }
+
+    /** Grants weapon slot {@code slot} with {@code ammoBonus} rounds and selects it. */
+    private boolean pickupWeapon(int slot, int ammoBonus) {
+        int limit = WEAPON_AMMO_LIMIT[slot];
+        if (weaponOwned[slot] && ammo[slot] >= limit) return false;
+        weaponOwned[slot] = true;
+        ammo[slot] = Math.min(limit, ammo[slot] + ammoBonus);
+        // Chasm switches to a weapon as soon as it is picked up.
+        curWeapon = slot;
+        return true;
+    }
+
+    /**
+     * BAG.3O (the backpack model) refills every weapon the player owns, using the
+     * per-shot ammo values from CHASM.INF ([WEAPONS] DAm).
+     */
+    private boolean pickupAmmoPack() {
+        boolean gained = false;
+        for (int w = 1; w < 6; w++) {
+            if (!weaponOwned[w]) continue;
+            int limit = WEAPON_AMMO_LIMIT[w];
+            if (ammo[w] >= limit) continue;
+            ammo[w] = Math.min(limit, ammo[w] + WEAPON_AMMO_PACK[w]);
+            gained = true;
+        }
+        return gained;
+    }
+
+    private void showItemMessage(int modelId) {
+        String name = (modelId >= 0 && modelId < ITEM_NAMES.length) ? ITEM_NAMES[modelId] : null;
+        if (name == null) name = "ITEM";
+        String prefix = TextTable.get("HUD_GOT_PREFIX", "GOT").trim();
+        setMessage(prefix.length() > 0 ? prefix + " " + name : name, 30);
     }
 
     public void switchWeapon(int delta) {
@@ -1008,33 +1249,36 @@ public final class GameWorld {
     public boolean fireWeapon() {
         if (gameOver || weaponCooldown > 0) return false;
         int cost = WEAPON_AMMO_COST[curWeapon];
-        if (ammo[curWeapon] < cost) {
-            // Auto-fallback to Rift Rifle with emergency cell recharge
-            if (curWeapon != 0) {
-                curWeapon = 0;
-            }
-            if (ammo[0] < 1) ammo[0] = 15;
-            cost = 1;
+        if (cost > 0 && ammo[curWeapon] < cost) {
+            // Out of ammo: fall back to the rifle, which never runs dry (slot 0, cost 0).
+            if (!weaponOwned[0]) return false;
+            curWeapon = 0;
+            cost = 0;
+            setMessage(TextTable.get("HUD_OUT_OF_AMMO", "OUT OF AMMO"), 25);
         }
-        ammo[curWeapon] -= cost;
+        if (cost > 0) ammo[curWeapon] -= cost;
         weaponCooldown = WEAPON_COOLDOWN[curWeapon];
         weaponAnimTick = weaponCooldown;
-        muzzleFlashTimer = 2;
+        weaponAnimationSlot = curWeapon;
+        muzzleFlashTimer = 3;
 
+        // Sound belongs to the weapon in the slot, in the original arsenal order:
+        // 1 Rifle, 2 Super Shotgun, 3 Volcano, 4 BladeGun, 5 Laser Crossbow, 6 Grenader.
         int sfx = (curWeapon == 1) ? SoundManager.SFX_SHOTGUN
                 : (curWeapon == 2) ? SoundManager.SFX_CHAINGUN
-                : (curWeapon == 3) ? SoundManager.SFX_CROSSBOW
-                : (curWeapon == 4) ? SoundManager.SFX_SAW
+                : (curWeapon == 3) ? SoundManager.SFX_SAW
+                : (curWeapon == 4) ? SoundManager.SFX_CROSSBOW
                 : (curWeapon == 5) ? SoundManager.SFX_ROCKET
                 : SoundManager.SFX_RIFLE;
         SoundManager.playSfx(sfx);
 
         if (curWeapon >= 3) {
-            // Projectile weapons (Crossbow / Megazapper bolt, Sawblade disc). Damage is applied
-            // only when the projectile reaches a monster, so there is no double hit.
+            // Projectile weapons: BladeGun throws a saw disc, the Laser Crossbow a bolt,
+            // the Grenader a grenade (bolt model, explodes on impact). Damage is applied
+            // only when the projectile reaches a target, so there is no double hit.
             spawnProjectile(
                 true,
-                (curWeapon == 4) ? PROJ_DISK : PROJ_BOLT,
+                (curWeapon == 3) ? PROJ_DISK : PROJ_BOLT,
                 playerBody.x,
                 playerBody.y - (8 << 16),
                 playerBody.z,
@@ -1044,7 +1288,7 @@ public final class GameWorld {
             return true;
         }
 
-        // Hitscan weapons (Rift Rifle, Double Shotgun, Volcano Chaingun)
+        // Hitscan weapons (Rifle, Super Shotgun, Volcano)
         performHitscanAttack(WEAPON_DAMAGE[curWeapon]);
         return true;
     }
@@ -1057,7 +1301,7 @@ public final class GameWorld {
         int bestDepth = Integer.MAX_VALUE;
 
         for (int m = 0; m < monCount; m++) {
-            if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+            if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
             int rx = monX[m] - playerBody.x;
             int rz = monZ[m] - playerBody.z;
 
@@ -1075,31 +1319,22 @@ public final class GameWorld {
             }
         }
 
-        if (bestMon >= 0) {
-            damageMonster(bestMon, damage);
-        } else {
-            // No monster hit: check for explosive barrels
-            int bestBarrel = -1;
-            int bestBarrelDepth = Integer.MAX_VALUE;
-            for (int p = 0; p < propCount; p++) {
-                if (!isBarrel(p)) continue;
-                int rx = propX[p] - playerBody.x;
-                int rz = propZ[p] - playerBody.z;
-                int viewX = (int) (((long) cos * rx - (long) sin * rz) >> 16);
-                int viewDepth = (int) (((long) sin * rx + (long) cos * rz) >> 16);
-                if (viewDepth <= (8 << 16) || viewDepth > (900 << 16)) continue;
-                int hitHalfWidth = (22 << 16) + (viewDepth >> 3);
-                if (Math.abs(viewX) <= hitHalfWidth && viewDepth < bestBarrelDepth) {
-                    if (hasLineOfSight(playerBody.x, playerBody.z, propX[p], propZ[p])) {
-                        bestBarrelDepth = viewDepth;
-                        bestBarrel = p;
-                    }
-                }
-            }
-            if (bestBarrel >= 0) {
-                damageBarrel(bestBarrel, damage);
+        // Props and monsters compete by depth; a nearby target must not be
+        // shoot-through just because a monster exists farther down the ray.
+        int bestProp = -1;
+        for (int p = 0; p < propCount; p++) {
+            if (!isShootableProp(p)) continue;
+            int rx = propX[p] - playerBody.x, rz = propZ[p] - playerBody.z;
+            int viewX = (int)(((long)cos * rx - (long)sin * rz) >> 16);
+            int depth = (int)(((long)sin * rx + (long)cos * rz) >> 16);
+            if (depth <= (8 << 16) || depth > (900 << 16) || depth >= bestDepth) continue;
+            int halfWidth = (22 << 16) + (depth >> 3);
+            if (Math.abs(viewX) <= halfWidth && hasLineOfSight(playerBody.x, playerBody.z, propX[p], propZ[p])) {
+                bestDepth = depth; bestProp = p;
             }
         }
+        if (bestProp >= 0) damageShootableProp(bestProp, damage);
+        else if (bestMon >= 0) damageMonster(bestMon, damage);
     }
 
     /**
@@ -1110,8 +1345,28 @@ public final class GameWorld {
      *   - Stage 3: Head severed / Decapitation (MASK_HEAD -> MASK_HEAD_SEPARATED + submodels[2])
      */
     public void damageMonster(int m, int damage) {
-        if (m < 0 || m >= monCount) return;
-        if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) return;
+        if (m < 0 || m >= monCount || damage <= 0) return;
+        if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) return;
+        if (monType[m] == 14) {
+            if (damage <= 0) return;
+            if (judgeStunTicks > 0) { if (hudMessageTimer < 10) setMessage("SHOOT THE HEART", 40); return; }
+            monHP[m] -= damage; monPainTimer[m] = 4;
+            if (monHP[m] <= monMaxHP[m] / 2) {
+                monHP[m] = monMaxHP[m] / 2; judgeStunTicks = JUDGE_STUN_TICKS;
+                monState[m] = MSTATE_PAIN; monStateTick[m] = 0; monFrameA[m] = monFrameB[m] = 7; monInterp[m] = 0;
+                setMessage("JUDGE STUNNED - SHOOT HEART", 90);
+            } else {
+                monState[m] = MSTATE_PAIN; monStateTick[m] = 0; monFrameA[m] = monFrameB[m] = 7; monInterp[m] = 0;
+            }
+            SoundManager.playSfx(SoundManager.SFX_MON_PAIN);
+            return;
+        }
+        // Sarcophagus needs the fan. The released guardian can be shot: it
+        // must not become an invulnerable shield between the player and statue.
+        if (monType[m] == 11 || monType[m] == 13) {
+            if (hudMessageTimer < 10) setMessage(monType[m] == 11 ? "LURE SARCOPHAGUS INTO FAN" : "LURE PHANTOM INTO LIGHT", 50);
+            return;
+        }
 
         monHP[m] -= damage;
         monPainTimer[m] = 4;
@@ -1121,22 +1376,23 @@ public final class GameWorld {
         int mask = monPartMask[m];
 
         // Check Stage 1 Dismemberment: Sever Right Arm + Weapon at <= 72% HP
-        if (hp <= (maxHP * 72) / 100 && (mask & Model3D.MASK_RIGHT_HAND) != 0) {
+        if (monType[m] != 12 && hp <= (maxHP * 72) / 100 && (mask & Model3D.MASK_RIGHT_HAND) != 0) {
             dismemberMonsterPart(m, Model3D.SUBMODEL_RIGHT_HAND);
         }
 
         // Check Stage 2 Dismemberment: Sever Left Arm at <= 38% HP
-        if (hp <= (maxHP * 38) / 100 && (mask & Model3D.MASK_LEFT_HAND) != 0) {
+        if (monType[m] != 12 && hp <= (maxHP * 38) / 100 && (mask & Model3D.MASK_LEFT_HAND) != 0) {
             dismemberMonsterPart(m, Model3D.SUBMODEL_LEFT_HAND);
         }
 
         if (hp <= 0) {
             monHP[m] = 0;
-            // Sever Head on overkill or Sawblade/Shotgun/Megazapper finisher
-            if ((monPartMask[m] & Model3D.MASK_HEAD) != 0
+            // Sever Head on overkill or BladeGun/Super Shotgun/Grenader finisher
+            if (monType[m] != 12 && (monPartMask[m] & Model3D.MASK_HEAD) != 0
                     && (damage >= 35 || curWeapon == 1 || curWeapon == 4 || curWeapon == 5)) {
                 dismemberMonsterPart(m, Model3D.SUBMODEL_HEAD);
             }
+            if (monType[m] == 12) dismemberSarcophagusOnDeath(m);
             monState[m] = MSTATE_DEAD;
             monStateTick[m] = 0;
             monFrameA[m] = 8;
@@ -1155,6 +1411,14 @@ public final class GameWorld {
             monInterp[m] = 0;
             SoundManager.playSfx(SoundManager.SFX_MON_PAIN);
         }
+    }
+
+    /** Sarcophagus has no original detached meshes: the asset pipeline derives
+     * textured fragments from its main mesh. They are only detached on death. */
+    private void dismemberSarcophagusOnDeath(int m) {
+        dismemberMonsterPart(m, Model3D.SUBMODEL_RIGHT_HAND);
+        dismemberMonsterPart(m, Model3D.SUBMODEL_LEFT_HAND);
+        dismemberMonsterPart(m, Model3D.SUBMODEL_HEAD);
     }
 
     /**
@@ -1195,7 +1459,9 @@ public final class GameWorld {
         // Spawn physical detached 3D limb submodel slightly toward player and to the limb's side
         SectorData secData = getSectorDataAtPoint(monX[m], monZ[m]);
         int floorY = (secData != null ? secData.floorHeight : 0) << 16;
-        int spawnH = floorY + ((submodelIdx == Model3D.SUBMODEL_HEAD ? 34 : 22) << 16);
+        int spawnH = floorY + (((monType[m] == 11 || monType[m] == 12 || monType[m] == 13 || monType[m] == 14)
+                ? (submodelIdx == Model3D.SUBMODEL_HEAD ? 75 : 55)
+                : (submodelIdx == Model3D.SUBMODEL_HEAD ? 34 : 22)) << 16);
 
         int toCamAngle = MathUtils.fastAtan2(playerBody.x - monX[m], playerBody.z - monZ[m]);
         int sideOffset = (submodelIdx == 0) ? -55000 : (submodelIdx == 1) ? 55000 : 0;
@@ -1208,14 +1474,14 @@ public final class GameWorld {
         int vy = 3 << 16;
 
         // Only real detached geometry becomes a flying limb (some .CAR monsters have no separable head/arm).
-        Model3D parentModel = polyRenderer.getModel(monType[m]);
+        Model3D parentModel = polyRenderer.getModel(monsterModelId(monType[m]));
         boolean hasLimbGeometry = parentModel != null && parentModel.submodels != null
                 && submodelIdx < parentModel.submodels.length
                 && parentModel.submodels[submodelIdx] != null
                 && parentModel.submodels[submodelIdx].vCount > 0
                 && parentModel.submodels[submodelIdx].fCount > 0;
         if (hasLimbGeometry) {
-            spawnDetachedLimb(monType[m], submodelIdx, startX, spawnH, startZ, vx, vy, vz, monAngle[m], floorY);
+            spawnDetachedLimb(monsterModelId(monType[m]), submodelIdx, startX, spawnH, startZ, vx, vy, vz, monAngle[m], floorY);
         }
     }
 
@@ -1287,13 +1553,24 @@ public final class GameWorld {
         return true;
     }
 
+    private boolean onlyDormantGuardianLeft() {
+        boolean found = false;
+        for (int i = 0; i < monCount; i++) {
+            if (monState[i] == MSTATE_INACTIVE || monState[i] == MSTATE_DEAD) continue;
+            if (monType[i] != 12 || monState[i] != MSTATE_DORMANT) return false;
+            found = true;
+        }
+        return found;
+    }
+
     private void checkAllMonstersCleared() {
+        if (onlyDormantGuardianLeft()) { setMessage("SHOOT THE STATUE", 90); return; }
         for (int i = 0; i < monCount; i++) {
             if (monState[i] != MSTATE_INACTIVE && monState[i] != MSTATE_DEAD) {
                 return;
             }
         }
-        setMessage(TextTable.get("HUD_SECTOR_CLEAR", "SECTOR CLEAR! PRESS 0 FOR NEXT LEVEL"), 90);
+        setMessage(TextTable.get("HUD_SECTOR_CLEAR", "SECTOR CLEAR! PRESS * FOR NEXT LEVEL"), 90);
     }
 
     public boolean isSectorClear() {
@@ -1303,23 +1580,100 @@ public final class GameWorld {
         return monCount > 0;
     }
 
-    /** '*' key: use. Clears the level once every enemy is down; doors are not in the portal data yet. */
+    /** '*' completes a cleared level or operates a nearby encounter switch. */
     public void interactOrNextLevel() {
-        int alive = 0;
-        for (int i = 0; i < monCount; i++) {
-            if (monState[i] != MSTATE_INACTIVE && monState[i] != MSTATE_DEAD) alive++;
+        if (gameOver) return;
+        if (isSectorClear()) { levelCompleted = true; return; }
+        if (onlyDormantGuardianLeft()) { setMessage("SHOOT THE STATUE", 90); return; }
+        for (int i = 0; i < propCount; i++) {
+            if (!propActive[i] || propModelId[i] != PHANTOM_SWITCH_MODEL) continue;
+            int dx = Math.abs(playerBody.x - propX[i]) >> 16;
+            int dz = Math.abs(playerBody.z - propZ[i]) >> 16;
+            if (dx + dz <= 70 && hasLineOfSight(playerBody.x, playerBody.z, propX[i], propZ[i])) {
+                if ((phantomSwitchMask & (1 << i)) == 0) {
+                    phantomSwitchMask |= 1 << i;
+                    phantomSwitchCount++;
+                    phantomLightOn = phantomSwitchCount >= 3;
+                    setMessage(phantomLightOn ? "LIGHT OPEN - LURE PHANTOM" : "SWITCH " + phantomSwitchCount + "/3", 75);
+                    SoundManager.playSfx(SoundManager.SFX_SWITCH);
+                } else setMessage("SWITCH ALREADY ON", 40);
+                return;
+            }
         }
-        if (alive == 0) {
-            levelCompleted = true;
-            return;
+        for (int i = 0; i < propCount; i++) {
+            if (!propActive[i] || propModelId[i] != FAN_SWITCH_MODEL) continue;
+            int dx = Math.abs(playerBody.x - propX[i]) >> 16;
+            int dz = Math.abs(playerBody.z - propZ[i]) >> 16;
+            if (dx + dz <= 70 && hasLineOfSight(playerBody.x, playerBody.z, propX[i], propZ[i])) {
+                fanOn = !fanOn;
+                setMessage(fanOn ? "FAN ON - LURE BOSS INTO FAN" : "FAN OFF", 75);
+                SoundManager.playSfx(SoundManager.SFX_SWITCH);
+                return;
+            }
         }
-        setMessage(TextTable.get("HUD_NOTHING", "NOTHING TO USE HERE - CLEAR THE SECTOR"), 40);
+        setMessage("CLEAR ALL ENEMIES FIRST", 50);
+    }
+
+    /** The marked light kills only the Phantom, and only after all three switches. */
+    private void updatePhantomLight() {
+        if (!phantomLightOn || gameOver) return;
+        for (int p = 0; p < propCount; p++) {
+            if (!propActive[p] || propModelId[p] != PHANTOM_LIGHT_MODEL) continue;
+            for (int m = 0; m < monCount; m++) {
+                if (monType[m] != 13 || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_INACTIVE) continue;
+                int dx = Math.abs(monX[m] - propX[p]) >> 16, dz = Math.abs(monZ[m] - propZ[p]) >> 16;
+                if (dx <= 48 && dz <= 48 && dx * dx + dz * dz <= 48 * 48
+                        && hasLineOfSight(monX[m], monZ[m], propX[p], propZ[p])) {
+                    dismemberSarcophagusOnDeath(m);
+                    monHP[m] = 0; monState[m] = MSTATE_DEAD; monStateTick[m] = 0;
+                    monFrameA[m] = 8; monFrameB[m] = 9; monInterp[m] = 0;
+                    monstersKilled++; SoundManager.playSfx(SoundManager.SFX_MON_DIE);
+                    setMessage("PHANTOM DEFEATED", 75); checkAllMonstersCleared();
+                }
+            }
+        }
+    }
+
+    /** The non-solid fan pulls Sarcophagus and kills him or a player at the wheel. */
+    private void updateFanTrap() {
+        if (!fanOn || gameOver) return;
+        for (int p = 0; p < propCount; p++) {
+            if (!propActive[p] || propModelId[p] != FAN_MODEL) continue;
+            int playerDX = Math.abs(playerBody.x - propX[p]) >> 16;
+            int playerDZ = Math.abs(playerBody.z - propZ[p]) >> 16;
+            if (playerDX + playerDZ <= 24 && hasLineOfSight(playerBody.x, playerBody.z, propX[p], propZ[p])) {
+                damagePlayer(2000);
+            }
+            for (int m = 0; m < monCount; m++) {
+                if (monType[m] != 11 || monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
+                int offX = propX[p] - monX[m], offZ = propZ[p] - monZ[m];
+                int dx = Math.abs(offX) >> 16, dz = Math.abs(offZ) >> 16;
+                if (dx + dz > 176 || !hasLineOfSight(monX[m], monZ[m], propX[p], propZ[p])) continue;
+                // Pull the boss towards the wheel, even while it is attacking.
+                int pull = 4 << 16;
+                tryMonsterStep(m, Math.max(-pull, Math.min(pull, offX)),
+                        Math.max(-pull, Math.min(pull, offZ)));
+                dx = Math.abs(monX[m] - propX[p]) >> 16;
+                dz = Math.abs(monZ[m] - propZ[p]) >> 16;
+                if (dx + dz <= 48) {
+                    dismemberSarcophagusOnDeath(m);
+                    monHP[m] = 0;
+                    monState[m] = MSTATE_DEAD;
+                    monStateTick[m] = 0;
+                    monFrameA[m] = 8; monFrameB[m] = 9; monInterp[m] = 0;
+                    monstersKilled++;
+                    SoundManager.playSfx(SoundManager.SFX_MON_DIE);
+                    setMessage("SARCOPHAGUS DEFEATED", 75);
+                    checkAllMonstersCleared();
+                }
+            }
+        }
     }
 
     /** '0' key: jump. */
     public void triggerJump() {
         if (jumpOffset == 0 && jumpVel == 0) {
-            jumpVel = 3 << 16;
+            jumpVel = 4 << 16;
         }
     }
 
@@ -1327,9 +1681,59 @@ public final class GameWorld {
         if (jumpOffset == 0 && jumpVel == 0) return;
         jumpOffset += jumpVel;
         jumpVel -= 1 << 14; // gravity 0.25 units/tick^2
+        SectorData sector = getSectorDataAtPoint(playerBody.x, playerBody.z);
+        if (sector != null) {
+            int headroom = (sector.ceilingHeight - sector.floorHeight - MIN_CEILING_CLEARANCE) << 16;
+            if (headroom < 0) headroom = 0;
+            if (jumpOffset > headroom) {
+                jumpOffset = headroom;
+                if (jumpVel > 0) jumpVel = 0;
+            }
+        }
         if (jumpOffset <= 0) {
             jumpOffset = 0;
             jumpVel = 0;
+        }
+    }
+
+    // Sector types 100..103 are free / green / red / gold doors. Their tag
+    // packs the authored grid coordinates; each door is a single-cell sector.
+    private static final int DOOR_FREE = 100, DOOR_GREEN = 101, DOOR_RED = 102, DOOR_GOLD = 103;
+    public static boolean isDoorSector(SectorData sector) {
+        if (sector == null) return false;
+        int type = sector.getSectorType();
+        return type >= DOOR_FREE && type <= DOOR_GOLD;
+    }
+
+    private void initializeDoors() {
+        if (sectors == null) return;
+        for (int i = 0; i < sectors.length; i++) {
+            SectorData door = sectors[i];
+            if (isDoorSector(door)) door.ceilingHeight = door.floorHeight;
+        }
+    }
+
+    private void updateDoors() {
+        if (sectors == null || gameOver) return;
+        for (int i = 0; i < sectors.length; i++) {
+            SectorData door = sectors[i];
+            if (!isDoorSector(door) || door.ceilingHeight >= door.openCeilingHeight) continue;
+            int tag = door.getSectorTag();
+            int x = ((((tag >> 8) - 7) * 96) + 48) << 16;
+            int z = ((((tag & 255) - 7) * 96) + 48) << 16;
+            int dx = Math.abs(playerBody.x - x) >> 16;
+            int dz = Math.abs(playerBody.z - z) >> 16;
+            int type = door.getSectorType();
+            boolean unlocked = type == DOOR_FREE || (type == DOOR_GREEN && hasGreenKey)
+                    || (type == DOOR_RED && hasRedKey) || (type == DOOR_GOLD && hasGoldKey);
+            // Once started, a door remains open and does not crush the player.
+            if (door.ceilingHeight > door.floorHeight || (unlocked && dx + dz <= 74)) {
+                if (door.ceilingHeight == door.floorHeight) SoundManager.playSfx(SoundManager.SFX_DOOR);
+                int h = door.ceilingHeight + 8;
+                door.ceilingHeight = (short)(h > door.openCeilingHeight ? door.openCeilingHeight : h);
+            } else if (!unlocked && dx + dz <= 64 && hudMessageTimer < 10) {
+                setMessage(type == DOOR_GREEN ? "NEED GREEN CARD" : type == DOOR_RED ? "NEED RED CARD" : "NEED GOLD KEY", 30);
+            }
         }
     }
 
@@ -1338,6 +1742,23 @@ public final class GameWorld {
     public void updateTick() {
         levelTick++;
         updateJump();
+        // Type 104 is authored molten floor. Damage only on contact; jumping
+        // across it and standing on the raised bridge are safe.
+        if (!gameOver && jumpOffset == 0 && (levelTick & 7) == 0) {
+            SectorData underfoot = getSectorDataAtPoint(playerBody.x, playerBody.z);
+            if (underfoot != null && underfoot.getSectorType() == SECTOR_LAVA) damagePlayer(8);
+        }
+        updateDoors();
+        if (!gameOver && hudMessageTimer == 0 && !isSectorClear()) {
+            for (int p = 0; p < propCount; p++) {
+                if (propActive[p] && propModelId[p] == FAN_SWITCH_MODEL
+                        && (Math.abs(playerBody.x - propX[p]) >> 16) + (Math.abs(playerBody.z - propZ[p]) >> 16) <= 70
+                        && hasLineOfSight(playerBody.x, playerBody.z, propX[p], propZ[p])) {
+                    setMessage(fanOn ? "PRESS * TO STOP FAN" : "PRESS * TO START FAN", 20);
+                    break;
+                }
+            }
+        }
         advanceTextureAnimations();
 
         if (weaponCooldown > 0) weaponCooldown--;
@@ -1345,7 +1766,7 @@ public final class GameWorld {
         if (muzzleFlashTimer > 0) muzzleFlashTimer--;
         if (damageFlashTimer > 0) damageFlashTimer--;
         if (hudMessageTimer > 0) {
-            // Loop SECTOR CLEAR message until player presses 0: keep timer refreshed
+            // Keep the clearance message visible until another message replaces it.
             if (hudMessage != null && hudMessage.indexOf("SECTOR CLEAR") >= 0) {
                 if (hudMessageTimer < 10) hudMessageTimer = 90;
                 else hudMessageTimer--;
@@ -1358,6 +1779,8 @@ public final class GameWorld {
         updateProjectiles();
         updateBlastFx();
         updateMonsters();
+        updateFanTrap();
+        updatePhantomLight();
     }
 
     private void updateDetachedLimbs() {
@@ -1409,12 +1832,12 @@ public final class GameWorld {
                 continue;
             }
 
-            boolean isMegazapper = projFromPlayer[i] && projDamage[i] == 85;
+            boolean isGrenade = projFromPlayer[i] && projDamage[i] == GRENADE_DAMAGE;
             if (!hasLineOfSight(projX[i], projZ[i], nx, nz)) {
-                if (isMegazapper) {
+                if (isGrenade) {
                     int cx = projX[i], cz = projZ[i];
                     projActive[i] = false;
-                    triggerMegazapperBlast(cx, cz);
+                    triggerGrenadeBlast(cx, cz);
                 } else {
                     projActive[i] = false;
                 }
@@ -1429,22 +1852,22 @@ public final class GameWorld {
             projSector[i] = getSectorAtPoint(nx, nz);
 
             if (projFromPlayer[i]) {
-                if (isMegazapper) {
+                if (isGrenade) {
                     boolean hit = false;
                     for (int m = 0; m < monCount; m++) {
-                        if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+                        if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
                         if (Math.abs(nx - monX[m]) < hitRadius && Math.abs(nz - monZ[m]) < hitRadius) { hit = true; break; }
                     }
-                    if (!hit) for (int p = 0; p < propCount; p++) if (isBarrel(p) && Math.abs(nx - propX[p]) < hitRadius && Math.abs(nz - propZ[p]) < hitRadius) { hit = true; break; }
+                    if (!hit) for (int p = 0; p < propCount; p++) if (isShootableProp(p) && Math.abs(nx - propX[p]) < hitRadius && Math.abs(nz - propZ[p]) < hitRadius) { hit = true; break; }
                     if (hit) {
                         int cx = nx, cz = nz;
                         projActive[i] = false;
-                        triggerMegazapperBlast(cx, cz);
+                        triggerGrenadeBlast(cx, cz);
                         continue;
                     }
                 } else {
                     for (int m = 0; m < monCount; m++) {
-                        if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD) continue;
+                        if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
                         if (Math.abs(nx - monX[m]) < hitRadius && Math.abs(nz - monZ[m]) < hitRadius) {
                             damageMonster(m, projDamage[i]);
                             projActive[i] = false;
@@ -1453,9 +1876,9 @@ public final class GameWorld {
                     }
                     if (projActive[i]) {
                         for (int p = 0; p < propCount; p++) {
-                            if (!isBarrel(p)) continue;
+                            if (!isShootableProp(p)) continue;
                             if (Math.abs(nx - propX[p]) < hitRadius && Math.abs(nz - propZ[p]) < hitRadius) {
-                                damageBarrel(p, projDamage[i]);
+                                damageShootableProp(p, projDamage[i]);
                                 projActive[i] = false;
                                 break;
                             }
@@ -1469,11 +1892,19 @@ public final class GameWorld {
     private void updateMonsters() {
         for (int m = 0; m < monCount; m++) {
             int st = monState[m];
-            if (st == MSTATE_INACTIVE) continue;
+            if (st == MSTATE_INACTIVE || st == MSTATE_DORMANT) continue;
             pushMonsterOutOfProps(m);
 
             if (monPainTimer[m] > 0) monPainTimer[m]--;
             monStateTick[m]++;
+            if (monType[m] == 14 && st != MSTATE_DEAD && judgeStunTicks > 0) {
+                judgeStunTicks--;
+                if (judgeStunTicks == 0) {
+                    monHP[m] = monMaxHP[m]; monState[m] = MSTATE_CHASE; monStateTick[m] = 0;
+                    setMessage("JUDGE RECOVERED - STUN AGAIN", 60);
+                }
+                continue;
+            }
 
             if (st == MSTATE_DEAD) {
                 // Advance death frames 8 -> 9 and hold at 9 (corpse on floor)
@@ -1528,7 +1959,8 @@ public final class GameWorld {
                 // Can only attack if monster still has at least one arm!
                 boolean hasArm = (monPartMask[m] & (Model3D.MASK_RIGHT_HAND | Model3D.MASK_LEFT_HAND)) != 0;
 
-                int chaseDist = (enemyBehavior == ENEMY_AGGRESSIVE) ? (320 << 16) : (150 << 16);
+                int chaseDist = (monType[m] == 11 || monType[m] == 13) ? (45 << 16) :
+                        (enemyBehavior == ENEMY_AGGRESSIVE) ? (320 << 16) : (150 << 16);
                 if (hasArm && distApprox < chaseDist && (monStateTick[m] > 10)
                         && hasLineOfSight(monX[m], monZ[m], playerBody.x, playerBody.z)) {
                     monState[m] = MSTATE_ATTACK;
@@ -1574,7 +2006,7 @@ public final class GameWorld {
                     }
                     int dmgDist = (enemyBehavior == ENEMY_AGGRESSIVE) ? (500 << 16) : (240 << 16);
                     if (distApprox < dmgDist && hasLineOfSight(monX[m], monZ[m], playerBody.x, playerBody.z)) {
-                        damagePlayer(6 + (monType[m] >> 1));
+                        damagePlayer(monsterAttackDamage(monType[m], distApprox));
                     }
                 } else {
                     monPartMask[m] &= ~Model3D.MASK_WEAPON_FIRE;
