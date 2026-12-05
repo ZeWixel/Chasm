@@ -979,6 +979,8 @@ public final class GameWorld {
                 animatingThisWeapon ? weaponAnimTick : 0,
                 animatingThisWeapon && muzzleFlashTimer > 0,
                 wBobX, wBobY, PortalRenderer.screenBuffer);
+        if (animatingThisWeapon && muzzleFlashTimer > 0)
+            ImpactSprites.muzzle(curWeapon, wBobX, wBobY, PortalRenderer.screenBuffer);
 
         // 3. Barrel blast: screen flash and fireballs, then the damage tint if the player was hit
         drawBlastFx(PortalRenderer.screenBuffer);
@@ -1231,7 +1233,7 @@ public final class GameWorld {
         weaponCooldown = WEAPON_COOLDOWN[curWeapon];
         weaponAnimTick = weaponCooldown;
         weaponAnimationSlot = curWeapon;
-        muzzleFlashTimer = 2;
+        muzzleFlashTimer = 3;
 
         // Sound belongs to the weapon in the slot, in the original arsenal order:
         // 1 Rifle, 2 Super Shotgun, 3 Volcano, 4 BladeGun, 5 Laser Crossbow, 6 Grenader.
@@ -1316,7 +1318,7 @@ public final class GameWorld {
      *   - Stage 3: Head severed / Decapitation (MASK_HEAD -> MASK_HEAD_SEPARATED + submodels[2])
      */
     public void damageMonster(int m, int damage) {
-        if (m < 0 || m >= monCount) return;
+        if (m < 0 || m >= monCount || damage <= 0) return;
         if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) return;
         if (monType[m] == 14) {
             if (damage <= 0) return;

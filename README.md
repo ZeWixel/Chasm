@@ -105,6 +105,12 @@ mechanisms remain missing. Automated route tests remove enemies; the scripted fi
 boss test also walks from spawn with other enemies removed and god mode enabled.
 A complete human playthrough and feature-phone testing have not been performed.
 
+Briefings use cropped screenshots of the original general and Strickland cutscenes
+(source: `res/briefing/SOURCES.txt`); the ending is a short original text for this
+adaptation, not the original ending cutscene. Four generated MIDI themes play by
+era (missions 1–4, 5–8, 9–12, 13–16). Weapon flashes and blood impacts are new
+pixel-art sprites; blood uses the sector portal clipping window.
+
 ## Release Artifacts
 
 - `/releases/ChasmTheRift.jar` — Preverified J2ME MIDlet suite (`CLDC-1.1` / `MIDP-2.0`)
@@ -155,6 +161,7 @@ build.
 Builds the suite and runs the headless regression tests in `tests/chasm` against
 `releases/ChasmTheRift.jar` (J2ME stubs on the classpath, no device needed):
 
+- `PolishTest` — soundtrack mapping, sprite visibility and clipping at both viewport sizes.
 - `PickupTest` — 85 checks of the pickup table: each model id's effect, its HUD name and
   its `GOT …` message, heal/armour caps, ammo limits, weapon switching, the rifle's
   unlimited ammo, dry-weapon fallback and the three key pickups.

@@ -327,6 +327,19 @@ public final class PolyRenderer3D {
                         shadeFactor, tint, true, screenBuffer
                     );
                     transparentTexHoles = wasTrans;
+                    if (world.monPainTimer[idx] > 0) {
+                        int rx = world.monX[idx] - cameraX;
+                        int rz = world.monZ[idx] - cameraZ;
+                        int viewX = (int)(((long)cosAngle * rx - (long)sinAngle * rz) >> 16);
+                        int depth = entDepth[i];
+                        int halfW = PortalRenderer.HALF_VIEWPORT_WIDTH;
+                        int sx = halfW + (int)(((long)viewX * halfW) / depth);
+                        int sy = PortalRenderer.HALF_VIEWPORT_HEIGHT
+                                + (int)(((long)(camWorldH - floorHFixed - (25 << 16)) * halfW) / depth);
+                        int size = (int)(((long)(22 << 16) * halfW) / depth);
+                        size = Math.max(4, Math.min(52, size));
+                        ImpactSprites.blood(sx, sy, size, screenBuffer);
+                    }
                 }
             } else if (type == ENT_LIMB) {
                 Model3D parent = getModel(world.limbMonsterType[idx]);

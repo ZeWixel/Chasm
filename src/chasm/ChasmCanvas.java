@@ -2,6 +2,7 @@ package chasm;
 
 import javax.microedition.lcdui.Font;
 import javax.microedition.lcdui.Graphics;
+import javax.microedition.lcdui.Image;
 import javax.microedition.lcdui.game.GameCanvas;
 
 /**
@@ -44,7 +45,9 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
     private int optionsCursor = 0;
     private static final int OPTIONS_ITEMS = 6;
     private int optionsReturnScreen = SCREEN_MAIN_MENU;
-    private int selectedStartLevel = 0; // 0..3
+    private int selectedStartLevel = 0; // 0..15
+    private Image generalPortrait, scientistPortrait;
+    private boolean portraitsLoaded;
     private boolean showAutomap = false;
 
     private int scrW = 240;
@@ -295,7 +298,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
                 world.loadLevel(selectedStartLevel);
                 if (midlet != null) midlet.saveSettings();
                 screenState = SCREEN_BRIEFING;
-                if (sound != null) sound.playMusic(selectedStartLevel + 1);
+                if (sound != null) sound.playMusic(musicTrackForLevel(selectedStartLevel));
             } else {
                 screenState = SCREEN_VICTORY;
                 if (sound != null) sound.playMusic(0);
@@ -550,32 +553,49 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         return text.substring(0, end) + suffix;
     }
 
+    /** One soundtrack for each four-mission era; track zero is the menu. */
+    static int musicTrackForLevel(int level) { return 1 + level / 4; }
+
     private void drawBriefingScreen(Graphics g) {
         g.setColor(0x101410);
         g.fillRect(0, 0, scrW, scrH);
         g.setColor(0x9A7B38);
         g.drawRect(4, 4, scrW - 9, scrH - 9);
-
         Font bold = Font.getFont(Font.FACE_SYSTEM, Font.STYLE_BOLD, Font.SIZE_MEDIUM);
         Font small = Font.getFont(Font.FACE_SYSTEM, Font.STYLE_PLAIN, Font.SIZE_SMALL);
-
         g.setFont(bold);
         g.setColor(0xFFCC44);
         String title = GameWorld.levelDisplayName(world.currentLevel);
         if (bold.stringWidth(title) > scrW - 20) g.setFont(small);
-        g.drawString(fitText(title, g.getFont(), scrW - 20), scrW >> 1, 18, Graphics.TOP | Graphics.HCENTER);
+        g.drawString(fitText(title, g.getFont(), scrW - 20), scrW >> 1, 10, Graphics.TOP | Graphics.HCENTER);
 
+        if (!portraitsLoaded) {
+            portraitsLoaded = true;
+            try { generalPortrait = Image.createImage("/briefing/general.png"); } catch (Exception ignored) {}
+            try { scientistPortrait = Image.createImage("/briefing/scientist.png"); } catch (Exception ignored) {}
+        }
+        Image portrait = world.currentLevel < 4 ? generalPortrait : scientistPortrait;
+        int portraitY = 30;
+        int portraitH = scrH >= 260 ? 72 : 48;
+        if (portrait != null) {
+            // On compact screens crop the bottom of the same pre-rendered portrait.
+            g.setClip((scrW - 112) / 2, portraitY, 112, portraitH);
+            g.drawImage(portrait, scrW >> 1, portraitY, Graphics.TOP | Graphics.HCENTER);
+            g.setClip(0, 0, scrW, scrH);
+            g.setColor(0x9A7B38);
+            g.drawRect((scrW - 112) / 2 - 1, portraitY - 1, 113, portraitH + 1);
+        }
         g.setFont(small);
         g.setColor(0xD0D8C8);
         String[] lines = GameWorld.LEVEL_BRIEFINGS[world.currentLevel];
-        int y = 54;
+        int y = portraitY + portraitH + 6;
+        int step = Math.max(small.getHeight(), scrH >= 260 ? 18 : 14);
         for (int i = 0; i < lines.length; i++) {
-            g.drawString(lines[i], scrW >> 1, y, Graphics.TOP | Graphics.HCENTER);
-            y += 20;
+            g.drawString(fitText(lines[i], small, scrW - 16), scrW >> 1, y, Graphics.TOP | Graphics.HCENTER);
+            y += step;
         }
-
         g.setColor(0xFFE066);
-        g.drawString("PRESS FIRE / 5 TO ENTER RIFT", scrW >> 1, scrH - 28, Graphics.TOP | Graphics.HCENTER);
+        g.drawString(fitText("PRESS FIRE / 5 TO ENTER RIFT", small, scrW - 16), scrW >> 1, scrH - small.getHeight() - 8, Graphics.TOP | Graphics.HCENTER);
     }
 
     private void drawPlayingView(Graphics g) {
@@ -1039,12 +1059,18 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
 
         g.setFont(small);
         g.setColor(0xD0D8C8);
-        g.drawString("MORE MISSIONS IN DEVELOPMENT", scrW >> 1, 68, Graphics.TOP | Graphics.HCENTER);
-        g.drawString("MONSTERS DEFEATED: " + world.monstersKilled, scrW >> 1, 104, Graphics.TOP | Graphics.HCENTER);
-        g.drawString("LIMBS SEVERED: " + world.limbsSevered, scrW >> 1, 128, Graphics.TOP | Graphics.HCENTER);
-
+        int y = 58;
+        String[] ending = { "THE TIME JUDGE HAS FALLEN.", "THE RIFTS ARE CLOSING.",
+                "THE INVASION IS OVER.", "HUMANITY HAS A FUTURE AGAIN." };
+        int step = Math.max(small.getHeight(), 18);
+        for (int i = 0; i < ending.length; i++) {
+            g.drawString(fitText(ending[i], small, scrW - 16), scrW >> 1, y, Graphics.TOP | Graphics.HCENTER);
+            y += step;
+        }
+        y += 6;
+        g.drawString(fitText("MONSTERS DEFEATED: " + world.monstersKilled, small, scrW - 16), scrW >> 1, y, Graphics.TOP | Graphics.HCENTER);
         g.setColor(0xFFE066);
-        g.drawString("PRESS FIRE FOR MAIN MENU", scrW >> 1, scrH - 32, Graphics.TOP | Graphics.HCENTER);
+        g.drawString(fitText("PRESS FIRE FOR MAIN MENU", small, scrW - 16), scrW >> 1, scrH - small.getHeight() - 8, Graphics.TOP | Graphics.HCENTER);
     }
 
     // ==================== Keypad Input Handling ====================
@@ -1185,7 +1211,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
                 world.resetInventory();
                 world.loadLevel(selectedStartLevel);
                 screenState = SCREEN_BRIEFING;
-                if (sound != null) sound.playMusic(selectedStartLevel + 1);
+                if (sound != null) sound.playMusic(musicTrackForLevel(selectedStartLevel));
                 break;
             case 1:
                 selectedStartLevel = (selectedStartLevel + 1) % GameWorld.NUM_LEVELS;
