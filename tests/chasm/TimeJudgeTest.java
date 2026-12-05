@@ -18,18 +18,20 @@ public final class TimeJudgeTest {
         int b=boss(w);for(int i=0;i<w.monCount;i++)if(i!=b)w.monState[i]=GameWorld.MSTATE_INACTIVE;
         for(int i=0;i<w.itemCount;i++)w.itemActive[i]=false;
         w.playerBody.x=c(22);w.playerBody.z=c(15);w.polyRenderer.shadingMode=PolyRenderer3D.SHADE_TEXTURE;
-        check(GameWorld.monsterModelId(14)==37 && w.monHP[b]==600,"boss fallback model or HP incorrect");
+        check(GameWorld.monsterModelId(14)==37 && w.monHP[b]==w.monsterMaxHealth(14),"boss fallback model or HP incorrect");
         return w;
     }
     static void fight(int ai,int fast)throws Exception{
         PortalRenderer.setFastResolution(fast!=0);GameWorld w=setup(ai);int b=boss(w),h=heart(w);
+        if (ai == GameWorld.ENEMY_AGGRESSIVE) w.devMode=true; // exercise high-HP encounter without claiming a survival run
+        int heartMax = ai == GameWorld.ENEMY_AGGRESSIVE ? 300 : GameWorld.JUDGE_HEART_HP;
         w.interactOrNextLevel();check(!w.levelCompleted,"exit before boss killed");
         w.playerBody.x=c(24);w.playerBody.z=c(11);aim(w,w.propX[h],w.propZ[h]);
         int[] closed=render(w);w.propActive[h]=false;int[] empty=render(w);w.propActive[h]=true;
-        check(diff(closed,empty)==0,"closed heart is visible");fire(w);check(hp(w,h)==GameWorld.JUDGE_HEART_HP,"closed heart accepted damage");
+        check(diff(closed,empty)==0,"closed heart is visible");fire(w);check(hp(w,h)==heartMax,"closed heart accepted damage");
         w.playerBody.x=c(22);w.playerBody.z=c(15);
-        for(int i=0;i<35 && w.judgeStunTicks==0;i++){aim(w,w.monX[b],w.monZ[b]);fire(w);}
-        check(w.judgeStunTicks>0 && w.monState[b]!=GameWorld.MSTATE_DEAD && w.monHP[b]==300,"rifle cannot stun boss");
+        for(int i=0;i<200 && w.judgeStunTicks==0;i++){aim(w,w.monX[b],w.monZ[b]);fire(w);}
+        check(w.judgeStunTicks>0 && w.monState[b]!=GameWorld.MSTATE_DEAD && w.monHP[b]==w.monMaxHP[b]/2,"rifle cannot stun boss");
         int bx=w.monX[b],bz=w.monZ[b], before=w.monHP[b];w.damageMonster(b,50000);
         check(w.monHP[b]==before,"stunned boss should not die by shots");
         for(int i=0;i<10;i++)w.updateTick();check(w.monX[b]==bx && w.monZ[b]==bz,"stunned boss moved");
@@ -46,7 +48,7 @@ public final class TimeJudgeTest {
         check(fragments==3,"boss death did not spawn fragments");
         check(w.isSectorClear() && !w.levelCompleted,"boss death clear state");int kills=w.monstersKilled;w.updateTick();check(w.monstersKilled==kills,"boss counted twice");
         w.interactOrNextLevel();check(w.levelCompleted,"final mission did not complete");
-        w.loadLevel(15);check(!w.levelCompleted && w.judgeStunTicks==0 && w.propActive[heart(w)] && hp(w,heart(w))==GameWorld.JUDGE_HEART_HP,"boss did not reset");
+        w.loadLevel(15);check(!w.levelCompleted && w.judgeStunTicks==0 && w.propActive[heart(w)] && hp(w,heart(w))==heartMax,"boss did not reset");
         w.loadLevel(0);check(w.judgeStunTicks==0,"stun leaked to other levels");
     }
     static void recover()throws Exception{

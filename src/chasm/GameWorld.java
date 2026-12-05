@@ -63,7 +63,7 @@ public final class GameWorld {
 
     /** One-based mission numbers are UI labels; resource indexes stay zero-based. */
     public static String levelDisplayName(int index) {
-        return (index + 1) + ". " + LEVEL_NAMES[index];
+        return (index + 1) + ". " + Localization.levelName(index, LEVEL_NAMES[index]);
     }
 
     // Monster AI states
@@ -101,7 +101,34 @@ public final class GameWorld {
     public static final int ENEMY_SIMPLE = 0;
     public static final int ENEMY_AGGRESSIVE = 1;
     public int enemyBehavior = ENEMY_SIMPLE; // 0 = default 380, 1 = aggressive ~1.6x visibility
-    public static final String[] ENEMY_BEHAVIOR_NAMES = { "SIMPLE", "AGGRESSIVE" };
+    public static final String[] ENEMY_BEHAVIOR_NAMES = { "EASY", "CLASSIC" };
+    // LIFE and Kick/Rock powers from the original CSM.BIN CHASM.INF. Viking,
+    // Lion and bosses absent from the shareware archive use retail values. Attacks in
+    // this port remain simplified: each enemy has one instant-hit attack.
+    static final int[] CLASSIC_HP = { 100, 140, 50, 120, 150, 100, 260, 100, 220, 230, 230, 8000, 200, 6000, 6000 };
+    static final int[] CLASSIC_MELEE = { 15, 10, 15, 20, 20, 20, 40, 20, 25, 45, 45, 80, 80, 40, 25 };
+    static final int[] CLASSIC_RANGED = { 16, 10, 15, 20, 100, 20, 42, 25, 40, 45, 45, 100, 90, 10, 25 };
+    public int monsterMaxHealth(int type) { return enemyBehavior == ENEMY_AGGRESSIVE ? CLASSIC_HP[type] : MONSTER_MAX_HP[type]; }
+    public int monsterAttackDamage(int type, int distanceFP) {
+        if (enemyBehavior != ENEMY_AGGRESSIVE) return 6 + (type >> 1);
+        return distanceFP < (48 << 16) ? CLASSIC_MELEE[type] : CLASSIC_RANGED[type];
+    }
+    public void setDifficulty(int difficulty) {
+        int old = enemyBehavior;
+        enemyBehavior = difficulty == ENEMY_AGGRESSIVE ? ENEMY_AGGRESSIVE : ENEMY_SIMPLE;
+        if (old == enemyBehavior) return;
+        for (int i = 0; i < monCount; i++) {
+            if (monState[i] == MSTATE_INACTIVE || monState[i] == MSTATE_DEAD) continue;
+            int oldMax = monMaxHP[i], newMax = monsterMaxHealth(monType[i]);
+            if (oldMax > 0) monHP[i] = Math.max(1, (int)(((long)monHP[i] * newMax + oldMax - 1) / oldMax));
+            monMaxHP[i] = newMax;
+        }
+        for (int i = 0; i < propCount; i++) if (propActive[i] && propModelId[i] == JUDGE_HEART_MODEL) {
+            int from = old == ENEMY_AGGRESSIVE ? 300 : JUDGE_HEART_HP;
+            int to = enemyBehavior == ENEMY_AGGRESSIVE ? 300 : JUDGE_HEART_HP;
+            propHP[i] = Math.max(1, (int)(((long)propHP[i] * to + from - 1) / from));
+        }
+    }
 
     // Weapon slots follow the original Chasm arsenal (CHASM.INF [WEAPONS], keys 1..8):
     //   0 Rifle (unlimited ammo), 1 Super Shotgun, 2 Volcano, 3 BladeGun,
@@ -567,7 +594,7 @@ public final class GameWorld {
                 monX[i] = xUnits << 16;
                 monZ[i] = zUnits << 16;
                 monAngle[i] = MathUtils.fastAtan2(monX[i] - playerBody.x, monZ[i] - playerBody.z);
-                monMaxHP[i] = MONSTER_MAX_HP[mType];
+                monMaxHP[i] = monsterMaxHealth(mType);
                 monHP[i] = monMaxHP[i];
                 monState[i] = mType == 12 ? MSTATE_DORMANT : (i == 0) ? MSTATE_CHASE : MSTATE_IDLE;
                 monStateTick[i] = i * 3;
@@ -616,7 +643,7 @@ public final class GameWorld {
                 propHalfX[i] = halfX << 16;
                 propHalfZ[i] = halfZ << 16;
                 propModelId[i] = modelId;
-                propHP[i] = modelId == SPHINX_STATUE_MODEL ? SPHINX_STATUE_HP : modelId == JUDGE_HEART_MODEL ? JUDGE_HEART_HP : BARREL_HP;
+                propHP[i] = modelId == SPHINX_STATUE_MODEL ? SPHINX_STATUE_HP : modelId == JUDGE_HEART_MODEL ? (enemyBehavior == ENEMY_AGGRESSIVE ? 300 : JUDGE_HEART_HP) : BARREL_HP;
                 propX[i] = xUnits << 16;
                 propZ[i] = zUnits << 16;
                 propAngle[i] = MathUtils.fromAngle4096((pang & 7) << 9);
@@ -1979,7 +2006,7 @@ public final class GameWorld {
                     }
                     int dmgDist = (enemyBehavior == ENEMY_AGGRESSIVE) ? (500 << 16) : (240 << 16);
                     if (distApprox < dmgDist && hasLineOfSight(monX[m], monZ[m], playerBody.x, playerBody.z)) {
-                        damagePlayer(6 + (monType[m] >> 1));
+                        damagePlayer(monsterAttackDamage(monType[m], distApprox));
                     }
                 } else {
                     monPartMask[m] &= ~Model3D.MASK_WEAPON_FIRE;

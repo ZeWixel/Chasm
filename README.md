@@ -147,10 +147,29 @@ build.
    target device is a 240×320 Nokia S60. Sound uses MIDP audio and is optional: if
    `jsr135` or the sound files are missing the game still runs.
 4. The first start shows the loading screen and the main menu. *NEW GAME* starts at the
-   selected level (level 1 = Power Station by default), *CONTROLS & HELP* shows the key
-   table, *OPTIONS* switches 3D shading, music, sound effects and enemy behaviour.
-   Those four options and the start level are saved in the MIDlet's record store; level
-   progress itself is not saved, so the game always begins a level from its spawn.
+   selected level (level 1 = Power Station by default). Select the map row and press
+   `4` / `6` (left / right) to choose a mission. *CONTROLS & HELP* shows the key
+   table. *OPTIONS* contains language (English by default, or Ukrainian), difficulty,
+   model texturing, sound and performance settings. Settings and the start level are
+   saved in the MIDlet's record store; level progress itself is not saved. Older records
+   default to English and affine mapping. Ukrainian needs a device font with Cyrillic glyphs.
+
+### Difficulty
+
+**Easy** preserves this port's previous simple AI, health and damage. **Classic**
+uses the previous aggressive AI and original LIFE / Kick / projectile power values
+for the represented enemies. The data source is `[MONSTERS]` and `[ROCKETS]` in the
+original shareware `CSM.BIN` / `CHASM.INF`; Lionman and Viking use retail 230 HP /
+45 melee rather than the archive's 180 / 35, and later bosses use retail values from
+[the original stats guide](https://steamcommunity.com/sharedfiles/filedetails/?id=2874948154).
+The Judge's heart has 300 HP in Classic. On an in-progress difficulty change, living
+health (including the heart) is rescaled proportionally. The port still has simplified
+AI, attack timings, ranges, instant-hit projectiles and boss mechanics; this is not a
+complete recreation of original combat. For example, Stratos' two 5-damage projectiles
+are represented as one 10-damage hit. The Classic Judge uses 6000 HP in this
+adaptation rather than the original worm/heart phases. Values for unavailable boss
+attacks come from the guide, and the exact Mong hitscan damage differs between sources;
+the bundled archive specifies 16. Real-device balancing has not been tested.
 
 ## Tests
 
@@ -161,6 +180,7 @@ build.
 Builds the suite and runs the headless regression tests in `tests/chasm` against
 `releases/ChasmTheRift.jar` (J2ME stubs on the classpath, no device needed):
 
+- `LanguageDifficultyTest` — language switching, legacy settings, map controls, classic stats, attacks and both model texture modes.
 - `PolishTest` — soundtrack mapping, sprite visibility and clipping at both viewport sizes.
 - `PickupTest` — 85 checks of the pickup table: each model id's effect, its HUD name and
   its `GOT …` message, heal/armour caps, ammo limits, weapon switching, the rifle's
@@ -325,6 +345,11 @@ Monsters, detached limbs, world pickups and props use `PolyRenderer3D` (no Z-buf
 | FLAT | FL | One flat colour per polygon with directional shading |
 | FLAT+VERTEX | FV | One colour per polygon: the average of its vertex colours |
 | TEXTURE | TX | Affine texture mapping from the model's palette atlas (texel 0/255 uses the flat colour) |
+
+**PERSPECTIVE: ON** enables slower perspective-correct model atlas interpolation
+in TEXTURE mode. It is off by default (the earlier renderer already used affine
+mapping). This affects world models only; it does not change walls, floors or the
+pre-rendered first-person weapon sprites. It can reduce performance on feature phones.
 
 A hit flashes the enemy with an additive red glow for a few ticks instead of overwriting its colours.
 

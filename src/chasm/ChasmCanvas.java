@@ -43,7 +43,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
     private int pauseCursor = 0;
     private static final int PAUSE_ITEMS = 6;
     private int optionsCursor = 0;
-    private static final int OPTIONS_ITEMS = 6;
+    private static final int OPTIONS_ITEMS = 8;
     private int optionsReturnScreen = SCREEN_MAIN_MENU;
     private int selectedStartLevel = 0; // 0..15
     private Image generalPortrait, scientistPortrait;
@@ -499,11 +499,11 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         int winX = (scrW - winW) >> 1;
 
         String[] items = {
-            TextTable.get("MENU_START", "START MISSION"),
-            TextTable.get("MENU_MAP_PREFIX", "MAP: ") + GameWorld.levelDisplayName(selectedStartLevel),
-            TextTable.get("MENU_OPTIONS", "OPTIONS"),
-            TextTable.get("MENU_CONTROLS", "CONTROLS & HELP"),
-            TextTable.get("MENU_EXIT", "EXIT GAME")
+            Localization.tr(TextTable.get("MENU_START", "START MISSION")),
+            Localization.tr(TextTable.get("MENU_MAP_PREFIX", "MAP: ")) + "< 4/6 > " + GameWorld.levelDisplayName(selectedStartLevel),
+            Localization.tr(TextTable.get("MENU_OPTIONS", "OPTIONS")),
+            Localization.tr(TextTable.get("MENU_CONTROLS", "CONTROLS & HELP")),
+            Localization.tr(TextTable.get("MENU_EXIT", "EXIT GAME"))
         };
         int boxW = scrW - 20;
         int boxH = 5 * 22 + 14;
@@ -553,6 +553,40 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         return text.substring(0, end) + suffix;
     }
 
+    // Keep the option value visible even when a translated label is too long.
+    private static String fitOption(String text, Font font, int width) {
+        int split = text.indexOf(": ");
+        if (split < 0 || font.stringWidth(text) <= width) return fitText(text, font, width);
+        String value = text.substring(split);
+        int remaining = width - font.stringWidth(value);
+        if (remaining < font.stringWidth("...")) return fitText(text.substring(split + 2), font, width);
+        return fitText(text.substring(0, split), font, remaining) + value;
+    }
+
+    /** Word wrap without silently cutting mission objectives on narrow screens. */
+    private static int wrapEnd(String text, int start, Font font, int width) {
+        if (start >= text.length()) return start;
+        int end = start, lastSpace = -1;
+        while (end < text.length() && font.stringWidth(text.substring(start, end + 1)) <= width) {
+            if (text.charAt(end) == ' ') lastSpace = end;
+            end++;
+        }
+        if (end < text.length() && lastSpace > start) return lastSpace;
+        return end == start ? start + 1 : end;
+    }
+    private static int wrappedCount(String[] lines, Font font, int width) {
+        int count = 0;
+        for (int i = 0; i < lines.length; i++) {
+            int start = 0;
+            do {
+                int end = wrapEnd(lines[i], start, font, width);
+                count++; start = end;
+                while (start < lines[i].length() && lines[i].charAt(start) == ' ') start++;
+            } while (start < lines[i].length());
+        }
+        return count;
+    }
+
     /** One soundtrack for each four-mission era; track zero is the menu. */
     static int musicTrackForLevel(int level) { return 1 + level / 4; }
 
@@ -576,7 +610,12 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         }
         Image portrait = world.currentLevel < 4 ? generalPortrait : scientistPortrait;
         int portraitY = 30;
+        String[] lines = Localization.briefing(world.currentLevel);
+        int step = small.getHeight() + 1;
+        int rows = wrappedCount(lines, small, scrW - 16);
         int portraitH = scrH >= 260 ? 72 : 48;
+        int availablePortrait = scrH - small.getHeight() - 8 - portraitY - 6 - rows * step;
+        if (availablePortrait < portraitH) portraitH = Math.max(12, availablePortrait);
         if (portrait != null) {
             // On compact screens crop the bottom of the same pre-rendered portrait.
             g.setClip((scrW - 112) / 2, portraitY, 112, portraitH);
@@ -587,15 +626,19 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         }
         g.setFont(small);
         g.setColor(0xD0D8C8);
-        String[] lines = GameWorld.LEVEL_BRIEFINGS[world.currentLevel];
         int y = portraitY + portraitH + 6;
-        int step = Math.max(small.getHeight(), scrH >= 260 ? 18 : 14);
         for (int i = 0; i < lines.length; i++) {
-            g.drawString(fitText(lines[i], small, scrW - 16), scrW >> 1, y, Graphics.TOP | Graphics.HCENTER);
-            y += step;
+            String line = lines[i];
+            int start = 0;
+            do {
+                int end = wrapEnd(line, start, small, scrW - 16);
+                g.drawString(line.substring(start, end), scrW >> 1, y, Graphics.TOP | Graphics.HCENTER);
+                y += step; start = end;
+                while (start < line.length() && line.charAt(start) == ' ') start++;
+            } while (start < line.length());
         }
         g.setColor(0xFFE066);
-        g.drawString(fitText("PRESS FIRE / 5 TO ENTER RIFT", small, scrW - 16), scrW >> 1, scrH - small.getHeight() - 8, Graphics.TOP | Graphics.HCENTER);
+        g.drawString(fitText(Localization.tr("PRESS FIRE / 5 TO ENTER RIFT"), small, scrW - 16), scrW >> 1, scrH - small.getHeight() - 8, Graphics.TOP | Graphics.HCENTER);
     }
 
     private void drawPlayingView(Graphics g) {
@@ -636,7 +679,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
                 g.setColor(0x101410);
                 g.fillRect(0, topY, scrW, 16);
                 g.setColor(0xFFE066);
-                g.drawString(fitText(world.hudMessage, smallFont, scrW - 8), scrW >> 1, topY + 1, Graphics.TOP | Graphics.HCENTER);
+                g.drawString(fitText(Localization.tr(world.hudMessage), smallFont, scrW - 8), scrW >> 1, topY + 1, Graphics.TOP | Graphics.HCENTER);
             } else if (isSectorClear) {
                 // Draw empty banner background even during flash-off to keep height
                 g.setColor(0x101410);
@@ -683,7 +726,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             String hpStr = String.valueOf(world.health);
             String arStr = String.valueOf(world.armor);
             // The rifle (slot 0) has unlimited ammo, like in the original game.
-            String amStr = (world.curWeapon == 0) ? "INF" : String.valueOf(world.ammo[world.curWeapon]);
+            String amStr = (world.curWeapon == 0) ? Localization.tr("INF") : String.valueOf(world.ammo[world.curWeapon]);
             // Slot 0: HP
             {
                 int tw = font.stringWidth(hpStr);
@@ -716,9 +759,9 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             }
             // Bottom row: weapon name on left half, enemy count on right half
             g.setColor(0xFFE066);
-            g.drawString(GameWorld.WEAPON_NAMES[world.curWeapon], scrW >> 2, rowBot + botOff, Graphics.TOP | Graphics.HCENTER);
+            g.drawString(fitText(Localization.tr(GameWorld.WEAPON_NAMES[world.curWeapon]), font, scrW / 2 - 4), scrW >> 2, rowBot + botOff, Graphics.TOP | Graphics.HCENTER);
             g.setColor(0xFF9988);
-            g.drawString("ENEMIES: " + countEnemiesAlive(), (scrW * 3) >> 2, rowBot + botOff, Graphics.TOP | Graphics.HCENTER);
+            g.drawString(Localization.tr("ENEMIES: ") + countEnemiesAlive(), (scrW * 3) >> 2, rowBot + botOff, Graphics.TOP | Graphics.HCENTER);
             // Thin divider between top and bottom rows
             g.setColor(0x786434);
             g.drawLine(0, rowBot, scrW, rowBot);
@@ -732,12 +775,12 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             g.setColor(0x88CCFF);
             g.drawString(String.valueOf(world.armor), slotW + (slotW >> 1), rowTop, Graphics.TOP | Graphics.HCENTER);
             g.setColor(0xD8D8C8);
-            String ammoText = (world.curWeapon == 0) ? "INF" : String.valueOf(world.ammo[world.curWeapon]);
+            String ammoText = (world.curWeapon == 0) ? Localization.tr("INF") : String.valueOf(world.ammo[world.curWeapon]);
             g.drawString(ammoText, (slotW * 2) + (slotW >> 1), rowTop, Graphics.TOP | Graphics.HCENTER);
             g.setColor(0xFFE066);
-            g.drawString(GameWorld.WEAPON_NAMES[world.curWeapon], scrW >> 2, rowBot, Graphics.TOP | Graphics.HCENTER);
+            g.drawString(fitText(Localization.tr(GameWorld.WEAPON_NAMES[world.curWeapon]), font, scrW / 2 - 4), scrW >> 2, rowBot, Graphics.TOP | Graphics.HCENTER);
             g.setColor(0xFF9988);
-            g.drawString("ENEMIES " + countEnemiesAlive(), (scrW * 3) >> 2, rowBot, Graphics.TOP | Graphics.HCENTER);
+            g.drawString(Localization.tr("ENEMIES ") + countEnemiesAlive(), (scrW * 3) >> 2, rowBot, Graphics.TOP | Graphics.HCENTER);
         }
     }
 
@@ -900,15 +943,15 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         Font bold = Font.getFont(Font.FACE_SYSTEM, Font.STYLE_BOLD, Font.SIZE_SMALL);
         g.setFont(bold);
         g.setColor(0xFFCC44);
-        g.drawString("GAME PAUSED", scrW >> 1, boxY + 8, Graphics.TOP | Graphics.HCENTER);
+        g.drawString(Localization.tr("GAME PAUSED"), scrW >> 1, boxY + 8, Graphics.TOP | Graphics.HCENTER);
 
         String[] opts = {
-            TextTable.get("PAUSE_RESUME", "RESUME MISSION"),
-            TextTable.get("PAUSE_OPTIONS", "OPTIONS"),
-            TextTable.get("PAUSE_DEVMODE_PREFIX", "DEV MODE: ") + (world.devMode ? TextTable.get("ON_OFF_ON","ON") : TextTable.get("ON_OFF_OFF","OFF")),
-            TextTable.get("PAUSE_SKIP", "SKIP TO NEXT LEVEL"),
-            TextTable.get("PAUSE_MAINMENU", "MAIN MENU"),
-            TextTable.get("PAUSE_QUIT", "QUIT TO PHONE")
+            Localization.tr(TextTable.get("PAUSE_RESUME", "RESUME MISSION")),
+            Localization.tr(TextTable.get("PAUSE_OPTIONS", "OPTIONS")),
+            Localization.tr(TextTable.get("PAUSE_DEVMODE_PREFIX", "DEV MODE: ")) + (world.devMode ? Localization.tr(TextTable.get("ON_OFF_ON", "ON")) : Localization.tr(TextTable.get("ON_OFF_OFF", "OFF"))),
+            Localization.tr(TextTable.get("PAUSE_SKIP", "SKIP TO NEXT LEVEL")),
+            Localization.tr(TextTable.get("PAUSE_MAINMENU", "MAIN MENU")),
+            Localization.tr(TextTable.get("PAUSE_QUIT", "QUIT TO PHONE"))
         };
 
         int y = boxY + 32;
@@ -920,7 +963,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             } else {
                 g.setColor(0xC8C4B4);
             }
-            g.drawString(opts[i], scrW >> 1, y, Graphics.TOP | Graphics.HCENTER);
+            g.drawString(fitText(opts[i], bold, boxW - 20), scrW >> 1, y, Graphics.TOP | Graphics.HCENTER);
             y += 19;
         }
     }
@@ -947,22 +990,28 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             g.fillRect(0, 0, scrW, scrH);
         }
 
-        String shadeStr = PolyRenderer3D.SHADE_NAMES[world.polyRenderer.shadingMode];
-        String behaviorStr = GameWorld.ENEMY_BEHAVIOR_NAMES[world.enemyBehavior & 1];
+        String shadeStr = Localization.tr(PolyRenderer3D.SHADE_NAMES[world.polyRenderer.shadingMode]);
+        String behaviorStr = Localization.tr(GameWorld.ENEMY_BEHAVIOR_NAMES[world.enemyBehavior & 1]);
         // Шейдинг имена тоже могут быть в открытом тексте
-        String onStr = TextTable.get("ON_OFF_ON","ON");
-        String offStr = TextTable.get("ON_OFF_OFF","OFF");
+        String onStr = Localization.tr(TextTable.get("ON_OFF_ON", "ON"));
+        String offStr = Localization.tr(TextTable.get("ON_OFF_OFF", "OFF"));
         String[] opts = {
-            TextTable.get("OPTIONS_SHADING_PREFIX","3D SHADING: ") + shadeStr,
-            TextTable.get("OPTIONS_MUSIC_PREFIX","MUSIC: ") + (sound != null && sound.musicEnabled ? onStr : offStr),
-            TextTable.get("OPTIONS_SFX_PREFIX","SOUND FX: ") + (sound != null && sound.sfxEnabled ? onStr : offStr),
-            TextTable.get("OPTIONS_ENEMY_PREFIX","ENEMY BEHAVIOR: ") + behaviorStr,
-            "FAST PROFILE: " + (fastProfile ? onStr : offStr),
-            "FLAT FLOORS: " + (PortalRenderer.flatSurfaces ? onStr : offStr)
+            Localization.tr(TextTable.get("OPTIONS_SHADING_PREFIX", "3D SHADING: ")) + shadeStr,
+            Localization.tr(TextTable.get("OPTIONS_MUSIC_PREFIX", "MUSIC: ")) + (sound != null && sound.musicEnabled ? onStr : offStr),
+            Localization.tr(TextTable.get("OPTIONS_SFX_PREFIX", "SOUND FX: ")) + (sound != null && sound.sfxEnabled ? onStr : offStr),
+            Localization.tr("DIFFICULTY: ") + behaviorStr,
+            Localization.tr("FAST PROFILE: ") + (fastProfile ? onStr : offStr),
+            Localization.tr("FLAT FLOORS: ") + (PortalRenderer.flatSurfaces ? onStr : offStr),
+            Localization.tr("PERSPECTIVE: ") + (world.polyRenderer.perspectiveCorrect ? onStr : offStr),
+            Localization.tr("LANGUAGE: ") + (Localization.getLanguage() == Localization.UKRAINIAN ? "УКРАЇНСЬКА" : "ENGLISH")
         };
 
         int boxW = scrW - 20;
-        int boxH = 32 + OPTIONS_ITEMS * 22 + 18;
+        Font smallFont = Font.getFont(Font.FACE_SYSTEM, Font.STYLE_BOLD, Font.SIZE_SMALL);
+        int rowHeight = Math.max(smallFont.getHeight() + 2, Math.min(22, (scrH - 52) / OPTIONS_ITEMS));
+        int visibleRows = Math.max(1, Math.min(OPTIONS_ITEMS, (scrH - 48) / rowHeight));
+        int firstRow = Math.max(0, Math.min(optionsCursor - visibleRows + 1, OPTIONS_ITEMS - visibleRows));
+        int boxH = 32 + visibleRows * rowHeight + 8;
         int boxX = 10;
         int boxY = (scrH - boxH) >> 1;
         // Keep box on screen
@@ -974,23 +1023,22 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         g.setColor(0x52401C);
         g.drawRect(boxX + 2, boxY + 2, boxW - 5, boxH - 5);
 
-        Font smallFont = Font.getFont(Font.FACE_SYSTEM, Font.STYLE_BOLD, Font.SIZE_SMALL);
         g.setFont(smallFont);
         g.setColor(0xFFCC44);
-        g.drawString("OPTIONS", scrW >> 1, boxY + 6, Graphics.TOP | Graphics.HCENTER);
+        g.drawString(Localization.tr("OPTIONS"), scrW >> 1, boxY + 6, Graphics.TOP | Graphics.HCENTER);
 
         int y = boxY + 32;
-        for (int i = 0; i < opts.length; i++) {
-            int iy = y + i * 22;
+        for (int i = firstRow; i < firstRow + visibleRows; i++) {
+            int iy = y + (i - firstRow) * rowHeight;
             if (i == optionsCursor) {
                 g.setColor(0x3A2C14);
-                g.fillRect(boxX + 8, iy - 2, boxW - 16, 19);
+                g.fillRect(boxX + 8, iy - 2, boxW - 16, rowHeight - 2);
                 g.setColor(0xFFE066);
-                g.drawRect(boxX + 8, iy - 2, boxW - 17, 18);
-                g.drawString(opts[i], scrW >> 1, iy, Graphics.TOP | Graphics.HCENTER);
+                g.drawRect(boxX + 8, iy - 2, boxW - 17, rowHeight - 3);
+                g.drawString(fitOption(opts[i], smallFont, boxW - 22), scrW >> 1, iy, Graphics.TOP | Graphics.HCENTER);
             } else {
                 g.setColor(0xC8C4B4);
-                g.drawString(opts[i], scrW >> 1, iy, Graphics.TOP | Graphics.HCENTER);
+                g.drawString(fitOption(opts[i], smallFont, boxW - 22), scrW >> 1, iy, Graphics.TOP | Graphics.HCENTER);
             }
         }
     }
@@ -1005,7 +1053,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         Font plain = Font.getFont(Font.FACE_SYSTEM, Font.STYLE_PLAIN, Font.SIZE_SMALL);
         g.setFont(bold);
         g.setColor(0xFFCC44);
-        g.drawString("CONTROLS & HELP", scrW >> 1, 12, Graphics.TOP | Graphics.HCENTER);
+        g.drawString(Localization.tr("CONTROLS & HELP"), scrW >> 1, 12, Graphics.TOP | Graphics.HCENTER);
 
         String[] keys = {
             "2 / 8", "4 / 6", "1 / 3", "5", "7", "9", "*", "#", "0", "SOFT"
@@ -1028,20 +1076,20 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             g.setColor(0xFFE066);
             g.drawString(keys[i], 14, y, Graphics.TOP | Graphics.LEFT);
             g.setColor(0xD0D8C8);
-            g.drawString(acts[i], 78, y, Graphics.TOP | Graphics.LEFT);
+            g.drawString(fitText(Localization.tr(acts[i]), plain, scrW - 84), 78, y, Graphics.TOP | Graphics.LEFT);
             y += 18;
         }
 
         g.setColor(0x9A9A88);
-        g.drawString("TIP: aim at the enemy and fire;", 14, y + 8, Graphics.TOP | Graphics.LEFT);
-        g.drawString("sever arms & head for bonus kills.", 14, y + 24, Graphics.TOP | Graphics.LEFT);
-        g.drawString("Clear every enemy, then press *.", 14, y + 40, Graphics.TOP | Graphics.LEFT);
-        g.drawString("Pause > DEV MODE: god mode, position,", 14, y + 62, Graphics.TOP | Graphics.LEFT);
-        g.drawString("FPS and LIMBS shown at the top.", 14, y + 78, Graphics.TOP | Graphics.LEFT);
+        g.drawString(fitText(Localization.tr("TIP: aim at the enemy and fire;"), g.getFont(), scrW - 28), 14, y + 8, Graphics.TOP | Graphics.LEFT);
+        g.drawString(fitText(Localization.tr("sever arms & head for bonus kills."), g.getFont(), scrW - 28), 14, y + 24, Graphics.TOP | Graphics.LEFT);
+        g.drawString(fitText(Localization.tr("Clear every enemy, then press *."), g.getFont(), scrW - 28), 14, y + 40, Graphics.TOP | Graphics.LEFT);
+        g.drawString(fitText(Localization.tr("Pause > DEV MODE: god mode, position,"), g.getFont(), scrW - 28), 14, y + 62, Graphics.TOP | Graphics.LEFT);
+        g.drawString(fitText(Localization.tr("FPS and LIMBS shown at the top."), g.getFont(), scrW - 28), 14, y + 78, Graphics.TOP | Graphics.LEFT);
 
         g.setFont(bold);
         g.setColor(0xFFE066);
-        g.drawString("PRESS ANY KEY TO RETURN", scrW >> 1, scrH - 24, Graphics.TOP | Graphics.HCENTER);
+        g.drawString(fitText(Localization.tr("PRESS ANY KEY TO RETURN"), g.getFont(), scrW - 28), scrW >> 1, scrH - 24, Graphics.TOP | Graphics.HCENTER);
     }
 
     private void drawVictoryScreen(Graphics g) {
@@ -1055,7 +1103,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
 
         g.setFont(bold);
         g.setColor(0xFFCC44);
-        g.drawString("MISSIONS COMPLETE", scrW >> 1, 24, Graphics.TOP | Graphics.HCENTER);
+        g.drawString(Localization.tr("MISSIONS COMPLETE"), scrW >> 1, 24, Graphics.TOP | Graphics.HCENTER);
 
         g.setFont(small);
         g.setColor(0xD0D8C8);
@@ -1064,13 +1112,13 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
                 "THE INVASION IS OVER.", "HUMANITY HAS A FUTURE AGAIN." };
         int step = Math.max(small.getHeight(), 18);
         for (int i = 0; i < ending.length; i++) {
-            g.drawString(fitText(ending[i], small, scrW - 16), scrW >> 1, y, Graphics.TOP | Graphics.HCENTER);
+            g.drawString(fitText(Localization.tr(ending[i]), small, scrW - 16), scrW >> 1, y, Graphics.TOP | Graphics.HCENTER);
             y += step;
         }
         y += 6;
-        g.drawString(fitText("MONSTERS DEFEATED: " + world.monstersKilled, small, scrW - 16), scrW >> 1, y, Graphics.TOP | Graphics.HCENTER);
+        g.drawString(fitText(Localization.tr("MONSTERS DEFEATED: ") + world.monstersKilled, small, scrW - 16), scrW >> 1, y, Graphics.TOP | Graphics.HCENTER);
         g.setColor(0xFFE066);
-        g.drawString(fitText("PRESS FIRE FOR MAIN MENU", small, scrW - 16), scrW >> 1, scrH - small.getHeight() - 8, Graphics.TOP | Graphics.HCENTER);
+        g.drawString(fitText(Localization.tr("PRESS FIRE FOR MAIN MENU"), small, scrW - 16), scrW >> 1, scrH - small.getHeight() - 8, Graphics.TOP | Graphics.HCENTER);
     }
 
     // ==================== Keypad Input Handling ====================
@@ -1084,12 +1132,19 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         boolean isSoftKey = (keyCode == KEY_SOFT_LEFT1 || keyCode == KEY_SOFT_RIGHT1
                 || keyCode == KEY_SOFT_LEFT2 || keyCode == KEY_SOFT_RIGHT2
                 || keyCode == KEY_SE_BACK);
+        // Explicit keypad and soft-key meanings take precedence over device mappings.
+        if ((keyCode >= KEY_NUM0 && keyCode <= KEY_NUM9) || keyCode == KEY_STAR || keyCode == KEY_POUND || isSoftKey) action = 0;
 
         if (screenState == SCREEN_MAIN_MENU) {
             if (keyCode == KEY_NUM2 || action == UP) {
                 menuCursor = (menuCursor + 4) % 5;
             } else if (keyCode == KEY_NUM8 || action == DOWN) {
                 menuCursor = (menuCursor + 1) % 5;
+            } else if (menuCursor == 1 && (keyCode == KEY_NUM4 || action == LEFT || keyCode == KEY_NUM6 || action == RIGHT)) {
+                int direction = (keyCode == KEY_NUM4 || action == LEFT) ? -1 : 1;
+                selectedStartLevel = (selectedStartLevel + direction + GameWorld.NUM_LEVELS) % GameWorld.NUM_LEVELS;
+                world.loadLevel(selectedStartLevel);
+                if (midlet != null) midlet.saveSettings();
             } else if (keyCode == KEY_NUM5 || action == FIRE || keyCode == KEY_SOFT_LEFT1) {
                 handleMainMenuSelect();
             } else if (keyCode == KEY_SOFT_RIGHT1 || keyCode == KEY_SE_BACK) {
@@ -1213,10 +1268,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
                 screenState = SCREEN_BRIEFING;
                 if (sound != null) sound.playMusic(musicTrackForLevel(selectedStartLevel));
                 break;
-            case 1:
-                selectedStartLevel = (selectedStartLevel + 1) % GameWorld.NUM_LEVELS;
-                world.loadLevel(selectedStartLevel);
-                if (midlet != null) midlet.saveSettings();
+            case 1: // Change map with left/right (4/6).
                 break;
             case 2:
                 optionsReturnScreen = SCREEN_MAIN_MENU;
@@ -1251,8 +1303,8 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
                 }
                 break;
             case 3:
-                world.enemyBehavior = (world.enemyBehavior == GameWorld.ENEMY_SIMPLE)
-                        ? GameWorld.ENEMY_AGGRESSIVE : GameWorld.ENEMY_SIMPLE;
+                world.setDifficulty(world.enemyBehavior == GameWorld.ENEMY_SIMPLE
+                        ? GameWorld.ENEMY_AGGRESSIVE : GameWorld.ENEMY_SIMPLE);
                 if (midlet != null) midlet.saveSettings();
                 break;
             case 4:
@@ -1261,6 +1313,14 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
                 break;
             case 5:
                 setFlatSurfaces(!PortalRenderer.flatSurfaces);
+                if (midlet != null) midlet.saveSettings();
+                break;
+            case 6:
+                world.polyRenderer.perspectiveCorrect = !world.polyRenderer.perspectiveCorrect;
+                if (midlet != null) midlet.saveSettings();
+                break;
+            case 7:
+                Localization.setLanguage(Localization.getLanguage() == Localization.ENGLISH ? Localization.UKRAINIAN : Localization.ENGLISH);
                 if (midlet != null) midlet.saveSettings();
                 break;
         }

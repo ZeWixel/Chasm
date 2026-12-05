@@ -40,6 +40,8 @@ public final class PolyRenderer3D {
     private static final int NEAR_CLIP_FP = 6 << 16;
 
     public int shadingMode = SHADE_VERTEX_PAINT;
+    /** Optional perspective-correct model texture mapping; affine is the default. */
+    public boolean perspectiveCorrect = false;
     // When true, texel indices 0/255 are treated as fully transparent holes (weapon view)
     // instead of falling back to the flat polygon colour.
     private boolean transparentTexHoles = false;
@@ -770,7 +772,15 @@ public final class PolyRenderer3D {
             mode = SHADE_FLAT;
         }
         if (mode == SHADE_TEXTURE) {
-            if (transparentTexHoles) {
+            if (perspectiveCorrect) {
+                int fallback = applyShadeAndTint(model.triFlatRGB[t], totalShade, tintRGB);
+                fillPerspectiveTexture(
+                    scrX[i0], scrY[i0], vz[i0], model.triU[t * 3] & 255, model.triV[t * 3] & 65535,
+                    scrX[i1], scrY[i1], vz[i1], model.triU[t * 3 + 1] & 255, model.triV[t * 3 + 1] & 65535,
+                    scrX[i2], scrY[i2], vz[i2], model.triU[t * 3 + 2] & 255, model.triV[t * 3 + 2] & 65535,
+                    model.texData, model.texH, texRGB, totalShade, tintRGB, fallback,
+                    transparentTexHoles, usePortalClips, screenBuffer);
+            } else if (transparentTexHoles) {
                 fillTriangleTexturedTransparent(
                     scrX[i0], scrY[i0], model.triU[t * 3] & 0xFF, model.triV[t * 3] & 0xFFFF,
                     scrX[i1], scrY[i1], model.triU[t * 3 + 1] & 0xFF, model.triV[t * 3 + 1] & 0xFFFF,
@@ -815,6 +825,41 @@ public final class PolyRenderer3D {
                 scrX[i2], scrY[i2],
                 rgb, usePortalClips, screenBuffer
             );
+        }
+    }
+
+    /** Correct interpolation of u/z, v/z and 1/z. Optional, slower path. */
+    static void fillPerspectiveTexture(int x0, int y0, int z0, int u0, int v0,
+            int x1, int y1, int z1, int u1, int v1,
+            int x2, int y2, int z2, int u2, int v2,
+            byte[] tex, int texH, int[] palette, int shade, int tint, int fallback,
+            boolean transparent, boolean clip, int[] buf) {
+        if (z0 <= 0 || z1 <= 0 || z2 <= 0 || texH <= 0) return;
+        double area = ((double)x1 - x0) * ((double)y2 - y0) - ((double)y1 - y0) * ((double)x2 - x0);
+        if (area == 0) return;
+        int minX = Math.max(0, Math.min(x0, Math.min(x1, x2)));
+        int maxX = Math.min(PortalRenderer.VIEWPORT_WIDTH - 1, Math.max(x0, Math.max(x1, x2)));
+        int minY = Math.max(0, Math.min(y0, Math.min(y1, y2)));
+        int maxY = Math.min(PortalRenderer.VIEWPORT_HEIGHT - 1, Math.max(y0, Math.max(y1, y2)));
+        if (minX > maxX || minY > maxY) return;
+        double q0 = 1.0 / z0, q1 = 1.0 / z1, q2 = 1.0 / z2;
+        int[] lut = buildShadeLut(palette, shade, tint, fallback);
+        int width = PortalRenderer.VIEWPORT_WIDTH;
+        for (int y = minY; y <= maxY; y++) {
+            for (int x = minX; x <= maxX; x++) {
+                if (clip && (y < Sector.floorClip[x] || y > Sector.ceilingClip[x])) continue;
+                double a = (((double)x1 - x) * ((double)y2 - y) - ((double)y1 - y) * ((double)x2 - x)) / area;
+                double b = (((double)x2 - x) * ((double)y0 - y) - ((double)y2 - y) * ((double)x0 - x)) / area;
+                double c = 1.0 - a - b;
+                if (a < -0.000001 || b < -0.000001 || c < -0.000001) continue;
+                double denom = a * q0 + b * q1 + c * q2;
+                if (denom <= 0) continue;
+                int u = (int)((a * q0 * u0 + b * q1 * u1 + c * q2 * u2) / denom);
+                int v = (int)((a * q0 * v0 + b * q1 * v1 + c * q2 * v2) / denom);
+                if (v < 0) v = 0; else if (v >= texH) v = texH - 1;
+                int index = tex[(v << 6) + (u & 63)] & 255;
+                if (!transparent || (index != 0 && index != 255)) buf[y * width + x] = lut[index];
+            }
         }
     }
 
