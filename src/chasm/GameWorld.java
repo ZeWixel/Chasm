@@ -37,9 +37,9 @@ public final class GameWorld {
 
     // ==================== Chasm Gameplay Constants ====================
     // Hand-authored campaign missions; more missions are still in development.
-    public static final int NUM_LEVELS = 9;
+    public static final int NUM_LEVELS = 11;
     public static final String[] LEVEL_NAMES = {
-        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH", "THE CURSE OF THE PHARAOHS", "THE CITY OF DANDER"
+        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH", "THE CURSE OF THE PHARAOHS", "THE CITY OF DANDER", "THE FORTRESS OF DESOLATION", "SUBTERRANEAN HORROR"
     };
 
     public static final String[][] LEVEL_BRIEFINGS = {
@@ -51,7 +51,9 @@ public final class GameWorld {
         {"MISSION 6: UNDERDUNE", "Follow the buried tunnels to", "the key chamber. Jump the ledge", "and unlock the upper sanctuary."},
         {"MISSION 7: TOMB OF DEATH", "Find the gold key in the crypt.", "Jump onto the lava bridge and", "reach the burial chambers."},
         {"MISSION 8: THE SPHINX", "Find the gold key and cross", "the ledge. Shoot the statue,", "then defeat it or its guardian."},
-        {"MISSION 9: CITY OF DANDER", "Jump to the temple key.", "Cross the covered passage and", "unlock the city gate."}
+        {"MISSION 9: CITY OF DANDER", "Jump to the temple key.", "Cross the covered passage and", "unlock the city gate."},
+        {"MISSION 10: THE FORTRESS", "Explore the fortress courtyard.", "Jump to the gold key, then", "unlock the keep and clear it."},
+        {"MISSION 11: SUBTERRANEAN", "Explore the ancient passages.", "Jump up to retrieve the key,", "then unlock the lower vault."}
     };
 
     /** One-based mission numbers are UI labels; resource indexes stay zero-based. */
@@ -83,7 +85,7 @@ public final class GameWorld {
     };
 
     public static final int[] MONSTER_MAX_HP = {
-        70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180, 600, 200
+        70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180, 600, 600
     };
 
     // Both bosses use the Sarcophagus mesh; their gameplay types remain distinct.
@@ -714,6 +716,7 @@ public final class GameWorld {
             SoundManager.playSfx(SoundManager.SFX_ROCKET);
             spawnBlastFx(propX[p], propZ[p]);
             for (int m = 0; m < monCount; m++) if (monType[m] == 12 && monState[m] != MSTATE_DEAD && monState[m] != MSTATE_INACTIVE) {
+                if (monState[m] != MSTATE_DORMANT) dismemberSarcophagusOnDeath(m);
                 monHP[m] = 0; monState[m] = MSTATE_DEAD; monStateTick[m] = 0;
                 monFrameA[m] = 8; monFrameB[m] = 9; monInterp[m] = 0;
                 monstersKilled++; SoundManager.playSfx(SoundManager.SFX_MON_DIE);
@@ -1310,6 +1313,7 @@ public final class GameWorld {
                     && (damage >= 35 || curWeapon == 1 || curWeapon == 4 || curWeapon == 5)) {
                 dismemberMonsterPart(m, Model3D.SUBMODEL_HEAD);
             }
+            if (monType[m] == 12) dismemberSarcophagusOnDeath(m);
             monState[m] = MSTATE_DEAD;
             monStateTick[m] = 0;
             monFrameA[m] = 8;
@@ -1328,6 +1332,14 @@ public final class GameWorld {
             monInterp[m] = 0;
             SoundManager.playSfx(SoundManager.SFX_MON_PAIN);
         }
+    }
+
+    /** Sarcophagus has no original detached meshes: the asset pipeline derives
+     * textured fragments from its main mesh. They are only detached on death. */
+    private void dismemberSarcophagusOnDeath(int m) {
+        dismemberMonsterPart(m, Model3D.SUBMODEL_RIGHT_HAND);
+        dismemberMonsterPart(m, Model3D.SUBMODEL_LEFT_HAND);
+        dismemberMonsterPart(m, Model3D.SUBMODEL_HEAD);
     }
 
     /**
@@ -1368,7 +1380,9 @@ public final class GameWorld {
         // Spawn physical detached 3D limb submodel slightly toward player and to the limb's side
         SectorData secData = getSectorDataAtPoint(monX[m], monZ[m]);
         int floorY = (secData != null ? secData.floorHeight : 0) << 16;
-        int spawnH = floorY + ((submodelIdx == Model3D.SUBMODEL_HEAD ? 34 : 22) << 16);
+        int spawnH = floorY + (((monType[m] == 11 || monType[m] == 12)
+                ? (submodelIdx == Model3D.SUBMODEL_HEAD ? 75 : 55)
+                : (submodelIdx == Model3D.SUBMODEL_HEAD ? 34 : 22)) << 16);
 
         int toCamAngle = MathUtils.fastAtan2(playerBody.x - monX[m], playerBody.z - monZ[m]);
         int sideOffset = (submodelIdx == 0) ? -55000 : (submodelIdx == 1) ? 55000 : 0;
@@ -1528,6 +1542,7 @@ public final class GameWorld {
                 dx = Math.abs(monX[m] - propX[p]) >> 16;
                 dz = Math.abs(monZ[m] - propZ[p]) >> 16;
                 if (dx + dz <= 48) {
+                    dismemberSarcophagusOnDeath(m);
                     monHP[m] = 0;
                     monState[m] = MSTATE_DEAD;
                     monStateTick[m] = 0;

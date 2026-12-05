@@ -6,7 +6,7 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 1. **C3D2/C3B BSP-Portal World Renderer (`PortalRenderer`)**:
    - Adapted from `CovertOps3D-RE`'s BSP-portal engine (`PortalRenderer`, `CustomLevelLoader`, `CustomMaterialSet`, `BSPNode`, `Sector`, `WallDefinition`, `RenderUtils`).
-   - The first nine missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level9.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140 and 170 traversable cells respectively; each has a 24-unit platform on the route to the objective.
+   - The first eleven missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level11.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140, 170, 169 and 152 traversable cells respectively; each has a 24-unit platform on the route to the objective.
    - The industrial missions use the `RESOURCE.01` / `FLOORS.01` palette; the Egyptian missions use stone textures from `tex.zip`, and the medieval city uses masonry, timber and bookcase textures from the same archive. Horizontal surfaces use separately selected floor/ceiling textures, including stone, sand, cobbles and wood. They use door and masked-fence textures rather than copying original level geometry.
 
 
@@ -25,11 +25,12 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 ## Branch status (2026-11-11)
 
-Nine custom missions ship in order: **The Power Station**, **The Military Base**,
+Eleven custom missions ship in order: **The Power Station**, **The Military Base**,
 **The Underground Base**, **The Pit of Sarcophagus**, **Dead River**, **Underdune**,
-**The Tomb of Death**, **The Curse of The Pharaohs** and **The City of Dander**. Each has
-rooms, corridors and raised platforms; the first, second, fifth and ninth have outdoor areas.
-The fifth starts the Egyptian era; missions 5–9 use gold keys. Locked doors open by
+**The Tomb of Death**, **The Curse of The Pharaohs**, **The City of Dander**,
+**The Fortress of Desolation** and **Subterranean Horror**. Each has rooms, corridors
+and raised platforms; the first, second, fifth, ninth and tenth have outdoor areas.
+The fifth starts the Egyptian era; missions 5–11 use gold keys. Locked doors open by
 approaching with the matching key, and keys reset on level load. Covered areas use
 ceilings 24 units below the outdoor wall top, and exterior doorways have supporting
 jambs and lintels even when open. Outdoor start and exit markers remain open to sky.
@@ -45,14 +46,18 @@ moving bridge and other original scripted mechanisms are not implemented.
 Mission 7 includes a damaging lava pool with a safe raised bridge; touching lava
 deals damage periodically, while jumping above it is safe. Mission 8 has a two-stage
 statue encounter: shooting the statue releases its guardian; then either shooting
-the guardian or destroying the statue defeats it. The guardian can no longer act as
+the guardian or destroying the statue defeats it. The guardian has 600 HP; destroying
+the statue remains an alternative shortcut. The guardian can no longer act as
 an invulnerable shield in front of the statue, and a hint appears when it is the last
 hidden enemy. This is a **simplified interpretation**, not the original Sphinx encounter:
 the available demo assets do not contain the Sphinx model, so the guardian uses the
 Sarcophagus model as requested, and the original timed collapse/escape is not implemented.
 The freestanding boss statue is an independently built two-sided approximation made from
 two back-to-back copies of the original Pharaoh front. Ordinary Pharaoh statues remain
-single-sided and are placed against solid walls, facing the room.
+single-sided and are placed against solid walls, facing the room. On death, both
+Sarcophagus encounters eject textured arm and head fragments. Since the original
+asset has no detached parts, these are approximations cut from its main mesh;
+they are not original gore models. The fan boss remains weapon-immune.
 As on other levels, press `*` after every enemy is defeated.
 
 Mission 9 begins the medieval episode: explore a street, an inn, a library and a
@@ -63,6 +68,12 @@ an original, compact interpretation, not a replica of Dander. Its enemy roster u
 available models; the original Werehog is not yet included. The exit rule still
 only requires killing every enemy and pressing `*`, so the route test does not prove
 that every combat strategy must visit the gate or make the jump.
+
+Missions 10 and 11 continue the medieval episode with a fortress courtyard and keep,
+then winding underground chambers and a locked vault. These are independently
+authored approximations, not replicas of the original maps. As with earlier missions,
+completion requires defeating all enemies and pressing `*`, rather than reaching a
+specific exit; automated route checks do not constitute a combat playthrough.
 
 This is **not yet the complete 16-level campaign**: 7 missions, subsequent eras,
 missing enemies/weapons and the full story are still outstanding. An automated
@@ -136,6 +147,7 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
 - `RoofStructureTest` — roof heights and outdoor boundaries across the campaign, plus 576 closed-courtyard views with indoor textures swapped to detect floating surfaces.
 - `SarcophagusTest` — fan animation, switching, weapon immunity, player hazard and boss luring in both AI modes.
 - `LavaTest` — contact damage, jumping, recovery to the bridge and death/reset.
+- `NextMissionsTest` — missions 10–11 load, enemy damage, completion and reset in both AI modes.
 - `StatueModelTest` — wall-mounted statue placement, both rendered sides of the boss statue and the Sarcophagus model.
 - `SphinxTest` — staged statue, guardian, weapon damage from both sides, occlusion and reset.
 - `WeaponSpritesTest` — checks every weapon sprite at both viewport sizes, alpha,
@@ -158,7 +170,7 @@ python3 tools/build_assets.py
 ```
 
 `tools/build_assets.py` rebuilds the models, UI, sounds, industrial materials and
-the nine authored C3B levels. To rebuild just the authored maps using the already
+the eleven authored C3B levels. To rebuild just the authored maps using the already
 committed industrial materials (no `CSM.BIN` needed), run:
 
 ```bash
@@ -413,6 +425,8 @@ The HP and blast values above are the values chosen for this port. They were not
 | 7 | Crypt, lava pool and raised bridge, alcoves and burial rooms | 164 | 28 / 105 | 9 |
 | 8 | Key crypt, raised ledge and statue guardian chamber | 140 | 15 / 59 | 7 |
 | 9 | City streets, inn, library, temple and gate court | 170 | 17 / 72 | 8 |
+| 10 | Fortress courtyard, raised key chamber and keep | 169 | 18 / 71 | 8 |
+| 11 | Underground halls, raised key chamber and vault | 152 | 20 / 77 | 8 |
 
 The designs are condensed interpretations, not replicas of the original layouts.
 References include the [Power Station walkthrough](https://chasmtherift.fandom.com/wiki/The_Power_Station),

@@ -695,6 +695,39 @@ def prop_half_extent(model_name, scale):
     return (max_x * MODEL_TO_WORLD_FP) >> 16, (max_y * MODEL_TO_WORLD_FP) >> 16
 
 
+def build_sarcophagus_with_death_parts():
+    """Derive textured arm/head fragments from SFAG's original main mesh.
+
+    This asset has empty detached submodels. Arm masks already exist; assign
+    upper body triangles above a head-height cut to the head mask, and extract
+    those three triangle sets as centered fragments for the death effect.
+    """
+    vc, tris, frames, unused, tex, tex_h = extract_car_model_with_submodels("SFAG.CAR")
+    base = frames[0]
+    parts = [[], [], []]
+    modified = []
+    for tri in tris:
+        a, b, c, group, flags, normal, flat, vcols, uv = tri
+        part = 0 if group == 4 else 1 if group == 1 else -1
+        if group == 64 and sum(base[i][2] for i in (a,b,c)) >= 3 * 2750:
+            part = 2
+            group = 16
+        modified.append((a,b,c,group,flags,normal,flat,vcols,uv))
+        if part >= 0:
+            parts[part].append((a,b,c,64,flags,normal,flat,vcols,uv))
+    subs = []
+    for selected in parts:
+        ids = sorted({i for tri in selected for i in tri[:3]})
+        assert selected and len(ids) <= 256 and len(selected) <= 384
+        remap = {old: new for new,old in enumerate(ids)}
+        center = tuple((min(base[i][axis] for i in ids) + max(base[i][axis] for i in ids)) // 2 for axis in range(3))
+        vertices = [tuple(base[i][axis]-center[axis] for axis in range(3)) for i in ids]
+        fragment_tris = [(remap[a],remap[b],remap[c],group,flags,normal,flat,vcols,uv)
+                         for a,b,c,group,flags,normal,flat,vcols,uv in selected]
+        subs.append((len(ids), fragment_tris, [vertices, vertices, vertices]))
+    return vc, modified, frames, subs, tex, tex_h
+
+
 def build_two_sided_statue():
     """Back-to-back copies of FARAON's textured front for a freestanding boss.
 
@@ -774,7 +807,7 @@ def build_models_pack():
         all_models.append(extract_3o_world_model(mname, scale=sc))
 
     # Append the episode-one boss without shifting the established item ids.
-    all_models.append(extract_car_model_with_submodels("SFAG.CAR"))  # 37: Sarcophagus
+    all_models.append(build_sarcophagus_with_death_parts())  # 37: Sarcophagus
     all_models.append(extract_3o_world_model("SWITCH01.3O", scale=1.8))  # 38: fan switch
     # VENT1 is a vertical wheel in the model's Y/Z plane. Rotate its original
     # vertices around the axle offline to produce a cheap 8-frame animation.

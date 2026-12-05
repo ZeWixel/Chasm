@@ -26,7 +26,9 @@ public final class StatueModelTest {
             for(int j=0;j<3;j++) require(both.triU[3*b+j]==single.triU[3*t+j] && both.triV[3*b+j]==single.triV[3*t+j], "back texture coordinates");
         }
         require(GameWorld.monsterModelId(12)==GameWorld.monsterModelId(11) && GameWorld.monsterModelId(12)==37, "guardian is not Sarcophagus");
-        require(w.polyRenderer.getModel(37)!=null,"Sarcophagus mesh missing");
+        Model3D boss=w.polyRenderer.getModel(37);
+        require(boss!=null && boss.submodels!=null && boss.submodels.length==3,"Sarcophagus fragments missing");
+        for(int i=0;i<3;i++) require(boss.submodels[i].vCount>0 && boss.submodels[i].tCount>0 && boss.submodels[i].texData==boss.texData,"empty or untextured Sarcophagus fragment "+i);
     }
     static void wallStatues() {
         GameWorld w=new GameWorld(); int count=0;
@@ -87,6 +89,14 @@ public final class StatueModelTest {
         w.polyRenderer.shadingMode=PolyRenderer3D.SHADE_TEXTURE;
         int[] empty=render(w); w.monState[boss]=GameWorld.MSTATE_IDLE;int[] bossImage=render(w);
         require(diff(empty,bossImage)>500,"Sarcophagus guardian not visibly rendered");
+        w.damageMonster(boss, 599);
+        require(w.monState[boss]!=GameWorld.MSTATE_DEAD && (w.monPartMask[boss] & ~Model3D.MASK_WEAPON_FIRE)==Model3D.MASK_INTACT_DEFAULT,"guardian must stay intact until death");
+        w.damageMonster(boss, 1);
+        for(int i=0;i<4;i++) w.updateTick();
+        int[] withParts=render(w);
+        for(int i=0;i<GameWorld.MAX_LIMBS;i++) w.limbActive[i]=false;
+        int[] noParts=render(w);
+        require(diff(withParts,noParts)>20,"Sarcophagus death fragments do not render");
     }
     public static void main(String[] args) {checkMesh();wallStatues();renderBothSides();renderGuardian();System.out.println("Six flush wall statues; boss statue textured on both sides; Sarcophagus guardian rendered OK");}
 }

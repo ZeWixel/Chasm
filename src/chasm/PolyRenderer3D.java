@@ -344,7 +344,7 @@ public final class PolyRenderer3D {
                         world.limbAngle[idx],
                         limbFrame, limbFrame, 0,
                         0xFF,
-                        (MODEL_TO_WORLD_FP * 3) >> 1,
+                        world.limbMonsterType[idx] == 37 ? MODEL_TO_WORLD_FP : (MODEL_TO_WORLD_FP * 3) >> 1,
                         cameraX, camWorldH, cameraZ, sinAngle, cosAngle,
                         shadeFactor, 0, true, screenBuffer
                     );

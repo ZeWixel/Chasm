@@ -34,6 +34,7 @@ public final class SphinxTest {
         GameWorld w=setup(); w.enemyBehavior=behavior;
         int b=guardian(w), p=statue(w);
         check(w.monState[b]==GameWorld.MSTATE_DORMANT,"guardian not dormant");
+        check(w.monMaxHP[b]==600 && w.monHP[b]==600,"guardian boss HP");
         check(GameWorld.monsterModelId(w.monType[b])==37 && w.polyRenderer.getModel(37)!=null,"guardian must use Sarcophagus model");
         w.interactOrNextLevel(); check(!w.levelCompleted && !w.isSectorClear(),"dormant guardian allowed exit");
         check("SHOOT THE STATUE".equals(w.hudMessage), "missing dormant guardian hint");
@@ -52,6 +53,8 @@ public final class SphinxTest {
         check(!w.gameOver,"player died during scripted rifle fight, mode="+behavior);
         check(!w.propActive[p],"cannot destroy statue during guardian fight, mode="+behavior+" hp="+hp(w,p));
         check(w.monState[b]==GameWorld.MSTATE_DEAD && w.isSectorClear(),"destroying statue did not defeat guardian");
+        int fragments=0;for(int i=0;i<GameWorld.MAX_LIMBS;i++)if(w.limbActive[i] && w.limbMonsterType[i]==37)fragments++;
+        check(fragments==3,"statue destruction should dismember the released guardian");
         check(!w.levelCompleted,"level ended without *"); int kills=w.monstersKilled;
         w.updateTick();check(w.monstersKilled==kills,"boss counted twice");
         w.interactOrNextLevel(); check(w.levelCompleted,"* did not complete mission");
@@ -60,7 +63,7 @@ public final class SphinxTest {
     // A guardian standing directly between player and statue previously absorbed
     // every shot without taking damage, making this position effectively unwinnable.
     static void blockedStatue(int behavior) throws Exception {
-        GameWorld w=setup(); w.enemyBehavior=behavior; w.health=100; w.armor=0;
+        GameWorld w=setup(); w.enemyBehavior=behavior; w.devMode=true;
         int b=guardian(w), p=statue(w);
         for (int i=0;i<8;i++) shoot(w);
         check(w.monState[b]!=GameWorld.MSTATE_DORMANT, "guardian did not awaken");
@@ -69,12 +72,15 @@ public final class SphinxTest {
         w.monState[b]=GameWorld.MSTATE_CHASE; w.monStateTick[b]=0;
         int before=w.monHP[b]; shoot(w);
         check(w.monHP[b]<before, "guardian in front of statue absorbed rifle shot");
-        for(int i=0;i<30 && w.monState[b]!=GameWorld.MSTATE_DEAD && !w.gameOver;i++) {
+        check((w.monPartMask[b] & ~Model3D.MASK_WEAPON_FIRE)==Model3D.MASK_INTACT_DEFAULT, "guardian lost parts before death");
+        for(int i=0;i<60 && w.monState[b]!=GameWorld.MSTATE_DEAD && !w.gameOver;i++) {
             w.playerBody.rotation=MathUtils.fastAtan2(w.monX[b]-w.playerBody.x,w.monZ[b]-w.playerBody.z);
             shoot(w);
         }
         check(!w.gameOver && w.monState[b]==GameWorld.MSTATE_DEAD, "cannot defeat guardian with rifle, mode="+behavior);
-        check((w.monPartMask[b] & ~Model3D.MASK_WEAPON_FIRE)==Model3D.MASK_INTACT_DEFAULT, "guardian's Sarcophagus model lost parts without detached meshes");
+        check((w.monPartMask[b] & (Model3D.MASK_LEFT_HAND | Model3D.MASK_RIGHT_HAND | Model3D.MASK_HEAD)) == 0, "guardian did not dismember on death");
+        int fragments=0; for(int i=0;i<GameWorld.MAX_LIMBS;i++) if(w.limbActive[i] && w.limbMonsterType[i]==37) fragments++;
+        check(fragments==3, "guardian death should spawn three actual Sarcophagus fragments, got " + fragments);
         check(w.propActive[p] && w.isSectorClear(), "guardian kill should allow completion without statue remains");
         int kills=w.monstersKilled;
         // Killing the remains later must not count the same guardian twice.

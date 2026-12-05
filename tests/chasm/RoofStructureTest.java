@@ -31,6 +31,10 @@ public final class RoofStructureTest {
             }
             if(level==0) require(sky(w.getSectorDataAtPoint(c(1),c(14))), "mission 1 outdoor spawn covered");
             if(level==1) require(sky(w.getSectorDataAtPoint(c(2),c(2))), "mission 2 outdoor spawn covered");
+            if(level==9) {
+                require(sky(w.getSectorDataAtPoint(c(3),c(14))), "mission 10 outdoor spawn covered");
+                require(sky(w.getSectorDataAtPoint(c(5),c(11))), "mission 10 floating roof at courtyard entrance");
+            }
             if(level==8) for(int y=10;y<=15;y++) for(int x=18;x<=23;x++)
                 require(sky(w.getSectorDataAtPoint(c(x),c(y))), "floating roof in city courtyard "+x+","+y);
         }

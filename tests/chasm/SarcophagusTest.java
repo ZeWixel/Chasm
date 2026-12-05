@@ -52,6 +52,8 @@ public final class SarcophagusTest {
         for(int t=0;t<500 && w.monState[boss]!=GameWorld.MSTATE_DEAD;t++) w.updateTick();
         check(!w.gameOver, "player died during the tested lure, difficulty="+difficulty);
         check(w.monState[boss]==GameWorld.MSTATE_DEAD,"boss failed to follow player into fan, difficulty="+difficulty+" pos="+(w.monX[boss]>>16)+","+(w.monZ[boss]>>16));
+        int fragments=0; for(int i=0;i<GameWorld.MAX_LIMBS;i++) if(w.limbActive[i] && w.limbMonsterType[i]==37) fragments++;
+        check(fragments==3,"fan death must spawn three Sarcophagus fragments");
         check(!w.levelCompleted && w.isSectorClear(),"boss death must not auto-exit");
         w.interactOrNextLevel(); check(w.levelCompleted,"* did not finish cleared level");
         int kills=w.monstersKilled; w.updateTick(); check(w.monstersKilled==kills,"boss counted twice");
