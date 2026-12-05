@@ -65,6 +65,9 @@ EOF
 
 echo "=== [3/4] Packaging Unverified JAR & Running ProGuard -microedition Preverifier ==="
 cp -r res/* /tmp/chasm_build/classes/
+# These old sprite packs and legacy process files are not read by the shipped
+# PNG/campaign paths. Retain the source packs in the repo for regeneration.
+rm -f /tmp/chasm_build/classes/ui.bin /tmp/chasm_build/classes/hud_icons.bin /tmp/chasm_build/classes/levels/procs*.bin
 "${JAR}" cfm /tmp/chasm_build/unverified.jar /tmp/chasm_build/MANIFEST.MF -C /tmp/chasm_build/classes .
 
 mkdir -p "${ROOT_DIR}/releases"

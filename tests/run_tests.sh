@@ -14,13 +14,17 @@ cd "${ROOT_DIR}"
 python3 tests/test_campaign.py
 python3 tests/test_pvs.py
 python3 tests/test_hud_icons.py
+python3 tests/test_open_resources.py
 ./build.sh
 
 rm -rf "${OUT_DIR}"
 mkdir -p "${OUT_DIR}"
+# API stubs do not decode PNG; use a desktop-only ImageIO shim during tests.
+"${JDK_HOME}/bin/javac" -encoding UTF-8 -d "${OUT_DIR}" tests/stubs/javax/microedition/lcdui/Image.java
 "${JDK_HOME}/bin/javac" -encoding UTF-8 \
-    -cp "releases/ChasmTheRift.jar:${BOOT_CP}" \
+    -cp "${OUT_DIR}:releases/ChasmTheRift.jar:${BOOT_CP}" \
     -d "${OUT_DIR}" tests/chasm/*.java
+python3 tests/test_resource_overrides.py
 
 status=0
 for t in SoundPromptTest LanguageDifficultyTest PolishTest PickupTest LevelItemTest KeyPosTest RenderProfileTest ViewportScalerTest EntityBucketsTest FlatRasterTest WallFrustumTest HudIconTest WeaponSpritesTest PlatformJumpTest CampaignRouteTest CampaignMaterialsTest RoofStructureTest CoveredPassageTest DoorTest MaskedWallTest SkyDoorTest SarcophagusTest LavaTest NextMissionsTest FutureMissionTest TimeJudgeTest PhantomTest StatueModelTest SphinxTest; do

@@ -30,9 +30,9 @@ public final class UiAssets {
         loadIcons(pal);
         // Попытка загрузить открытые PNG из res/open/graphics/ui/ (редактируемые)
         try {
-            int[] oLogo = loadPngIconWithSize("/open/graphics/ui/logo_128x76.png");
-            int[] oTile = loadPngIconWithSize("/open/graphics/ui/tile_64x64.png");
-            int[] oHud = loadPngIconWithSize("/open/graphics/ui/hud_160x32.png");
+            int[] oLogo = loadPngIconWithSize("/open/graphics/ui/logo_128x76.png", 128, 76);
+            int[] oTile = loadPngIconWithSize("/open/graphics/ui/tile_64x64.png", 64, 64);
+            int[] oHud = loadPngIconWithSize("/open/graphics/ui/hud_160x32.png", 160, 32);
             if (oLogo != null) { logo = oLogo; logoW = 128; logoH = 76; }
             if (oTile != null) { tile = oTile; tileW = 64; tileH = 64; }
             if (oHud != null) { hud = oHud; hudW = 160; hudH = 32; }
@@ -63,19 +63,21 @@ public final class UiAssets {
         }
     }
 
-    private static int[] loadPngIconWithSize(String path) {
+    private static int[] loadPngIconWithSize(String path, int expectedW, int expectedH) {
+        InputStream is = null;
         try {
-            InputStream is = UiAssets.class.getResourceAsStream(path);
+            is = UiAssets.class.getResourceAsStream(path);
             if (is == null) return null;
             Image img = Image.createImage(is);
-            int w = img.getWidth();
-            int h = img.getHeight();
-            int[] argb = new int[w * h];
-            img.getRGB(argb, 0, w, 0, 0, w, h);
+            if (img.getWidth() != expectedW || img.getHeight() != expectedH) return null;
+            int[] argb = new int[expectedW * expectedH];
+            img.getRGB(argb, 0, expectedW, 0, 0, expectedW, expectedH);
             return argb;
         } catch (Exception e) {
             return null;
-        }
+        } catch (OutOfMemoryError e) {
+            return null;
+        } finally { if (is != null) try { is.close(); } catch (Exception ignored) {} }
     }
 
     private static void loadIcons(int[] pal) {
@@ -117,18 +119,7 @@ public final class UiAssets {
     }
 
     private static int[] loadPngIcon(String path) {
-        try {
-            InputStream is = UiAssets.class.getResourceAsStream(path);
-            if (is == null) return null;
-            Image img = Image.createImage(is);
-            int w = img.getWidth();
-            int h = img.getHeight();
-            int[] argb = new int[w * h];
-            img.getRGB(argb, 0, w, 0, 0, w, h);
-            return argb;
-        } catch (Exception e) {
-            return null;
-        }
+        return loadPngIconWithSize(path, ICON_SIZE, ICON_SIZE);
     }
 
     private static int[] readImage(DataInputStream dis, int count, int[] pal) throws Exception {

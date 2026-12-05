@@ -2,6 +2,7 @@ package chasm;
 
 import java.io.DataInputStream;
 import java.io.InputStream;
+import javax.microedition.lcdui.Image;
 
 /**
  * 3D Polygonal Mesh + Keyframe Vertex Animation + Dismemberment Submodels
@@ -65,6 +66,8 @@ public final class Model3D {
     // Texture atlas for texture mapping: 64 texels wide, 8-bit palette indices (index 0/255 = holes)
     public byte[] texData;
     public int texH;
+    /** Optional palette loaded from the editable PNG atlas. */
+    public int[] texPalette;
 
     // Keyframe vertex positions: frameVerts[frame][v * 3 + 0..2] in 1/2048 tile units
     public short[][] frameVerts;
@@ -145,6 +148,68 @@ public final class Model3D {
         return m;
     }
 
+    // Decode each atlas only once across worlds and share the compact indexed data.
+    private static final byte[][] OPEN_ATLAS = new byte[256][];
+    private static final int[][] OPEN_PALETTE = new int[256][];
+    private static final boolean[] OPEN_ATTEMPTED = new boolean[256];
+    /** Load editable atlas; retain baked data if missing/invalid, quantize excess colours. */
+    private static void loadPngAtlas(Model3D model, int id) {
+        if (model.texData == null || model.texH <= 0 || id < 0 || id >= OPEN_ATLAS.length) return;
+        if (OPEN_ATTEMPTED[id]) {
+            if (OPEN_ATLAS[id] != null && OPEN_ATLAS[id].length == model.texData.length) {
+                model.texData = OPEN_ATLAS[id]; model.texPalette = OPEN_PALETTE[id];
+            }
+            return;
+        }
+        OPEN_ATTEMPTED[id] = true;
+        InputStream in = null;
+        try {
+            String name = (id < 10 ? "0" : "") + id;
+            in = Model3D.class.getResourceAsStream("/open/textures/models/model_" + name + ".png");
+            if (in == null) return;
+            Image img = Image.createImage(in);
+            if (img.getWidth() != 64 || img.getHeight() != model.texH) return;
+            int[] row = new int[64], palette = new int[256], keys = new int[512], values = new int[512];
+            int[] approximate = new int[4096];
+            byte[] data = new byte[model.texData.length]; int colors = 0;
+            for (int y = 0; y < model.texH; y++) {
+                img.getRGB(row, 0, 64, 0, y, 64, 1);
+                for (int x = 0; x < 64; x++) {
+                    int argb = row[x];
+                    if ((argb >>> 24) < 128) { data[y * 64 + x] = 0; continue; }
+                    int color = argb & 0xffffff;
+                    int h = ((color * 31) ^ (color >>> 10)) & 511;
+                    while (values[h] != 0 && keys[h] != color) h = (h + 1) & 511;
+                    int index = values[h];
+                    if (index == 0 && colors < 254) {
+                        values[h] = index = ++colors; keys[h] = color; palette[colors] = color;
+                    } else if (index == 0) {
+                        // Cache nearest palette entries by 12-bit RGB to cap work and
+                        // memory when an edited PNG contains thousands of colours.
+                        int bucket = ((color >> 12) & 0xf00) | ((color >> 8) & 0xf0) | ((color >> 4) & 15);
+                        index = approximate[bucket];
+                        if (index == 0) {
+                            int best = Integer.MAX_VALUE;
+                            for (int j = 1; j <= colors; j++) {
+                                int c = palette[j], dr = ((color >> 16) & 255) - ((c >> 16) & 255);
+                                int dg = ((color >> 8) & 255) - ((c >> 8) & 255), db = (color & 255) - (c & 255);
+                                int distance = dr * dr + dg * dg + db * db;
+                                if (distance < best) { best = distance; index = j; }
+                            }
+                            approximate[bucket] = index;
+                        }
+                    }
+                    data[y * 64 + x] = (byte)index;
+                }
+            }
+            OPEN_ATLAS[id] = data; OPEN_PALETTE[id] = palette;
+            model.texData = data; model.texPalette = palette;
+        } catch (Exception ignored) {
+        } catch (OutOfMemoryError ignored) {
+            // The compact built-in atlas remains usable on memory-limited phones.
+        } finally { if (in != null) try { in.close(); } catch (Exception ignored) {} }
+    }
+
     public static Model3D[] loadAllModels(String resourcePath) {
         try {
             InputStream is = Model3D.class.getResourceAsStream(resourcePath);
@@ -155,6 +220,7 @@ public final class Model3D {
 
             for (int i = 0; i < count; i++) {
                 Model3D m = readMesh(dis);
+                if ("/models.bin".equals(resourcePath)) loadPngAtlas(m, i);
                 int subCount = dis.readUnsignedByte();
                 if (subCount > 0) {
                     m.submodels = new Model3D[subCount];
@@ -163,6 +229,7 @@ public final class Model3D {
                         // Detached limbs are cut from the same .CAR, so they share its texture atlas.
                         sub.texData = m.texData;
                         sub.texH = m.texH;
+                        sub.texPalette = m.texPalette;
                         m.submodels[s] = sub;
                     }
                 }

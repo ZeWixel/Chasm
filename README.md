@@ -111,6 +111,18 @@ adaptation, not the original ending cutscene. Four generated MIDI themes play by
 era (missions 1–4, 5–8, 9–12, 13–16). Weapon flashes and blood impacts are new
 pixel-art sprites; blood uses the sector portal clipping window.
 
+## Editable resources in the JAR
+
+Weapon frames, muzzle flashes, blood, HUD and model atlases are directly loaded
+from editable PNG files. The JAR also contains editable mesh/animation JSON and
+campaign source JSON; binary models and levels are still compiled runtime data and
+must be rebuilt after geometry edits. Existing wall/floor textures are 4-bit BMP,
+and audio is WAV/MIDI. See `open/README.txt` inside the JAR for paths, limits,
+repacking instructions and the mesh JSON converter. Model PNG edits show in
+**TEXTURE** shading mode; colours above the 254-entry palette are quantized.
+Replacing images and reinstalling the JAR is supported, but phone memory and
+performance of this larger resource package have not been tested on a device.
+
 ## Release Artifacts
 
 - `/releases/ChasmTheRift.jar` — Preverified J2ME MIDlet suite (`CLDC-1.1` / `MIDP-2.0`)
@@ -318,7 +330,8 @@ new level loads. Collected keys are shown as coloured chips in the HUD.
 - **Bottom strip, two rows:** HP / armour / ammo with icons from the original `NSTAT.CEL` art (`WICONS.CEL` for the ammo icon), then the name of the weapon in hand and the enemies still alive. The rifle shows `INF` ammo. The strip is sized from the device font (`16 px icons + font height + 2`) so the second row is not clipped.
 - **MUSIC** and **SOUND FX** (pause menu, items 4 and 5): switch background music and sound effects on or off separately. Choices are saved. Turning SOUND FX off also skips the sound-effect work on each shot, which helps on slower phones.
 - **DEV MODE** (pause menu, third item): toggles god mode and a debug overlay across the top of the 3D view with the player's X/Z position, facing angle, FPS, dismembered-limb count (`LIMBS`) and the shading tag. FPS and LIMBS are shown only in this mode. The setting persists across levels.
-- The icons are cropped at build time by `tools/build_assets.py` into `res/hud_icons.bin`.
+- Icons are editable PNGs in `res/open/graphics/hud`; the source asset compiler
+  uses `res/hud_icons.bin` only as an intermediate to regenerate them.
 
 ## First-person weapon sprites
 
@@ -331,8 +344,9 @@ shot/recoil frames and a short visual lowering/return for reload recovery. There
 no separate magazine, reload button or reload sound: ammunition, firing rate and
 switching rules have not changed. The animation and timings are still frame-based.
 
-Sprites are losslessly palette-packed and loaded on demand; only the current decoded
-frame is cached. `res/weapon_sprites/` contains both resolutions and flash variants.
+Sprites are editable RGBA PNGs loaded on demand; only the current decoded frame is
+cached. `res/weapon_sprites/` contains both resolutions, flash variants and a text
+offset table. Edits to a PNG inside the JAR are used after restarting the game.
 To regenerate after editing weapon models/animation or `WEAPON_COOLDOWN`, install
 Pillow for Python and run `tools/bake_weapon_sprites.sh /path/to/python`, then
 `./build.sh`. The bake uses the offline `PolyRenderer3D.renderViewWeapon` method;

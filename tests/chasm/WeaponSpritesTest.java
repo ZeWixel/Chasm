@@ -6,24 +6,28 @@ import java.util.Arrays;
 /** Exercise every shipped sprite and compare compositing with an independent decoder. */
 public final class WeaponSpritesTest {
     private static int[] decode(int size, int slot, int frame, int flash, int bobX, int bobY, int background) throws Exception {
-        DataInputStream d = new DataInputStream(WeaponSpritesTest.class.getResourceAsStream(
-                "/weapon_sprites/" + size + "/" + slot + "_" + frame + "_" + flash + ".bin"));
-        if (d.readInt() != 0x57535031) throw new AssertionError("bad magic");
-        int x0 = d.readShort(), y0 = d.readShort(), width = d.readUnsignedShort(), height = d.readUnsignedShort();
-        int count = d.readUnsignedShort(), n = d.readUnsignedByte();
-        int[] palette = new int[count];
-        for (int i = 0; i < count; i++) palette[i] = 0xff000000 | (d.readUnsignedByte() << 16) | (d.readUnsignedByte() << 8) | d.readUnsignedByte();
+        java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(
+                WeaponSpritesTest.class.getResourceAsStream("/weapon_sprites/offsets.txt"), "UTF-8"));
+        int x0 = Integer.MIN_VALUE, y0 = 0;
+        String line;
+        while ((line = reader.readLine()) != null) {
+            if (line.startsWith("#") || line.trim().length() == 0) continue;
+            String[] f = line.trim().split(" +");
+            if (Integer.parseInt(f[0])==size && Integer.parseInt(f[1])==slot && Integer.parseInt(f[2])==frame && Integer.parseInt(f[3])==flash) {
+                x0=Integer.parseInt(f[4]); y0=Integer.parseInt(f[5]); break;
+            }
+        }
+        reader.close(); if (x0==Integer.MIN_VALUE) throw new AssertionError("missing offset");
+        java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(WeaponSpritesTest.class.getResourceAsStream(
+                "/weapon_sprites/" + size + "/" + slot + "_" + frame + "_" + flash + ".png"));
+        int width=image.getWidth(),height=image.getHeight();
         int vw = PortalRenderer.VIEWPORT_WIDTH, vh = PortalRenderer.VIEWPORT_HEIGHT;
         int[] out = new int[vw * vh]; Arrays.fill(out, background);
         int dx = x0 + bobX * vw / 240, dy = y0 + bobY * vh / 288;
         for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
-            int idx = n == 1 ? d.readUnsignedByte() : d.readUnsignedShort();
-            if (idx >= count) throw new AssertionError("invalid palette index");
-            int sx = dx + x, sy = dy + y;
-            if (idx != 0 && sx >= 0 && sx < vw && sy >= 0 && sy < vh) out[sy * vw + sx] = palette[idx];
+            int c=image.getRGB(x,y); int sx=dx+x, sy=dy+y;
+            if ((c >>> 24)!=0 && sx>=0 && sx<vw && sy>=0 && sy<vh) out[sy*vw+sx]=WeaponSprites.blend(c,out[sy*vw+sx]);
         }
-        if (d.read() != -1) throw new AssertionError("trailing bytes");
-        d.close();
         return out;
     }
 

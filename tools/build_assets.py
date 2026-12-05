@@ -1654,4 +1654,6 @@ if __name__ == "__main__":
     build_models_pack()
     build_ui_pack()
     build_all_levels()
+    from export_open_assets import export_assets
+    export_assets()
     print("[SUCCESS] All Chasm C3D2/C3B & 3D polygonal assets built into %s" % RES_DIR)

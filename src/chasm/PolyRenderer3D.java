@@ -772,20 +772,21 @@ public final class PolyRenderer3D {
             mode = SHADE_FLAT;
         }
         if (mode == SHADE_TEXTURE) {
+            int[] atlasPalette = model.texPalette != null ? model.texPalette : texRGB;
             if (perspectiveCorrect) {
                 int fallback = applyShadeAndTint(model.triFlatRGB[t], totalShade, tintRGB);
                 fillPerspectiveTexture(
                     scrX[i0], scrY[i0], vz[i0], model.triU[t * 3] & 255, model.triV[t * 3] & 65535,
                     scrX[i1], scrY[i1], vz[i1], model.triU[t * 3 + 1] & 255, model.triV[t * 3 + 1] & 65535,
                     scrX[i2], scrY[i2], vz[i2], model.triU[t * 3 + 2] & 255, model.triV[t * 3 + 2] & 65535,
-                    model.texData, model.texH, texRGB, totalShade, tintRGB, fallback,
+                    model.texData, model.texH, atlasPalette, totalShade, tintRGB, fallback,
                     transparentTexHoles, usePortalClips, screenBuffer);
             } else if (transparentTexHoles) {
                 fillTriangleTexturedTransparent(
                     scrX[i0], scrY[i0], model.triU[t * 3] & 0xFF, model.triV[t * 3] & 0xFFFF,
                     scrX[i1], scrY[i1], model.triU[t * 3 + 1] & 0xFF, model.triV[t * 3 + 1] & 0xFFFF,
                     scrX[i2], scrY[i2], model.triU[t * 3 + 2] & 0xFF, model.triV[t * 3 + 2] & 0xFFFF,
-                    model.texData, model.texH, texRGB, totalShade, tintRGB,
+                    model.texData, model.texH, atlasPalette, totalShade, tintRGB,
                     usePortalClips, screenBuffer
                 );
             } else {
@@ -794,7 +795,7 @@ public final class PolyRenderer3D {
                     scrX[i0], scrY[i0], model.triU[t * 3] & 0xFF, model.triV[t * 3] & 0xFFFF,
                     scrX[i1], scrY[i1], model.triU[t * 3 + 1] & 0xFF, model.triV[t * 3 + 1] & 0xFFFF,
                     scrX[i2], scrY[i2], model.triU[t * 3 + 2] & 0xFF, model.triV[t * 3 + 2] & 0xFFFF,
-                    model.texData, model.texH, texRGB, totalShade, fallback, tintRGB,
+                    model.texData, model.texH, atlasPalette, totalShade, fallback, tintRGB,
                     usePortalClips, screenBuffer
                 );
             }
