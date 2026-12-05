@@ -7,6 +7,26 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'tools'))
 from build_campaign import load_maps, validate
 levels = load_maps()
+# The spawn/exit marker itself must not accidentally introduce a covered tile
+# into an otherwise outdoor yard. These mutations reproduced the floating roofs.
+for index, flag in ((0, 'sky_start'), (1, 'sky_start'), (8, 'sky_exit')):
+    broken = dict(levels[index]); broken[flag] = False
+    try:
+        validate(broken)
+    except AssertionError as exc:
+        assert 'indoor marker surrounded by sky' in str(exc)
+    else:
+        raise AssertionError('floating marker roof accepted in mission %d' % (index+1))
+# Reopening a side of the city gate removes its supporting jamb and would
+# expose the roof as a free-standing canopy.
+broken = dict(levels[8]); broken['rows'] = list(broken['rows'])
+row = broken['rows'][11]; broken['rows'][11] = row[:17] + 'O' + row[18:]
+try:
+    validate(broken)
+except AssertionError as exc:
+    assert 'door missing supporting jambs' in str(exc)
+else:
+    raise AssertionError('unsupported gate accepted')
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
 for name, slots in (('materials', (1,2,4,5)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4))):

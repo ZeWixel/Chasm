@@ -24,7 +24,7 @@ public final class DoorTest {
         require(w.getSectorDataAtPoint(w.playerBody.x,w.playerBody.z)!=door, "walked through locked door");
         require(w.applyItemPickup(key), "could not collect key");
         for (int i=0;i<45;i++) { w.movePlayer(dy*(6<<16),dx*(6<<16),0); w.updateTick(); }
-        require(door.ceilingHeight==128, "door did not open fully");
+        require(door.ceilingHeight==door.openCeilingHeight, "door did not open fully");
         require(w.hasLineOfSight(c(fromX),c(fromY),c(doorX+dx),c(doorY+dy)), "open door still blocks shots");
         require(w.getSectorDataAtPoint(w.playerBody.x,w.playerBody.z)!=door &&
                 (dx==0 ? (w.playerBody.z-c(doorY))*dy > 0 : (w.playerBody.x-c(doorX))*dx > 0),
@@ -50,12 +50,13 @@ public final class DoorTest {
         require(gate.ceilingHeight==gate.floorHeight, "city gate opened with green card");
         city.applyItemPickup(GameWorld.ITEM_KEY_GOLD);
         for (int i=0;i<20;i++) city.updateTick();
-        require(gate.ceilingHeight==128, "city gate did not open with gold key");
+        require(gate.ceilingHeight==gate.openCeilingHeight, "city gate did not open with gold key");
         city.loadLevel(8);
         require(!city.hasGoldKey && city.getSectorDataAtPoint(c(17),c(12)).ceilingHeight==0, "city gate/key did not reset");
         // Also exercise gold door handling independently of level geometry.
         GameWorld w = new GameWorld();
-        w.sectors = new SectorData[]{new SectorData((short)0,(short)0,(short)0,(byte)0,(byte)0,(short)8,(short)((8<<8)|6),(short)103)};
+        w.sectors = new SectorData[]{new SectorData((short)0,(short)0,(short)128,(byte)0,(byte)0,(short)8,(short)((8<<8)|6),(short)103)};
+        w.sectors[0].ceilingHeight=0;
         w.playerBody.x=c(8)-(60<<16); w.playerBody.z=c(6);
         Method tick=GameWorld.class.getDeclaredMethod("updateDoors"); tick.setAccessible(true);
         tick.invoke(w); require(w.sectors[0].ceilingHeight==0, "gold door opened without key");

@@ -6,7 +6,7 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 1. **C3D2/C3B BSP-Portal World Renderer (`PortalRenderer`)**:
    - Adapted from `CovertOps3D-RE`'s BSP-portal engine (`PortalRenderer`, `CustomLevelLoader`, `CustomMaterialSet`, `BSPNode`, `Sector`, `WallDefinition`, `RenderUtils`).
-   - The first nine missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level9.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140 and 179 traversable cells respectively; each has a 24-unit platform on the route to the objective.
+   - The first nine missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level9.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140 and 170 traversable cells respectively; each has a 24-unit platform on the route to the objective.
    - The industrial missions use the `RESOURCE.01` / `FLOORS.01` palette; the Egyptian missions use stone textures from `tex.zip`, and the medieval city uses masonry, timber and bookcase textures from the same archive. Horizontal surfaces use separately selected floor/ceiling textures, including stone, sand, cobbles and wood. They use door and masked-fence textures rather than copying original level geometry.
 
 
@@ -30,7 +30,9 @@ Nine custom missions ship in order: **The Power Station**, **The Military Base**
 **The Tomb of Death**, **The Curse of The Pharaohs** and **The City of Dander**. Each has
 rooms, corridors and raised platforms; the first, second, fifth and ninth have outdoor areas.
 The fifth starts the Egyptian era; missions 5–9 use gold keys. Locked doors open by
-approaching with the matching key, and keys reset on level load.
+approaching with the matching key, and keys reset on level load. Covered areas use
+ceilings 24 units below the outdoor wall top, and exterior doorways have supporting
+jambs and lintels even when open. Outdoor start and exit markers remain open to sky.
 
 To complete a level, defeat every enemy and press `*`; there is no exit marker.
 Masked fences have transparent holes and block movement, but not sight or shots.
@@ -128,6 +130,7 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
 - `MaskedWallTest` — real background through holes, collisions, and entity occlusion.
 - `SkyDoorTest` — indoor ceilings stay below the sky at exterior doors at both resolutions.
 - `CoveredPassageTest` — level-floor entrances, overhead lintels, locked doors and sky clipping in missions 5 and 9.
+- `RoofStructureTest` — roof heights and outdoor boundaries across the campaign, plus 576 closed-courtyard views with indoor textures swapped to detect floating surfaces.
 - `SarcophagusTest` — fan animation, switching, weapon immunity, player hazard and boss luring in both AI modes.
 - `LavaTest` — contact damage, jumping, recovery to the bridge and death/reset.
 - `SphinxTest` — staged statue, guardian, weapon damage, occlusion and reset.
@@ -162,7 +165,9 @@ python3 tools/build_campaign.py
 `/tmp/CovertOps3D-RE/scripts`. Map source and placements are in
 `tools/campaign/levels.json`. Validation rejects disconnected cells, maps over 256
 cells, inaccessible key/door sequences and an objective reachable without jumping. `C` grid cells
-represent level-floor covered passages with a 24-unit overhead lintel. `tools/build_assets.py` itself
+represent level-floor covered passages; all covered cells have a 24-unit overhead
+lintel at sky boundaries. Validation also rejects unsupported covered components,
+markers enclosed by sky, and door cells without supporting jambs. `tools/build_assets.py` itself
 still uses absolute paths (`ROOT_DIR = /home/user/Chasm`,
 `CSM_BIN = /tmp/ChasmTheRift/CSM.BIN`); adjust them for other checkouts.
 

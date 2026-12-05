@@ -5,6 +5,8 @@ public final class SectorData {
     public short sectorId;
     public short floorHeight;
     public short ceilingHeight;
+    // Authored ceiling height: sliding doors temporarily lower ceilingHeight.
+    public final short openCeilingHeight;
     public byte  ceilingTextureId;
     public byte  floorTextureId;
 
@@ -26,6 +28,7 @@ public final class SectorData {
         this.sectorId         = id;
         this.floorHeight      = floorH;
         this.ceilingHeight    = ceilingH;
+        this.openCeilingHeight = ceilingH;
         this.ceilingTextureId = ceilTex;
         this.floorTextureId   = floorTex;
         this.baseLightLevel   = light;

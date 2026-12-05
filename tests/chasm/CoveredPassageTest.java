@@ -45,7 +45,7 @@ public final class CoveredPassageTest {
         // Indoor ceilings must not paint over the sky while the gate animates.
         w.playerBody.x=c(outside-1);
         int ceilingChanges=0;
-        for (int h=0;h<=128;h+=64) {
+        for (int h=0;h<=104;h+=52) {
             door.ceilingHeight=(short)h;
             int[] before=render(w);
             Sprite[] saved=new Sprite[w.sectors.length];
@@ -74,7 +74,7 @@ public final class CoveredPassageTest {
         require(w.playerBody.x < c(doorX) && door.ceilingHeight==0, "locked gate was bypassed");
         require(w.applyItemPickup(GameWorld.ITEM_KEY_GOLD), "could not obtain gold key");
         walkTo(w,c(doorX+1));
-        require(door.ceilingHeight==128, "gold gate did not open");
+        require(door.ceilingHeight==door.openCeilingHeight, "gold gate did not open");
         walkTo(w,c(outside));
     }
     public static void main(String[] args) {

@@ -1588,7 +1588,7 @@ public final class GameWorld {
         if (sectors == null || gameOver) return;
         for (int i = 0; i < sectors.length; i++) {
             SectorData door = sectors[i];
-            if (!isDoorSector(door) || door.ceilingHeight >= 128) continue;
+            if (!isDoorSector(door) || door.ceilingHeight >= door.openCeilingHeight) continue;
             int tag = door.getSectorTag();
             int x = ((((tag >> 8) - 7) * 96) + 48) << 16;
             int z = ((((tag & 255) - 7) * 96) + 48) << 16;
@@ -1601,7 +1601,7 @@ public final class GameWorld {
             if (door.ceilingHeight > door.floorHeight || (unlocked && dx + dz <= 74)) {
                 if (door.ceilingHeight == door.floorHeight) SoundManager.playSfx(SoundManager.SFX_DOOR);
                 int h = door.ceilingHeight + 8;
-                door.ceilingHeight = (short)(h > 128 ? 128 : h);
+                door.ceilingHeight = (short)(h > door.openCeilingHeight ? door.openCeilingHeight : h);
             } else if (!unlocked && dx + dz <= 64 && hudMessageTimer < 10) {
                 setMessage(type == DOOR_GREEN ? "NEED GREEN CARD" : type == DOOR_RED ? "NEED RED CARD" : "NEED GOLD KEY", 30);
             }

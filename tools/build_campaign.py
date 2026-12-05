@@ -19,6 +19,13 @@ from png_to_bmp4 import read_png, to_indexed_15, write_bmp4
 
 SCALE = 96
 PLATFORM = 24
+OUTDOOR_CEILING = 128
+INDOOR_CEILING = 104  # 24-unit roof/lintel above every covered space
+
+
+def is_sky(level, x, y):
+    c = level['rows'][y][x]
+    return c in 'OQ' or (c == 'S' and level.get('sky_start', False)) or (c == 'E' and level.get('sky_exit', False))
 
 
 def load_maps():
@@ -33,6 +40,33 @@ def validate(level):
     cells = {(x, y): (PLATFORM if c in 'PQ' else 0)
              for y, row in enumerate(rows) for x, c in enumerate(row) if c != '#'}
     assert 0 < len(cells) <= 256
+    for marker in 'SE':
+        for y,row in enumerate(rows):
+            for x,c in enumerate(row):
+                if c != marker or is_sky(level, x, y): continue
+                neighbours = [(x+dx,y+dy) for dx,dy in ((-1,0),(1,0),(0,-1),(0,1)) if (x+dx,y+dy) in cells]
+                assert len(neighbours) < 2 or not all(is_sky(level, *p) for p in neighbours), 'indoor marker surrounded by sky'
+    # Covered components need structural support at an adjacent solid wall;
+    # stray indoor start/exit cells inside a courtyard otherwise become floating roofs.
+    covered = {p for p in cells if not is_sky(level, *p)}
+    while covered:
+        start = next(iter(covered)); covered.remove(start)
+        pending = [start]; supported = False
+        while pending:
+            x,y = pending.pop()
+            for nx,ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+                if (nx,ny) not in cells:
+                    supported = True
+                elif (nx,ny) in covered:
+                    covered.remove((nx,ny)); pending.append((nx,ny))
+        assert supported, 'unsupported covered component'
+    # Door cells form openings through a wall, not free-standing roof panels.
+    # Solid cells on opposite sides are the jambs supporting the lintel.
+    for y,row in enumerate(rows):
+        for x,c in enumerate(row):
+            if c not in 'DGRY': continue
+            solid = lambda p: p not in cells
+            assert (solid((x-1,y)) and solid((x+1,y))) or (solid((x,y-1)) and solid((x,y+1))), 'door missing supporting jambs'
     # Room-specific texture overrides are reserved for the medieval palette.
     for x0,y0,x1,y1,tex in level.get('wall_regions', []):
         assert level.get('theme') == 'medieval'
@@ -205,8 +239,9 @@ def compile_level(index, level):
     def zone(x,y):
         c = rows[y][x]
         # Doors are isolated; sky, ceiling height, raised floors and lava split sectors.
-        # C is a level-floor covered passage with a 24-unit-thick overhead lintel.
-        return (cells[x,y], c in 'OQ' or (c == 'S' and level.get('sky_start', False)), (x,y) if c in 'DGRY' or (x,y) in isolated else ('lava' if c == 'L' else None), 104 if c == 'C' else 128)
+        # Every covered room has an overhead lintel wherever it meets the sky.
+        sky = is_sky(level, x, y)
+        return (cells[x,y], sky, (x,y) if c in 'DGRY' or (x,y) in isolated else ('lava' if c == 'L' else None), OUTDOOR_CEILING if sky else INDOOR_CEILING)
     rects, owners = [], {}
     for x0,y0 in sorted(cells, key=lambda p:(p[1],p[0])):
         if (x0,y0) not in unassigned:
