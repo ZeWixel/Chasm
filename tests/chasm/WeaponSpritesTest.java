@@ -46,11 +46,13 @@ public final class WeaponSpritesTest {
                 boolean changes = false;
                 for (int frame = 0; frame <= duration; frame++) for (int flash = 0; flash < 2; flash++) {
                     int tick = frame == 0 ? 0 : duration - frame + 1;
-                    if (WeaponSprites.frameFor(duration, tick) != frame) throw new AssertionError("frame mapping");
+                    int sampled = frame == 0 ? 0 : 1 + ((frame - 1) / 2) * 2;
+                    if (duration % 2 == 0 && sampled == duration - 1) sampled = duration;
+                    if (WeaponSprites.frameFor(duration, tick) != sampled) throw new AssertionError("frame mapping");
                     for (int i = 0; i < 2; i++) {
                         int[] actual = new int[PortalRenderer.SCREEN_BUFFER_SIZE]; Arrays.fill(actual, backgrounds[i]);
                         sprites.draw(slot, duration, tick, flash != 0, bx[i], by[i], actual);
-                        int[] expected = decode(size, slot, frame, flash, bx[i], by[i], backgrounds[i]);
+                        int[] expected = decode(size, slot, sampled, flash, bx[i], by[i], backgrounds[i]);
                         if (!Arrays.equals(actual, expected)) throw new AssertionError("sprite composition " + size + "/" + slot + "/" + frame);
                         if (frame == 0 && Arrays.equals(actual, newFilled(actual.length, backgrounds[i])))
                             throw new AssertionError("empty idle sprite " + size + "/" + slot);

@@ -10,7 +10,16 @@ parser.add_argument('output', type=Path)
 args = parser.parse_args()
 durations = tuple(int(line) for line in (args.input / 'durations.txt').read_text().splitlines())
 files = sorted(args.input.glob('*/*.png'))
-if len(durations) != 6 or len(files) != 4 * sum(duration + 1 for duration in durations):
+def selected_frames(duration):
+    frames = list(range(1, duration + 1, 2))
+    if duration % 2 == 0:
+        frames[-1] = duration
+    return [0] + frames
+
+expected = {f'{size}/{slot}_{frame}_{flash}.png'
+            for size in range(2) for slot, duration in enumerate(durations)
+            for frame in selected_frames(duration) for flash in range(2)}
+if len(durations) != 6 or {str(f.relative_to(args.input)) for f in files} != expected:
     raise SystemExit('Unexpected weapon frame set')
 lines = ['# size slot frame flash x y; pixels are in the PNG with the same name']
 for source in files:
@@ -32,5 +41,11 @@ for source in files:
     target.parent.mkdir(parents=True, exist_ok=True)
     image.crop(box).save(target, optimize=True)
     lines.append(f'{source.parent.name} {slot} {frame} {flash} {x - 8} {y - 8 + dip}')
+# Remove stale generated frames from earlier, denser bakes only after all new
+# frames were written. Leave unrelated user assets alone.
+for old in args.output.glob('*/*.png'):
+    parts = old.stem.split('_')
+    if old.parent.name in ('0', '1') and len(parts) == 3 and all(p.isdigit() for p in parts) and str(old.relative_to(args.output)) not in expected:
+        old.unlink()
 (args.output / 'offsets.txt').write_text('\n'.join(lines) + '\n', encoding='ascii')
 print('Wrote %d editable PNG sprites and offsets' % len(files))

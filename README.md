@@ -346,7 +346,9 @@ switching rules have not changed. The animation and timings are still frame-base
 
 Sprites are editable RGBA PNGs loaded on demand; only the current decoded frame is
 cached. `res/weapon_sprites/` contains both resolutions, flash variants and a text
-offset table. Edits to a PNG inside the JAR are used after restarting the game.
+offset table. Roughly half the shot frames are retained and held for two ticks;
+firing and cooldown timing are unchanged. Edits to a PNG inside the JAR are used
+after restarting the game.
 To regenerate after editing weapon models/animation or `WEAPON_COOLDOWN`, install
 Pillow for Python and run `tools/bake_weapon_sprites.sh /path/to/python`, then
 `./build.sh`. The bake uses the offline `PolyRenderer3D.renderViewWeapon` method;

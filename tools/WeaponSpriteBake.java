@@ -32,6 +32,9 @@ public final class WeaponSpriteBake {
                 if (model == null || model.fCount < 2) throw new IllegalStateException("Missing weapon frames: " + slot);
                 int duration = GameWorld.WEAPON_COOLDOWN[slot];
                 for (int frame = 0; frame <= duration; frame++) {
+                    // Same sampling as WeaponSprites.frameFor; keep idle and
+                    // the final recovery pose while holding shots for two ticks.
+                    if (frame > 0 && frame != WeaponSprites.frameFor(duration, duration - frame + 1)) continue;
                     int frameA = 0, frameB = 0, interp = 0;
                     if (frame > 0) {
                         int phase = frame - 1;

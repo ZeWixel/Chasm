@@ -16,6 +16,7 @@ python3 tests/test_pvs.py
 python3 tests/test_hud_icons.py
 python3 tests/test_open_resources.py
 ./build.sh
+python3 tests/test_jar_resources.py
 
 rm -rf "${OUT_DIR}"
 mkdir -p "${OUT_DIR}"

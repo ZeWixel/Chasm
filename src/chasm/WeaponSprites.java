@@ -16,7 +16,11 @@ public final class WeaponSprites {
     static int frameFor(int duration, int animTick) {
         if (duration <= 0 || animTick <= 0) return 0;
         if (animTick > duration) animTick = duration;
-        return duration - animTick + 1;
+        // Hold each baked shot pose for two ticks, retaining the final pose
+        // even for an even cooldown. The cooldown itself is unchanged.
+        int phase = duration - animTick + 1;
+        int sampled = ((phase - 1) / 2) * 2 + 1;
+        return duration % 2 == 0 && sampled == duration - 1 ? duration : sampled;
     }
     private static int key(int size, int slot, int frame, int flash) {
         return (((size * 6 + slot) * FRAMES + frame) * 2 + flash);

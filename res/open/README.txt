@@ -7,6 +7,8 @@ invalidate its JAD size: either install the JAR directly or update MIDlet-Jar-Si
 
 weapon_sprites/{0,1}/   Weapon animation PNGs: 0=240x288, 1=120x144 render.
                        Names are SLOT_FRAME_FLASH.png; alpha is supported.
+                       Idle is frame 0; animation uses sampled source frame
+                       numbers and holds each selected pose for two game ticks.
 weapon_sprites/offsets.txt  Six numbers: size slot frame flash x y. Change x/y
                        if you change the image crop. Keep dimensions at most
                        256x304 (size 0) or 136x160 (size 1).
@@ -22,7 +24,9 @@ open/textures/models/  Editable PNG texture atlases for monsters, weapons,
                        palette entry. Select TEXTURE in 3D SHADING to see them.
 textures/custom/       Existing BMP textures, directly loaded by the game.
                        Preserve their 4-bit BMP format and dimensions.
-                       Material manifests (*.c3m) are text.
+                       Material manifests (*.c3m) are text. The JAR includes
+                       only manifests used by campaign levels and their BMPs;
+                       extra source textures remain in the project repository.
 sfx_*.wav / mus_*.mid  Sound effects and music, directly editable formats.
 open/levels/levels.json  Editable authored campaign data. Binary .c3b geometry
                        and entities*.bin are generated from it for the phone;
