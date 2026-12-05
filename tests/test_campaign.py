@@ -39,6 +39,20 @@ for change in ('offset', 'angle'):
         assert 'wall statue must face away from its support' in str(exc)
     else:
         raise AssertionError('invalid wall statue accepted: ' + change)
+# The Phantom encounter requires exactly three switches and an outdoor light.
+phantom = levels[11]
+for mode in ('missing_switch', 'missing_light', 'indoor_light'):
+    broken = dict(phantom); broken['props'] = [list(p) for p in phantom['props']]
+    if mode == 'missing_switch': broken['props'].remove(next(p for p in broken['props'] if p[0] == 41))
+    if mode == 'missing_light': broken['props'].remove(next(p for p in broken['props'] if p[0] == 42))
+    if mode == 'indoor_light':
+        p = next(p for p in broken['props'] if p[0] == 42); p[1],p[2] = 12,15
+    try:
+        validate(broken)
+    except AssertionError as exc:
+        assert 'phantom' in str(exc), (mode, str(exc))
+    else:
+        raise AssertionError('invalid Phantom encounter accepted: '+mode)
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
 for name, slots in (('materials', (1,2,4,5)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4))):

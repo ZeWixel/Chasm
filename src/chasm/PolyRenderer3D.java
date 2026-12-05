@@ -370,8 +370,9 @@ public final class PolyRenderer3D {
                     transparentTexHoles = wasTrans;
                 }
             } else if (type == ENT_PROP) {
-                Model3D model = getModel(world.propModelId[idx]);
-                if (model != null) {
+                int propId = world.propModelId[idx];
+                Model3D model = getModel(propId == GameWorld.PHANTOM_SWITCH_MODEL ? 38 : propId == GameWorld.PHANTOM_LIGHT_MODEL ? 41 : propId);
+                if (model != null && (propId != GameWorld.PHANTOM_LIGHT_MODEL || world.phantomLightOn)) {
                     boolean wasTrans = transparentTexHoles;
                     transparentTexHoles = model.texData != null;
                     renderWorldModel(
@@ -384,7 +385,10 @@ public final class PolyRenderer3D {
                         0xFF,
                         MODEL_TO_WORLD_FP,
                         cameraX, camWorldH, cameraZ, sinAngle, cosAngle,
-                        shadeFactor, world.isCrackedStatue(idx) ? 0x482010 : 0, true, screenBuffer
+                        propId == GameWorld.PHANTOM_LIGHT_MODEL ? 256 : shadeFactor,
+                        world.isCrackedStatue(idx) ? 0x482010 :
+                          propId == GameWorld.PHANTOM_SWITCH_MODEL && (world.phantomSwitchMask & (1 << idx)) != 0 ? 0x303000 : 0,
+                        true, screenBuffer
                     );
                     transparentTexHoles = wasTrans;
                 }

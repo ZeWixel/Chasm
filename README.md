@@ -6,7 +6,7 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 1. **C3D2/C3B BSP-Portal World Renderer (`PortalRenderer`)**:
    - Adapted from `CovertOps3D-RE`'s BSP-portal engine (`PortalRenderer`, `CustomLevelLoader`, `CustomMaterialSet`, `BSPNode`, `Sector`, `WallDefinition`, `RenderUtils`).
-   - The first eleven missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level11.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140, 170, 169 and 152 traversable cells respectively; each has a 24-unit platform on the route to the objective.
+   - The first twelve missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level12.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140, 170, 169, 152 and 133 traversable cells respectively; each has a 24-unit platform on the route to the objective.
    - The industrial missions use the `RESOURCE.01` / `FLOORS.01` palette; the Egyptian missions use stone textures from `tex.zip`, and the medieval city uses masonry, timber and bookcase textures from the same archive. Horizontal surfaces use separately selected floor/ceiling textures, including stone, sand, cobbles and wood. They use door and masked-fence textures rather than copying original level geometry.
 
 
@@ -25,12 +25,12 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 ## Branch status (2026-11-11)
 
-Eleven custom missions ship in order: **The Power Station**, **The Military Base**,
+Twelve custom missions ship in order: **The Power Station**, **The Military Base**,
 **The Underground Base**, **The Pit of Sarcophagus**, **Dead River**, **Underdune**,
 **The Tomb of Death**, **The Curse of The Pharaohs**, **The City of Dander**,
-**The Fortress of Desolation** and **Subterranean Horror**. Each has rooms, corridors
-and raised platforms; the first, second, fifth, ninth and tenth have outdoor areas.
-The fifth starts the Egyptian era; missions 5–11 use gold keys. Locked doors open by
+**The Fortress of Desolation**, **Subterranean Horror** and **Phantom's Keep**. Each has rooms, corridors
+and raised platforms; the first, second, fifth, ninth, tenth and twelfth have outdoor areas.
+The fifth starts the Egyptian era; missions 5–12 use gold keys. Locked doors open by
 approaching with the matching key, and keys reset on level load. Covered areas use
 ceilings 24 units below the outdoor wall top, and exterior doorways have supporting
 jambs and lintels even when open. Outdoor start and exit markers remain open to sky.
@@ -74,6 +74,14 @@ then winding underground chambers and a locked vault. These are independently
 authored approximations, not replicas of the original maps. As with earlier missions,
 completion requires defeating all enemies and pressing `*`, rather than reaching a
 specific exit; automated route checks do not constitute a combat playthrough.
+
+Mission 12, Phantom's Keep, has a gold-key route to an outdoor arena. Press `*`
+near each of the three switches; after all are active, lure the weapon-immune boss
+onto the glowing circle. The fight is an independently authored approximation of
+the original three-switch light puzzle, not a recreation: the available data lacks
+the Phantom model, so the boss uses a Stratos model and ordinary enemy attacks.
+The switch order is unrestricted and the effect is a floor marker, not the original
+light beam. Missions 13–16 have not yet been implemented.
 
 This is **not yet the complete 16-level campaign**: 7 missions, subsequent eras,
 missing enemies/weapons and the full story are still outstanding. An automated
@@ -147,6 +155,7 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
 - `RoofStructureTest` — roof heights and outdoor boundaries across the campaign, plus 576 closed-courtyard views with indoor textures swapped to detect floating surfaces.
 - `SarcophagusTest` — fan animation, switching, weapon immunity, player hazard and boss luring in both AI modes.
 - `LavaTest` — contact damage, jumping, recovery to the bridge and death/reset.
+- `PhantomTest` — switch gating, light visibility, weapon immunity, real boss chase and a spawn-to-finish movement run (other enemies removed, god mode).
 - `NextMissionsTest` — missions 10–11 load, enemy damage, completion and reset in both AI modes.
 - `StatueModelTest` — wall-mounted statue placement, both rendered sides of the boss statue and the Sarcophagus model.
 - `SphinxTest` — staged statue, guardian, weapon damage from both sides, occlusion and reset.
@@ -170,7 +179,7 @@ python3 tools/build_assets.py
 ```
 
 `tools/build_assets.py` rebuilds the models, UI, sounds, industrial materials and
-the eleven authored C3B levels. To rebuild just the authored maps using the already
+the twelve authored C3B levels. To rebuild just the authored maps using the already
 committed industrial materials (no `CSM.BIN` needed), run:
 
 ```bash
@@ -188,7 +197,10 @@ still uses absolute paths (`ROOT_DIR = /home/user/Chasm`,
 `CSM_BIN = /tmp/ChasmTheRift/CSM.BIN`); adjust them for other checkouts.
 
 Models are packed in a fixed order: 0–10 monsters, 11–16 weapons in hand, 17–26
-pickups, 27–29 red/green/gold keys, 30–35 props/projectiles, 36 cargo crate. Old `procs*.bin`
+pickups, 27–29 red/green/gold keys, 30–35 props/projectiles, 36 cargo crate,
+37 Sarcophagus, 38 fan switch, 39 fan, 40 boss statue and 41 Phantom light disc.
+The Phantom switch and light sidecar prop ids are 41 and 42 and resolve to mesh ids
+38 and 41 respectively. Old `procs*.bin`
 files are not loaded or used by the custom maps.
 
 ## Controls (keypad)
@@ -200,7 +212,7 @@ files are not loaded or used by the custom maps.
 | 1 / 3 | Strafe left / right |
 | 5 | Fire |
 | 7 / 9 | Previous / next weapon (only owned weapons are selectable) |
-| * | Advance after all enemies are defeated |
+| * | Activate a nearby boss switch, or advance after all enemies are defeated |
 | # | Level map (automap) toggle; the player is a triangle pointing where you face |
 | 0 | Jump (including after clearing a level) |
 | Left soft key | Pause menu |
@@ -427,6 +439,7 @@ The HP and blast values above are the values chosen for this port. They were not
 | 9 | City streets, inn, library, temple and gate court | 170 | 17 / 72 | 8 |
 | 10 | Fortress courtyard, raised key chamber and keep | 169 | 18 / 71 | 8 |
 | 11 | Underground halls, raised key chamber and vault | 152 | 20 / 77 | 8 |
+| 12 | Keep, key chamber, bridge and light-trap arena | 133 | 11 / 46 | 8 |
 
 The designs are condensed interpretations, not replicas of the original layouts.
 References include the [Power Station walkthrough](https://chasmtherift.fandom.com/wiki/The_Power_Station),
@@ -434,7 +447,7 @@ the [secrets guide](https://steamcommunity.com/sharedfiles/filedetails/?id=28754
 and the [episode playthrough](https://superadventuresingaming.blogspot.com/2015/11/chasm-rift-ms-dos.html).
 
 Doors are simplified rising sectors: they open on proximity with the correct key and
-stay open. Missions 4 and 8 have simplified fan and statue encounters; original timers,
+stay open. Missions 4, 8 and 12 have simplified boss encounters; original timers,
 switches, moving wall traps, rain and other boss puzzles are not reproduced. The level 7 lava is an independently authored approximation. The freezer is a room layout, not a simulated temperature effect. The
 masked fence is a thin, collision-blocking portal with binary transparent texels;
 it allows sight and projectiles through. Automatic route tests remove enemies before

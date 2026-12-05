@@ -37,9 +37,9 @@ public final class GameWorld {
 
     // ==================== Chasm Gameplay Constants ====================
     // Hand-authored campaign missions; more missions are still in development.
-    public static final int NUM_LEVELS = 11;
+    public static final int NUM_LEVELS = 12;
     public static final String[] LEVEL_NAMES = {
-        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH", "THE CURSE OF THE PHARAOHS", "THE CITY OF DANDER", "THE FORTRESS OF DESOLATION", "SUBTERRANEAN HORROR"
+        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH", "THE CURSE OF THE PHARAOHS", "THE CITY OF DANDER", "THE FORTRESS OF DESOLATION", "SUBTERRANEAN HORROR", "PHANTOM'S KEEP"
     };
 
     public static final String[][] LEVEL_BRIEFINGS = {
@@ -53,7 +53,8 @@ public final class GameWorld {
         {"MISSION 8: THE SPHINX", "Find the gold key and cross", "the ledge. Shoot the statue,", "then defeat it or its guardian."},
         {"MISSION 9: CITY OF DANDER", "Jump to the temple key.", "Cross the covered passage and", "unlock the city gate."},
         {"MISSION 10: THE FORTRESS", "Explore the fortress courtyard.", "Jump to the gold key, then", "unlock the keep and clear it."},
-        {"MISSION 11: SUBTERRANEAN", "Explore the ancient passages.", "Jump up to retrieve the key,", "then unlock the lower vault."}
+        {"MISSION 11: SUBTERRANEAN", "Explore the ancient passages.", "Jump up to retrieve the key,", "then unlock the lower vault."},
+        {"MISSION 12: PHANTOM KEEP", "Find the gold key and bridge.", "Activate three switches, then", "lure the phantom into light."}
     };
 
     /** One-based mission numbers are UI labels; resource indexes stay zero-based. */
@@ -77,19 +78,20 @@ public final class GameWorld {
     public static final int STATE_PAIN   = MSTATE_PAIN;
     public static final int STATE_DEAD   = MSTATE_DEAD;
 
-    // Types 0..10 match model slots; type 11 is the boss, type 12 a temporary guardian.
+    // Types 0..10 match model slots; 11/12 are Sarcophagus encounters and
+    // 13 is a temporary Stratos stand-in for the unavailable Phantom model.
     // Matches monster order in models.bin (MONGF, WMAN, SPIDER, TT_TOWER, FAUST1, DEADMAN1, PANT1, JOKER6, SCELET3, LION4, VIKING4)
     public static final String[] MONSTER_NAMES = {
         "MONG", "STRATOS", "SCORPION", "TURRET", "FAUST", "ZOMBIE",
-        "PUNISHER", "JOKER", "SKELETON", "LIONMAN", "VIKING", "SARCOPHAGUS", "SARCOPHAGUS GUARDIAN"
+        "PUNISHER", "JOKER", "SKELETON", "LIONMAN", "VIKING", "SARCOPHAGUS", "SARCOPHAGUS GUARDIAN", "PHANTOM"
     };
 
     public static final int[] MONSTER_MAX_HP = {
-        70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180, 600, 600
+        70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180, 600, 600, 600
     };
 
-    // Both bosses use the Sarcophagus mesh; their gameplay types remain distinct.
-    public static int monsterModelId(int type) { return type == 11 || type == 12 ? 37 : type; }
+    // Both Sarcophagus encounters share a mesh; Phantom uses a Stratos stand-in.
+    public static int monsterModelId(int type) { return type == 11 || type == 12 ? 37 : type == 13 ? 1 : type; }
 
     public static final int ENEMY_SIMPLE = 0;
     public static final int ENEMY_AGGRESSIVE = 1;
@@ -233,6 +235,10 @@ public final class GameWorld {
     private static final int SPHINX_STATUE_HP = 360;
     private static final int SECTOR_LAVA = 104;
     public boolean fanOn = false;
+    public static final int PHANTOM_SWITCH_MODEL = 41, PHANTOM_LIGHT_MODEL = 42;
+    public int phantomSwitchMask = 0;
+    public int phantomSwitchCount = 0;
+    public boolean phantomLightOn = false;
 
     /** Developer mode (pause menu toggle): god mode + extra debug HUD. Persists across levels. */
     public boolean devMode = false;
@@ -485,6 +491,8 @@ public final class GameWorld {
         this.levelTick = 0;
         this.levelCompleted = false;
         this.fanOn = false;
+        this.phantomSwitchMask = this.phantomSwitchCount = 0;
+        this.phantomLightOn = false;
         this.gameOver = false;
         this.muzzleFlashTimer = 0;
         this.damageFlashTimer = 0;
@@ -594,7 +602,8 @@ public final class GameWorld {
                 if (i >= MAX_PROPS) continue;
 
                 if ((modelId < 30 || modelId > 32) && modelId != 36
-                        && modelId != FAN_SWITCH_MODEL && modelId != FAN_MODEL && modelId != SPHINX_STATUE_MODEL) modelId = 30;
+                        && modelId != FAN_SWITCH_MODEL && modelId != FAN_MODEL && modelId != SPHINX_STATUE_MODEL
+                        && modelId != PHANTOM_SWITCH_MODEL && modelId != PHANTOM_LIGHT_MODEL) modelId = 30;
                 propActive[i] = true;
                 propHalfX[i] = halfX << 16;
                 propHalfZ[i] = halfZ << 16;
@@ -690,7 +699,8 @@ public final class GameWorld {
 
     // ==================== Barrel helpers (restored from 055acab, door-free) ====================
     private boolean isSolidProp(int p) {
-        return propActive[p] && propModelId[p] != FAN_SWITCH_MODEL && propModelId[p] != FAN_MODEL;
+        return propActive[p] && propModelId[p] != FAN_SWITCH_MODEL && propModelId[p] != FAN_MODEL
+                && propModelId[p] != PHANTOM_SWITCH_MODEL && propModelId[p] != PHANTOM_LIGHT_MODEL;
     }
     private boolean isShootableProp(int p) {
         return isBarrel(p) || (p >= 0 && p < propCount && propActive[p] && propModelId[p] == SPHINX_STATUE_MODEL);
@@ -1284,8 +1294,8 @@ public final class GameWorld {
         if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) return;
         // Sarcophagus needs the fan. The released guardian can be shot: it
         // must not become an invulnerable shield between the player and statue.
-        if (monType[m] == 11) {
-            if (hudMessageTimer < 10) setMessage("LURE SARCOPHAGUS INTO FAN", 50);
+        if (monType[m] == 11 || monType[m] == 13) {
+            if (hudMessageTimer < 10) setMessage(monType[m] == 11 ? "LURE SARCOPHAGUS INTO FAN" : "LURE PHANTOM INTO LIGHT", 50);
             return;
         }
 
@@ -1501,11 +1511,26 @@ public final class GameWorld {
         return monCount > 0;
     }
 
-    /** '*' completes a cleared level, or operates the nearby fan switch. */
+    /** '*' completes a cleared level or operates a nearby encounter switch. */
     public void interactOrNextLevel() {
         if (gameOver) return;
         if (isSectorClear()) { levelCompleted = true; return; }
         if (onlyDormantGuardianLeft()) { setMessage("SHOOT THE STATUE", 90); return; }
+        for (int i = 0; i < propCount; i++) {
+            if (!propActive[i] || propModelId[i] != PHANTOM_SWITCH_MODEL) continue;
+            int dx = Math.abs(playerBody.x - propX[i]) >> 16;
+            int dz = Math.abs(playerBody.z - propZ[i]) >> 16;
+            if (dx + dz <= 70 && hasLineOfSight(playerBody.x, playerBody.z, propX[i], propZ[i])) {
+                if ((phantomSwitchMask & (1 << i)) == 0) {
+                    phantomSwitchMask |= 1 << i;
+                    phantomSwitchCount++;
+                    phantomLightOn = phantomSwitchCount >= 3;
+                    setMessage(phantomLightOn ? "LIGHT OPEN - LURE PHANTOM" : "SWITCH " + phantomSwitchCount + "/3", 75);
+                    SoundManager.playSfx(SoundManager.SFX_SWITCH);
+                } else setMessage("SWITCH ALREADY ON", 40);
+                return;
+            }
+        }
         for (int i = 0; i < propCount; i++) {
             if (!propActive[i] || propModelId[i] != FAN_SWITCH_MODEL) continue;
             int dx = Math.abs(playerBody.x - propX[i]) >> 16;
@@ -1518,6 +1543,25 @@ public final class GameWorld {
             }
         }
         setMessage("CLEAR ALL ENEMIES FIRST", 50);
+    }
+
+    /** The marked light kills only the Phantom, and only after all three switches. */
+    private void updatePhantomLight() {
+        if (!phantomLightOn || gameOver) return;
+        for (int p = 0; p < propCount; p++) {
+            if (!propActive[p] || propModelId[p] != PHANTOM_LIGHT_MODEL) continue;
+            for (int m = 0; m < monCount; m++) {
+                if (monType[m] != 13 || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_INACTIVE) continue;
+                int dx = Math.abs(monX[m] - propX[p]) >> 16, dz = Math.abs(monZ[m] - propZ[p]) >> 16;
+                if (dx <= 48 && dz <= 48 && dx * dx + dz * dz <= 48 * 48
+                        && hasLineOfSight(monX[m], monZ[m], propX[p], propZ[p])) {
+                    monHP[m] = 0; monState[m] = MSTATE_DEAD; monStateTick[m] = 0;
+                    monFrameA[m] = 8; monFrameB[m] = 9; monInterp[m] = 0;
+                    monstersKilled++; SoundManager.playSfx(SoundManager.SFX_MON_DIE);
+                    setMessage("PHANTOM DEFEATED", 75); checkAllMonstersCleared();
+                }
+            }
+        }
     }
 
     /** The non-solid fan pulls Sarcophagus and kills him or a player at the wheel. */
@@ -1666,6 +1710,7 @@ public final class GameWorld {
         updateBlastFx();
         updateMonsters();
         updateFanTrap();
+        updatePhantomLight();
     }
 
     private void updateDetachedLimbs() {
@@ -1836,7 +1881,7 @@ public final class GameWorld {
                 // Can only attack if monster still has at least one arm!
                 boolean hasArm = (monPartMask[m] & (Model3D.MASK_RIGHT_HAND | Model3D.MASK_LEFT_HAND)) != 0;
 
-                int chaseDist = monType[m] == 11 ? (45 << 16) :
+                int chaseDist = (monType[m] == 11 || monType[m] == 13) ? (45 << 16) :
                         (enemyBehavior == ENEMY_AGGRESSIVE) ? (320 << 16) : (150 << 16);
                 if (hasArm && distApprox < chaseDist && (monStateTick[m] > 10)
                         && hasLineOfSight(monX[m], monZ[m], playerBody.x, playerBody.z)) {

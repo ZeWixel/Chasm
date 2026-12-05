@@ -84,7 +84,7 @@ def validate(level):
         assert sum(row.count(marker) for row in rows) == 1
     spawn = next((x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c == 'S')
     exit_ = next((x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c == 'E')
-    for entries, allowed in ((level['monsters'], range(13)), (level['items'], range(17,30))):
+    for entries, allowed in ((level['monsters'], range(14)), (level['items'], range(17,30))):
         assert len(entries) <= 48
         for kind,x,y in entries:
             assert kind in allowed and (x,y) in cells and (x,y) not in (spawn, exit_)
@@ -96,7 +96,7 @@ def validate(level):
         assert len(prop) in (5,6)
         kind,x,y,ox,oz = prop[:5]
         angle = prop[5] if len(prop) == 6 else (6 if kind == 38 else 2 if kind in (39,40) else 0)
-        assert kind in (30,31,32,36,38,39,40) and (x,y) in cells and rows[y][x] not in 'DGRY'
+        assert kind in (30,31,32,36,38,39,40,41,42) and (x,y) in cells and rows[y][x] not in 'DGRY'
         assert 0 <= angle < 8
         if kind == 31:
             # FARAON's open back extends 3 world units along local +Y.
@@ -111,6 +111,14 @@ def validate(level):
     assert sum(m[0] == 11 for m in level["monsters"]) <= 1
     assert sum(m[0] == 12 for m in level['monsters']) <= 1
     assert sum(p[0] == 40 for p in props) == sum(m[0] == 12 for m in level['monsters']), 'statue and guardian must be paired'
+    phantom_count = sum(m[0] == 13 for m in level['monsters'])
+    assert phantom_count <= 1
+    assert sum(p[0] == 41 for p in props) == 3 * phantom_count, 'phantom needs three switches'
+    assert sum(p[0] == 42 for p in props) == phantom_count, 'phantom needs one light marker'
+    if phantom_count:
+        light = next(p for p in props if p[0] == 42)
+        assert is_sky(level, light[1], light[2]), 'phantom light must be open to sky'
+        assert len({(p[1],p[2]) for p in props if p[0] == 41}) == 3, 'switches must be distinct'
     def reach(step):
         # States include collected keys. A locked door may never serve as the
         # only route to its own key. Pickups are collected on entering a cell.

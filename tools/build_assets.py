@@ -728,6 +728,20 @@ def build_sarcophagus_with_death_parts():
     return vc, modified, frames, subs, tex, tex_h
 
 
+def build_phantom_light():
+    """Low-poly luminous floor disc marking the Phantom trap radius."""
+    color = (250, 238, 145)
+    vertices = [(0, 0, 12)]
+    for i in range(12):
+        a = i * math.pi / 6
+        vertices.append((int(1755*math.cos(a)), int(1755*math.sin(a)), 12))
+    triangles = []
+    for i in range(12):
+        triangles.append((0, i+1, (i+1)%12+1, 64, 1, (0,0,127), color,
+                          [color, color, color], (0,0,0,0,0,0)))
+    return len(vertices), triangles, [vertices], [], b'', 0
+
+
 def build_two_sided_statue():
     """Back-to-back copies of FARAON's textured front for a freestanding boss.
 
@@ -823,6 +837,7 @@ def build_models_pack():
                      for x,y,z in frames[0]])
     all_models.append((vc, tris, spin, subs, tex, tex_h))  # 39: fan
     all_models.append(build_two_sided_statue())  # 40: freestanding boss statue
+    all_models.append(build_phantom_light())  # 41: trap floor light (prop id 42)
 
     out = bytearray()
     out.extend(struct.pack(">H", len(all_models)))
