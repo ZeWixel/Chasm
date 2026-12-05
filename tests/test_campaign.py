@@ -53,6 +53,14 @@ for mode in ('missing_switch', 'missing_light', 'indoor_light'):
         assert 'phantom' in str(exc), (mode, str(exc))
     else:
         raise AssertionError('invalid Phantom encounter accepted: '+mode)
+# Final encounter cannot ship without its vulnerable heart.
+judgebroken = dict(levels[15]); judgebroken['props'] = [p for p in levels[15]['props'] if p[0] != 43]
+try:
+    validate(judgebroken)
+except AssertionError as exc:
+    assert 'time judge must have one heart' in str(exc)
+else:
+    raise AssertionError('final encounter without heart accepted')
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
 for name, slots in (('materials', (1,2,4,5)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4)), ('future', (1,2,4,5))):

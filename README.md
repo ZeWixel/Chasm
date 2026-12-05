@@ -6,7 +6,7 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 1. **C3D2/C3B BSP-Portal World Renderer (`PortalRenderer`)**:
    - Adapted from `CovertOps3D-RE`'s BSP-portal engine (`PortalRenderer`, `CustomLevelLoader`, `CustomMaterialSet`, `BSPNode`, `Sector`, `WallDefinition`, `RenderUtils`).
-   - The first fourteen missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level14.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140, 170, 169, 152, 133, 126 and 182 traversable cells respectively; each has a 24-unit platform on the route to the objective.
+   - All sixteen missions are independently authored grids in `tools/campaign/levels.json`, compiled into C3B (`res/levels/level1.c3b` … `level16.c3b`). They contain 158, 152, 127, 118, 164, 132, 164, 140, 170, 169, 152, 133, 126, 182, 176 and 177 traversable cells respectively; each has a 24-unit platform on the route to the objective.
    - The industrial missions use the `RESOURCE.01` / `FLOORS.01` palette; the Egyptian missions use stone textures from `tex.zip`, the medieval city uses masonry, timber and bookcase textures, and the fourth episode uses technological wall textures from the same archive. Horizontal surfaces use separately selected floor/ceiling textures, including stone, sand, cobbles and wood. They use door and masked-fence textures rather than copying original level geometry.
 
 
@@ -25,14 +25,15 @@ A Java ME (`CLDC 1.1` / `MIDP 2.0`) port of the 1997 DOS 3D first-person shooter
 
 ## Branch status (2026-11-11)
 
-Fourteen custom missions ship in order: **The Power Station**, **The Military Base**,
+Sixteen custom missions ship in order: **The Power Station**, **The Military Base**,
 **The Underground Base**, **The Pit of Sarcophagus**, **Dead River**, **Underdune**,
 **The Tomb of Death**, **The Curse of The Pharaohs**, **The City of Dander**,
 **The Fortress of Desolation**, **Subterranean Horror**, **Phantom's Keep**,
-**The Weird Dimension** and **Forsaken in Time**. Each has rooms, corridors and
+**The Weird Dimension**, **Forsaken in Time**, **Abreast With Terror** and
+**Beyond Reality**. Each has rooms, corridors and
 raised platforms; the first, second, fifth, ninth, tenth, twelfth and thirteenth have
 outdoor areas. The fifth starts the Egyptian era; missions 5–12 use gold keys and
-missions 13–14 return to access cards. Locked doors open by
+missions 13–16 return to access cards. Locked doors open by
 approaching with the matching key, and keys reset on level load. Covered areas use
 ceilings 24 units below the outdoor wall top, and exterior doorways have supporting
 jambs and lintels even when open. Outdoor start and exit markers remain open to sky.
@@ -86,16 +87,23 @@ When an original boss model is unavailable, Sarcophagus is the chosen fallback.
 The switch order is unrestricted and the effect is a floor marker, not the original
 light beam.
 
-Missions 13 and 14 begin the final era with technological corridors, a rift yard,
-raised key chambers and green/red access doors. They are independently authored
-interpretations, not original layouts; unavailable episode-four enemies use the
-existing roster. Tests walk the key routes with the other enemies removed.
+Missions 13–16 use technological corridors, a rift yard, raised key chambers and
+green/red access doors. They are independently authored interpretations, not the
+original layouts; unavailable episode-four enemies use the existing roster.
 
-This is **not yet the complete 16-level campaign**: missions 15–16, missing
-enemies/weapons and the full story are still outstanding. An automated
-runtime test traverses one route per map, and scripted encounters test the bosses in
-both AI modes. A complete human playthrough and feature-phone testing have not been
-performed.
+Mission 16 has a simplified Time Judge encounter: shoot the boss until stunned,
+then shoot the exposed heart across the arena. After 320 game ticks the boss
+recovers and can be stunned again; damage already done to the heart is retained.
+The original boss model is unavailable, so Sarcophagus is used as a stand-in. The
+heart is a separately authored animated silhouette with an original heart texture;
+it is outside the boss. Entering the real Time Judge and its original mechanics
+are not reproduced. Defeat all enemies and press `*` for the victory screen.
+
+All sixteen mission slots are playable as custom approximations, not a complete
+recreation of the original campaign: enemies, weapons, original geometry and story
+mechanisms remain missing. Automated route tests remove enemies; the scripted final
+boss test also walks from spawn with other enemies removed and god mode enabled.
+A complete human playthrough and feature-phone testing have not been performed.
 
 ## Release Artifacts
 
@@ -164,8 +172,9 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
 - `SarcophagusTest` — fan animation, switching, weapon immunity, player hazard and boss luring in both AI modes.
 - `LavaTest` — contact damage, jumping, recovery to the bridge and death/reset.
 - `PhantomTest` — switch gating, light visibility, weapon immunity, real boss chase and a spawn-to-finish movement run (other enemies removed, god mode).
-- `NextMissionsTest` — missions 10–11 and 13–14 load, enemy damage, completion and reset in both AI modes.
-- `FutureMissionTest` — missions 13–14: real key collection, locked-door blocking, jumps and reset with enemies removed.
+- `NextMissionsTest` — missions 10–11 and 13–15 load, enemy damage, completion and reset in both AI modes.
+- `FutureMissionTest` — missions 13–16: real key collection, locked-door blocking, jumps and reset with enemies removed.
+- `TimeJudgeTest` — stun, heart visibility from four sides, all six weapons, recovery, death and victory transition; a route from spawn uses god mode and removes other enemies.
 - `StatueModelTest` — wall-mounted statue placement, both rendered sides of the boss statue and the Sarcophagus model.
 - `SphinxTest` — staged statue, guardian, weapon damage from both sides, occlusion and reset.
 - `WeaponSpritesTest` — checks every weapon sprite at both viewport sizes, alpha,
@@ -188,7 +197,7 @@ python3 tools/build_assets.py
 ```
 
 `tools/build_assets.py` rebuilds the models, UI, sounds, industrial materials and
-the fourteen authored C3B levels. To rebuild just the authored maps using the already
+the sixteen authored C3B levels. To rebuild just the authored maps using the already
 committed industrial materials (no `CSM.BIN` needed), run:
 
 ```bash
@@ -207,9 +216,9 @@ still uses absolute paths (`ROOT_DIR = /home/user/Chasm`,
 
 Models are packed in a fixed order: 0–10 monsters, 11–16 weapons in hand, 17–26
 pickups, 27–29 red/green/gold keys, 30–35 props/projectiles, 36 cargo crate,
-37 Sarcophagus, 38 fan switch, 39 fan, 40 boss statue and 41 Phantom light disc.
-The Phantom switch and light sidecar prop ids are 41 and 42 and resolve to mesh ids
-38 and 41 respectively. Old `procs*.bin`
+37 Sarcophagus, 38 fan switch, 39 fan, 40 boss statue, 41 Phantom light disc
+and 42 Time Judge heart. Phantom switch/light and heart sidecar prop ids are 41/42/43
+and resolve to mesh ids 38/41/42 respectively. Old `procs*.bin`
 files are not loaded or used by the custom maps.
 
 ## Controls (keypad)
@@ -451,6 +460,8 @@ The HP and blast values above are the values chosen for this port. They were not
 | 12 | Keep, key chamber, bridge and light-trap arena | 133 | 11 / 46 | 8 |
 | 13 | Dimensional facility, raised card chamber and rift yard | 126 | 12 / 49 | 8 |
 | 14 | Security hub, green/red key route and final chamber | 182 | 21 / 84 | 10 |
+| 15 | Storage halls and green/red access-card route | 176 | 17 / 67 | 10 |
+| 16 | Key chamber and Time Judge arena | 177 | 11 / 45 | 9 |
 
 The designs are condensed interpretations, not replicas of the original layouts.
 References include the [Power Station walkthrough](https://chasmtherift.fandom.com/wiki/The_Power_Station),
@@ -458,7 +469,7 @@ the [secrets guide](https://steamcommunity.com/sharedfiles/filedetails/?id=28754
 and the [episode playthrough](https://superadventuresingaming.blogspot.com/2015/11/chasm-rift-ms-dos.html).
 
 Doors are simplified rising sectors: they open on proximity with the correct key and
-stay open. Missions 4, 8 and 12 have simplified boss encounters; original timers,
+stay open. Missions 4, 8, 12 and 16 have simplified boss encounters; original timers,
 switches, moving wall traps, rain and other boss puzzles are not reproduced. The level 7 lava is an independently authored approximation. The freezer is a room layout, not a simulated temperature effect. The
 masked fence is a thin, collision-blocking portal with binary transparent texels;
 it allows sight and projectiles through. Automatic route tests remove enemies before

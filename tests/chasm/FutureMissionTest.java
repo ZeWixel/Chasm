@@ -53,5 +53,21 @@ public final class FutureMissionTest {
         w.interactOrNextLevel();require(w.levelCompleted,"mission 14 did not complete");
         w.loadLevel(13);require(!w.hasGreenKey && !w.hasRedKey && !w.levelCompleted,"mission 14 did not reset");
     }
-    public static void main(String[] args){mission13();mission14();System.out.println("Future-era key collection, locked doors, jumps, real movement and reset OK");}
+    static void mission15(){
+        GameWorld w=setup(14);locked(w,15,14);locked(w,19,10);
+        walk(w,3,15,false);walk(w,11,15,false);walk(w,11,8,false);walk(w,11,5,true);
+        require(w.hasGreenKey && !w.hasRedKey,"mission 15 green key missing");
+        walk(w,11,8,false);walk(w,11,14,false);walk(w,17,14,false);walk(w,19,14,false);
+        require(w.hasRedKey,"mission 15 red key missing");
+        walk(w,19,9,false);walk(w,20,8,false);walk(w,21,5,true);
+        w.interactOrNextLevel();require(w.levelCompleted,"mission 15 did not complete");
+    }
+    static void mission16(){
+        GameWorld w=setup(15);locked(w,18,14);
+        walk(w,3,15,false);walk(w,11,15,false);walk(w,11,8,false);walk(w,11,5,true);
+        require(w.hasGreenKey,"mission 16 card missing");
+        walk(w,11,8,false);walk(w,11,14,false);walk(w,19,14,false);walk(w,24,15,false);
+        w.interactOrNextLevel();require(w.levelCompleted,"mission 16 did not complete");
+    }
+    public static void main(String[] args){mission13();mission14();mission15();mission16();System.out.println("Future-era key collection, locked doors, jumps, real movement and reset OK");}
 }

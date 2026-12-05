@@ -37,9 +37,9 @@ public final class GameWorld {
 
     // ==================== Chasm Gameplay Constants ====================
     // Hand-authored campaign missions; more missions are still in development.
-    public static final int NUM_LEVELS = 14;
+    public static final int NUM_LEVELS = 16;
     public static final String[] LEVEL_NAMES = {
-        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH", "THE CURSE OF THE PHARAOHS", "THE CITY OF DANDER", "THE FORTRESS OF DESOLATION", "SUBTERRANEAN HORROR", "PHANTOM'S KEEP", "THE WEIRD DIMENSION", "FORSAKEN IN TIME"
+        "THE POWER STATION", "THE MILITARY BASE", "THE UNDERGROUND BASE", "THE PIT OF SARCOPHAGUS", "DEAD RIVER", "UNDERDUNE", "THE TOMB OF DEATH", "THE CURSE OF THE PHARAOHS", "THE CITY OF DANDER", "THE FORTRESS OF DESOLATION", "SUBTERRANEAN HORROR", "PHANTOM'S KEEP", "THE WEIRD DIMENSION", "FORSAKEN IN TIME", "ABREAST WITH TERROR", "BEYOND REALITY"
     };
 
     public static final String[][] LEVEL_BRIEFINGS = {
@@ -56,7 +56,9 @@ public final class GameWorld {
         {"MISSION 11: SUBTERRANEAN", "Explore the ancient passages.", "Jump up to retrieve the key,", "then unlock the lower vault."},
         {"MISSION 12: PHANTOM KEEP", "Find the gold key and bridge.", "Activate three switches, then", "lure the phantom into light."},
         {"MISSION 13: WEIRD DIMENSION", "Find the green access card.", "Jump to the card, unlock the", "rift yard and clear it."},
-        {"MISSION 14: FORSAKEN IN TIME", "Recover the green card above.", "Use it to find the red card,", "then open the final chamber."}
+        {"MISSION 14: FORSAKEN IN TIME", "Recover the green card above.", "Use it to find the red card,", "then open the final chamber."},
+        {"MISSION 15: ABREAST", "Find both access cards.", "Cross the storage halls and", "clear the upper sector."},
+        {"MISSION 16: BEYOND REALITY", "Find the green access card.", "Stun the Time Judge, then", "destroy its exposed heart."}
     };
 
     /** One-based mission numbers are UI labels; resource indexes stay zero-based. */
@@ -80,21 +82,21 @@ public final class GameWorld {
     public static final int STATE_PAIN   = MSTATE_PAIN;
     public static final int STATE_DEAD   = MSTATE_DEAD;
 
-    // Types 0..10 match model slots. Types 11..13 use the Sarcophagus mesh:
+    // Types 0..10 match model slots. Types 11..14 use the Sarcophagus mesh:
     // missing boss models must fall back to Sarcophagus, not ordinary enemies.
     // Matches monster order in models.bin (MONGF, WMAN, SPIDER, TT_TOWER, FAUST1, DEADMAN1, PANT1, JOKER6, SCELET3, LION4, VIKING4)
     public static final String[] MONSTER_NAMES = {
         "MONG", "STRATOS", "SCORPION", "TURRET", "FAUST", "ZOMBIE",
-        "PUNISHER", "JOKER", "SKELETON", "LIONMAN", "VIKING", "SARCOPHAGUS", "SARCOPHAGUS GUARDIAN", "PHANTOM"
+        "PUNISHER", "JOKER", "SKELETON", "LIONMAN", "VIKING", "SARCOPHAGUS", "SARCOPHAGUS GUARDIAN", "PHANTOM", "TIME JUDGE"
     };
 
     public static final int[] MONSTER_MAX_HP = {
-        70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180, 600, 600, 600
+        70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180, 600, 600, 600, 600
     };
 
     // Sarcophagus is the agreed fallback for unavailable boss models.
     public static final int BOSS_FALLBACK_MODEL = 37;
-    public static int monsterModelId(int type) { return type >= 11 && type <= 13 ? BOSS_FALLBACK_MODEL : type; }
+    public static int monsterModelId(int type) { return type >= 11 && type <= 14 ? BOSS_FALLBACK_MODEL : type; }
 
     public static final int ENEMY_SIMPLE = 0;
     public static final int ENEMY_AGGRESSIVE = 1;
@@ -242,6 +244,8 @@ public final class GameWorld {
     public int phantomSwitchMask = 0;
     public int phantomSwitchCount = 0;
     public boolean phantomLightOn = false;
+    public static final int JUDGE_HEART_MODEL = 43, JUDGE_HEART_HP = 240, JUDGE_STUN_TICKS = 320;
+    public int judgeStunTicks = 0;
 
     /** Developer mode (pause menu toggle): god mode + extra debug HUD. Persists across levels. */
     public boolean devMode = false;
@@ -496,6 +500,7 @@ public final class GameWorld {
         this.fanOn = false;
         this.phantomSwitchMask = this.phantomSwitchCount = 0;
         this.phantomLightOn = false;
+        this.judgeStunTicks = 0;
         this.gameOver = false;
         this.muzzleFlashTimer = 0;
         this.damageFlashTimer = 0;
@@ -606,12 +611,12 @@ public final class GameWorld {
 
                 if ((modelId < 30 || modelId > 32) && modelId != 36
                         && modelId != FAN_SWITCH_MODEL && modelId != FAN_MODEL && modelId != SPHINX_STATUE_MODEL
-                        && modelId != PHANTOM_SWITCH_MODEL && modelId != PHANTOM_LIGHT_MODEL) modelId = 30;
+                        && modelId != PHANTOM_SWITCH_MODEL && modelId != PHANTOM_LIGHT_MODEL && modelId != JUDGE_HEART_MODEL) modelId = 30;
                 propActive[i] = true;
                 propHalfX[i] = halfX << 16;
                 propHalfZ[i] = halfZ << 16;
                 propModelId[i] = modelId;
-                propHP[i] = modelId == SPHINX_STATUE_MODEL ? SPHINX_STATUE_HP : BARREL_HP;
+                propHP[i] = modelId == SPHINX_STATUE_MODEL ? SPHINX_STATUE_HP : modelId == JUDGE_HEART_MODEL ? JUDGE_HEART_HP : BARREL_HP;
                 propX[i] = xUnits << 16;
                 propZ[i] = zUnits << 16;
                 propAngle[i] = MathUtils.fromAngle4096((pang & 7) << 9);
@@ -703,10 +708,12 @@ public final class GameWorld {
     // ==================== Barrel helpers (restored from 055acab, door-free) ====================
     private boolean isSolidProp(int p) {
         return propActive[p] && propModelId[p] != FAN_SWITCH_MODEL && propModelId[p] != FAN_MODEL
-                && propModelId[p] != PHANTOM_SWITCH_MODEL && propModelId[p] != PHANTOM_LIGHT_MODEL;
+                && propModelId[p] != PHANTOM_SWITCH_MODEL && propModelId[p] != PHANTOM_LIGHT_MODEL
+                && propModelId[p] != JUDGE_HEART_MODEL;
     }
     private boolean isShootableProp(int p) {
-        return isBarrel(p) || (p >= 0 && p < propCount && propActive[p] && propModelId[p] == SPHINX_STATUE_MODEL);
+        return isBarrel(p) || (p >= 0 && p < propCount && propActive[p]
+                && (propModelId[p] == SPHINX_STATUE_MODEL || (propModelId[p] == JUDGE_HEART_MODEL && judgeStunTicks > 0)));
     }
     public boolean isCrackedStatue(int p) {
         return p >= 0 && p < propCount && propActive[p] && propModelId[p] == SPHINX_STATUE_MODEL
@@ -715,6 +722,22 @@ public final class GameWorld {
     private void damageShootableProp(int p, int damage) {
         if (isBarrel(p)) { damageBarrel(p, damage); return; }
         if (!isShootableProp(p) || damage <= 0) return;
+        if (propModelId[p] == JUDGE_HEART_MODEL) {
+            propHP[p] -= damage;
+            if (propHP[p] <= 0) {
+                propActive[p] = false; judgeStunTicks = 0;
+                SoundManager.playSfx(SoundManager.SFX_ROCKET);
+                spawnBlastFx(propX[p], propZ[p]);
+                for (int m = 0; m < monCount; m++) if (monType[m] == 14 && monState[m] != MSTATE_DEAD && monState[m] != MSTATE_INACTIVE) {
+                    dismemberSarcophagusOnDeath(m);
+                    monHP[m] = 0; monState[m] = MSTATE_DEAD; monStateTick[m] = 0;
+                    monFrameA[m] = 8; monFrameB[m] = 9; monInterp[m] = 0;
+                    monstersKilled++; SoundManager.playSfx(SoundManager.SFX_MON_DIE);
+                }
+                setMessage("TIME JUDGE DEFEATED", 75); checkAllMonstersCleared();
+            } else setMessage("HEART HIT", 30);
+            return;
+        }
         int before = propHP[p];
         propHP[p] -= damage;
         if (before == SPHINX_STATUE_HP) setMessage("STATUE HIT", 50);
@@ -778,7 +801,7 @@ public final class GameWorld {
                     if (dmg > 0) damageMonster(m, dmg);
                 }
             }
-            damageStatuesInBlast(cx, cz);
+            damageBossPropsInBlast(cx, cz);
             int pd = blastDistance(cx, cz, playerBody.x, playerBody.z);
             if (pd < BARREL_BLAST_RADIUS) {
                 blastFlashTimer = BLAST_FLASH_TICKS;
@@ -787,8 +810,8 @@ public final class GameWorld {
             }
         }
     }
-    private void damageStatuesInBlast(int cx, int cz) {
-        for (int p = 0; p < propCount; p++) if (propActive[p] && propModelId[p] == SPHINX_STATUE_MODEL) {
+    private void damageBossPropsInBlast(int cx, int cz) {
+        for (int p = 0; p < propCount; p++) if (isShootableProp(p) && !isBarrel(p)) {
             int d = blastDistance(cx, cz, propX[p], propZ[p]);
             if (d < BARREL_BLAST_RADIUS) damageShootableProp(p, blastDamage(d));
         }
@@ -837,7 +860,7 @@ public final class GameWorld {
                 int d = blastDistance(bx, bz, monX[m], monZ[m]);
                 if (d < BARREL_BLAST_RADIUS) { int dmg = blastDamage(d); if (dmg > 0) damageMonster(m, dmg); }
             }
-            damageStatuesInBlast(bx, bz);
+            damageBossPropsInBlast(bx, bz);
             int pd = blastDistance(bx, bz, playerBody.x, playerBody.z);
             if (pd < BARREL_BLAST_RADIUS) { blastFlashTimer = BLAST_FLASH_TICKS; int dmg = blastDamage(pd); if (dmg > 0) damagePlayer(dmg); }
         }
@@ -846,7 +869,7 @@ public final class GameWorld {
             int d = blastDistance(cx, cz, monX[m], monZ[m]);
             if (d < BARREL_BLAST_RADIUS) { int dmg = blastDamage(d); if (dmg > 0) damageMonster(m, dmg); }
         }
-        damageStatuesInBlast(cx, cz);
+        damageBossPropsInBlast(cx, cz);
         int pd = blastDistance(cx, cz, playerBody.x, playerBody.z);
         if (pd < BARREL_BLAST_RADIUS) { blastFlashTimer = BLAST_FLASH_TICKS; int dmg = blastDamage(pd); if (dmg > 0) damagePlayer(dmg); }
     }
@@ -1295,6 +1318,20 @@ public final class GameWorld {
     public void damageMonster(int m, int damage) {
         if (m < 0 || m >= monCount) return;
         if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) return;
+        if (monType[m] == 14) {
+            if (damage <= 0) return;
+            if (judgeStunTicks > 0) { if (hudMessageTimer < 10) setMessage("SHOOT THE HEART", 40); return; }
+            monHP[m] -= damage; monPainTimer[m] = 4;
+            if (monHP[m] <= monMaxHP[m] / 2) {
+                monHP[m] = monMaxHP[m] / 2; judgeStunTicks = JUDGE_STUN_TICKS;
+                monState[m] = MSTATE_PAIN; monStateTick[m] = 0; monFrameA[m] = monFrameB[m] = 7; monInterp[m] = 0;
+                setMessage("JUDGE STUNNED - SHOOT HEART", 90);
+            } else {
+                monState[m] = MSTATE_PAIN; monStateTick[m] = 0; monFrameA[m] = monFrameB[m] = 7; monInterp[m] = 0;
+            }
+            SoundManager.playSfx(SoundManager.SFX_MON_PAIN);
+            return;
+        }
         // Sarcophagus needs the fan. The released guardian can be shot: it
         // must not become an invulnerable shield between the player and statue.
         if (monType[m] == 11 || monType[m] == 13) {
@@ -1393,7 +1430,7 @@ public final class GameWorld {
         // Spawn physical detached 3D limb submodel slightly toward player and to the limb's side
         SectorData secData = getSectorDataAtPoint(monX[m], monZ[m]);
         int floorY = (secData != null ? secData.floorHeight : 0) << 16;
-        int spawnH = floorY + (((monType[m] == 11 || monType[m] == 12 || monType[m] == 13)
+        int spawnH = floorY + (((monType[m] == 11 || monType[m] == 12 || monType[m] == 13 || monType[m] == 14)
                 ? (submodelIdx == Model3D.SUBMODEL_HEAD ? 75 : 55)
                 : (submodelIdx == Model3D.SUBMODEL_HEAD ? 34 : 22)) << 16);
 
@@ -1831,6 +1868,14 @@ public final class GameWorld {
 
             if (monPainTimer[m] > 0) monPainTimer[m]--;
             monStateTick[m]++;
+            if (monType[m] == 14 && st != MSTATE_DEAD && judgeStunTicks > 0) {
+                judgeStunTicks--;
+                if (judgeStunTicks == 0) {
+                    monHP[m] = monMaxHP[m]; monState[m] = MSTATE_CHASE; monStateTick[m] = 0;
+                    setMessage("JUDGE RECOVERED - STUN AGAIN", 60);
+                }
+                continue;
+            }
 
             if (st == MSTATE_DEAD) {
                 // Advance death frames 8 -> 9 and hold at 9 (corpse on floor)

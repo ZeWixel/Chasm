@@ -728,6 +728,38 @@ def build_sarcophagus_with_death_parts():
     return vc, modified, frames, subs, tex, tex_h
 
 
+def build_judge_heart():
+    """Two-sided pulsing core using the original heart texture, not a recovered model."""
+    outline = [(80,1100),(-450,1450),(-680,1900),(-570,2250),(-260,2460),
+               (10,2300),(260,2490),(520,2240),(480,1800),(300,1550)]
+    with zipfile.ZipFile(TEX_ZIP) as zf:
+        width,height,rows = decode_png_rgb_grid(zf.read('16_HEART.png'))
+    # The model renderer uses the Chasm indexed palette and reserves 0/255 as holes.
+    cache = {}
+    tex = bytearray()
+    for y in range(64):
+        for x in range(64):
+            color = rows[y*height//64][x*width//64]
+            if color not in cache:
+                r,g,b = color
+                cache[color] = min(range(1,255),key=lambda i:(PALETTE[i][0]-r)**2+(PALETTE[i][1]-g)**2+(PALETTE[i][2]-b)**2)
+            tex.append(cache[color])
+    def uv(x,z): return max(0,min(63,(x+700)*63//1400)),max(0,min(63,(2500-z)*63//1400))
+    coords = [(0,1850)] + outline
+    triangles = []
+    for i in range(len(outline)):
+        a,b,c=0,i+1,(i+1)%len(outline)+1
+        pu,pv = zip(*(uv(*coords[k]) for k in (a,b,c)))
+        uvs=tuple(pu)+tuple(pv)
+        colors=[sample_uv_neighborhood(tex,64,64,*uv(*coords[k])) for k in (a,b,c)]
+        flat=sample_triangle_flat_color(tex,64,64,[uv(*coords[k]) for k in (a,b,c)])
+        triangles.append((a,b,c,64,1,(0,-127,0),flat,colors,uvs))
+    frames = []
+    for scale in (100, 108, 114, 108):
+        frames.append([(0,0,1850)]+[(x*scale//100,0,1850+(z-1850)*scale//100) for x,z in outline])
+    return len(outline)+1, triangles, frames, [], tex, 64
+
+
 def build_phantom_light():
     """Low-poly luminous floor disc marking the Phantom trap radius."""
     color = (250, 238, 145)
@@ -838,6 +870,7 @@ def build_models_pack():
     all_models.append((vc, tris, spin, subs, tex, tex_h))  # 39: fan
     all_models.append(build_two_sided_statue())  # 40: freestanding boss statue
     all_models.append(build_phantom_light())  # 41: trap floor light (prop id 42)
+    all_models.append(build_judge_heart())  # 42: exposed heart (prop id 43)
 
     out = bytearray()
     out.extend(struct.pack(">H", len(all_models)))

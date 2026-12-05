@@ -371,16 +371,17 @@ public final class PolyRenderer3D {
                 }
             } else if (type == ENT_PROP) {
                 int propId = world.propModelId[idx];
-                Model3D model = getModel(propId == GameWorld.PHANTOM_SWITCH_MODEL ? 38 : propId == GameWorld.PHANTOM_LIGHT_MODEL ? 41 : propId);
-                if (model != null && (propId != GameWorld.PHANTOM_LIGHT_MODEL || world.phantomLightOn)) {
+                Model3D model = getModel(propId == GameWorld.PHANTOM_SWITCH_MODEL ? 38 : propId == GameWorld.PHANTOM_LIGHT_MODEL ? 41 : propId == GameWorld.JUDGE_HEART_MODEL ? 42 : propId);
+                if (model != null && (propId != GameWorld.PHANTOM_LIGHT_MODEL || world.phantomLightOn)
+                        && (propId != GameWorld.JUDGE_HEART_MODEL || world.judgeStunTicks > 0)) {
                     boolean wasTrans = transparentTexHoles;
                     transparentTexHoles = model.texData != null;
                     renderWorldModel(
                         model,
                         world.propX[idx], floorHFixed, world.propZ[idx],
-                        world.propAngle[idx],
-                        world.propModelId[idx] == GameWorld.FAN_MODEL && world.fanOn ? (world.levelTick >> 1) & 7 : 0,
-                        world.propModelId[idx] == GameWorld.FAN_MODEL && world.fanOn ? (world.levelTick >> 1) & 7 : 0,
+                        propId == GameWorld.JUDGE_HEART_MODEL ? world.playerBody.rotation : world.propAngle[idx],
+                        propId == GameWorld.JUDGE_HEART_MODEL ? (world.levelTick >> 2) & 3 : world.propModelId[idx] == GameWorld.FAN_MODEL && world.fanOn ? (world.levelTick >> 1) & 7 : 0,
+                        propId == GameWorld.JUDGE_HEART_MODEL ? (world.levelTick >> 2) & 3 : world.propModelId[idx] == GameWorld.FAN_MODEL && world.fanOn ? (world.levelTick >> 1) & 7 : 0,
                         0,
                         0xFF,
                         MODEL_TO_WORLD_FP,
