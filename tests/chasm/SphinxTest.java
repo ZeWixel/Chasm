@@ -34,6 +34,7 @@ public final class SphinxTest {
         GameWorld w=setup(); w.enemyBehavior=behavior;
         int b=guardian(w), p=statue(w);
         check(w.monState[b]==GameWorld.MSTATE_DORMANT,"guardian not dormant");
+        check(GameWorld.monsterModelId(w.monType[b])==37 && w.polyRenderer.getModel(37)!=null,"guardian must use Sarcophagus model");
         w.interactOrNextLevel(); check(!w.levelCompleted && !w.isSectorClear(),"dormant guardian allowed exit");
         check("SHOOT THE STATUE".equals(w.hudMessage), "missing dormant guardian hint");
         w.damageMonster(b, 10000);
@@ -73,6 +74,7 @@ public final class SphinxTest {
             shoot(w);
         }
         check(!w.gameOver && w.monState[b]==GameWorld.MSTATE_DEAD, "cannot defeat guardian with rifle, mode="+behavior);
+        check((w.monPartMask[b] & ~Model3D.MASK_WEAPON_FIRE)==Model3D.MASK_INTACT_DEFAULT, "guardian's Sarcophagus model lost parts without detached meshes");
         check(w.propActive[p] && w.isSectorClear(), "guardian kill should allow completion without statue remains");
         int kills=w.monstersKilled;
         // Killing the remains later must not count the same guardian twice.
@@ -82,6 +84,15 @@ public final class SphinxTest {
         }
         check(!w.propActive[p] && w.monstersKilled==kills, "statue double-counted guardian");
         w.interactOrNextLevel(); check(w.levelCompleted, "direct guardian defeat did not complete mission");
+    }
+    static void shootBothFaces() throws Exception {
+        for(int side=0;side<2;side++) {
+            GameWorld w=setup(); int b=guardian(w), p=statue(w);
+            w.playerBody.x=c(side==0?15:19); w.playerBody.z=c(12);
+            w.playerBody.rotation=MathUtils.QUARTER_CIRCLE*(side==0?1:3);
+            for(int i=0;i<8;i++) shoot(w);
+            check(hp(w,p)==168 && w.monState[b]!=GameWorld.MSTATE_DORMANT, "statue cannot be shot from side "+side);
+        }
     }
     static void weapons(int weapon) throws Exception {
         GameWorld w=setup();w.devMode=true;int p=statue(w);
@@ -106,6 +117,7 @@ public final class SphinxTest {
     public static void main(String[] args) throws Exception {
         fight(GameWorld.ENEMY_SIMPLE);fight(GameWorld.ENEMY_AGGRESSIVE);
         blockedStatue(GameWorld.ENEMY_SIMPLE);blockedStatue(GameWorld.ENEMY_AGGRESSIVE);
+        shootBothFaces();
         weapons(1);weapons(2);weapons(3);weapons(4);weapons(5);occlusion();
         System.out.println("Sphinx statue and guardian fights, blocked-statue regression, projectiles, occlusion and reset OK");
     }

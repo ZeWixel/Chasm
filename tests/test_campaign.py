@@ -27,6 +27,18 @@ except AssertionError as exc:
     assert 'door missing supporting jambs' in str(exc)
 else:
     raise AssertionError('unsupported gate accepted')
+# A wall statue must be flush against its backing wall and face the room.
+for change in ('offset', 'angle'):
+    broken = dict(levels[4]); broken['props'] = [list(p) for p in broken['props']]
+    statue = next(p for p in broken['props'] if p[0] == 31)
+    if change == 'offset': statue[4] = -30
+    else: statue[5] = 0
+    try:
+        validate(broken)
+    except AssertionError as exc:
+        assert 'wall statue must face away from its support' in str(exc)
+    else:
+        raise AssertionError('invalid wall statue accepted: ' + change)
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
 for name, slots in (('materials', (1,2,4,5)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4))):

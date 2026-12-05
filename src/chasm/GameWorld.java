@@ -79,15 +79,15 @@ public final class GameWorld {
     // Matches monster order in models.bin (MONGF, WMAN, SPIDER, TT_TOWER, FAUST1, DEADMAN1, PANT1, JOKER6, SCELET3, LION4, VIKING4)
     public static final String[] MONSTER_NAMES = {
         "MONG", "STRATOS", "SCORPION", "TURRET", "FAUST", "ZOMBIE",
-        "PUNISHER", "JOKER", "SKELETON", "LIONMAN", "VIKING", "SARCOPHAGUS", "SPHINX GUARDIAN"
+        "PUNISHER", "JOKER", "SKELETON", "LIONMAN", "VIKING", "SARCOPHAGUS", "SARCOPHAGUS GUARDIAN"
     };
 
     public static final int[] MONSTER_MAX_HP = {
         70, 85, 95, 65, 90, 45, 80, 100, 120, 145, 180, 600, 200
     };
 
-    // Sarcophagus is appended after props. Sphinx guardian temporarily reuses Lionman.
-    public static int monsterModelId(int type) { return type == 11 ? 37 : type == 12 ? 9 : type; }
+    // Both bosses use the Sarcophagus mesh; their gameplay types remain distinct.
+    public static int monsterModelId(int type) { return type == 11 || type == 12 ? 37 : type; }
 
     public static final int ENEMY_SIMPLE = 0;
     public static final int ENEMY_AGGRESSIVE = 1;
@@ -1294,19 +1294,19 @@ public final class GameWorld {
         int mask = monPartMask[m];
 
         // Check Stage 1 Dismemberment: Sever Right Arm + Weapon at <= 72% HP
-        if (hp <= (maxHP * 72) / 100 && (mask & Model3D.MASK_RIGHT_HAND) != 0) {
+        if (monType[m] != 12 && hp <= (maxHP * 72) / 100 && (mask & Model3D.MASK_RIGHT_HAND) != 0) {
             dismemberMonsterPart(m, Model3D.SUBMODEL_RIGHT_HAND);
         }
 
         // Check Stage 2 Dismemberment: Sever Left Arm at <= 38% HP
-        if (hp <= (maxHP * 38) / 100 && (mask & Model3D.MASK_LEFT_HAND) != 0) {
+        if (monType[m] != 12 && hp <= (maxHP * 38) / 100 && (mask & Model3D.MASK_LEFT_HAND) != 0) {
             dismemberMonsterPart(m, Model3D.SUBMODEL_LEFT_HAND);
         }
 
         if (hp <= 0) {
             monHP[m] = 0;
             // Sever Head on overkill or BladeGun/Super Shotgun/Grenader finisher
-            if ((monPartMask[m] & Model3D.MASK_HEAD) != 0
+            if (monType[m] != 12 && (monPartMask[m] & Model3D.MASK_HEAD) != 0
                     && (damage >= 35 || curWeapon == 1 || curWeapon == 4 || curWeapon == 5)) {
                 dismemberMonsterPart(m, Model3D.SUBMODEL_HEAD);
             }

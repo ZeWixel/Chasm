@@ -92,9 +92,19 @@ def validate(level):
     assert len(level['monsters']) <= 24
     props = level.get('props', [])
     assert len(props) <= 24
-    for kind,x,y,ox,oz in props:
+    for prop in props:
+        assert len(prop) in (5,6)
+        kind,x,y,ox,oz = prop[:5]
+        angle = prop[5] if len(prop) == 6 else (6 if kind == 38 else 2 if kind in (39,40) else 0)
         assert kind in (30,31,32,36,38,39,40) and (x,y) in cells and rows[y][x] not in 'DGRY'
-        assert abs(ox) <= 30 and abs(oz) <= 30
+        assert 0 <= angle < 8
+        if kind == 31:
+            # FARAON's open back extends 3 world units along local +Y.
+            # Anchor it flush to a solid north/south wall and face into the room.
+            assert ox == 0 and ((oz == -45 and angle == 4 and (x,y-1) not in cells) or
+                                (oz == 45 and angle == 0 and (x,y+1) not in cells)), 'wall statue must face away from its support'
+        else:
+            assert abs(ox) <= 30 and abs(oz) <= 30
     # A fan encounter has exactly one non-solid switch and one fan, and a boss.
     for kind in (38, 39):
         assert sum(p[0] == kind for p in props) == (1 if any(m[0] == 11 for m in level["monsters"]) else 0)
@@ -348,10 +358,12 @@ def compile_level(index, level):
         a,b = center((x,y)); data += struct.pack('>Bhh',kind,a,b)
     props = level.get('props', [])
     data += struct.pack('>H',len(props))
-    for kind,x,y,ox,oz in props:
+    for prop in props:
+        kind,x,y,ox,oz = prop[:5]
+        angle = prop[5] if len(prop) == 6 else (6 if kind == 38 else 2 if kind in (39,40) else 0)
         a,b = center((x,y))
         half = 17 if kind == 30 else 20 if kind == 40 else 14 if kind in (31,32,36) else 0  # machinery is non-solid
-        data += struct.pack('>BhhBhh',kind,a+ox,b+oz,6 if kind == 38 else 2 if kind in (39,40) else 0,half,half)
+        data += struct.pack('>BhhBhh',kind,a+ox,b+oz,angle,half,half)
     (ROOT / ('res/levels/entities%d.bin' % index)).write_bytes(data)
     print('level %d: %s, %d cells, %d sectors, %d walls; jump required' %
           (index,level['name'],len(cells),len(rects),len(walls)))

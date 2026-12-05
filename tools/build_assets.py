@@ -695,6 +695,25 @@ def prop_half_extent(model_name, scale):
     return (max_x * MODEL_TO_WORLD_FP) >> 16, (max_y * MODEL_TO_WORLD_FP) >> 16
 
 
+def build_two_sided_statue():
+    """Back-to-back copies of FARAON's textured front for a freestanding boss.
+
+    The original is a shallow, open-backed wall decoration. Rotate a second
+    copy by 180 degrees around the vertical axis, preserving its UVs and face
+    winding. Both halves share one atlas; this is a symmetric approximation,
+    not a recovered original Sphinx/statue model.
+    """
+    vc, tris, frames, subs, tex, tex_h = extract_3o_world_model(*PROP_MODEL_SPECS[31])
+    assert len(frames) == 1 and 2 * vc <= 256 and 2 * len(tris) <= 384
+    vertices = frames[0]
+    mirrored = [(-x, -y, z) for x, y, z in vertices]
+    back_tris = []
+    for ia, ib, ic, group, flags, normal, flat, vcols, uv in tris:
+        nx, ny, nz = normal
+        back_tris.append((ia+vc, ib+vc, ic+vc, group, flags, (-nx,-ny,nz), flat, vcols, uv))
+    return 2*vc, tris + back_tris, [vertices + mirrored], subs, tex, tex_h
+
+
 def build_models_pack():
     monster_names = [
         "MONGF.CAR",     # 0: Mong Soldier
@@ -770,6 +789,7 @@ def build_models_pack():
                        int(round(center_z + (y-center_y)*sa + (z-center_z)*ca)))
                      for x,y,z in frames[0]])
     all_models.append((vc, tris, spin, subs, tex, tex_h))  # 39: fan
+    all_models.append(build_two_sided_statue())  # 40: freestanding boss statue
 
     out = bytearray()
     out.extend(struct.pack(">H", len(all_models)))

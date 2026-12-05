@@ -370,7 +370,7 @@ public final class PolyRenderer3D {
                     transparentTexHoles = wasTrans;
                 }
             } else if (type == ENT_PROP) {
-                Model3D model = getModel(world.propModelId[idx] == GameWorld.SPHINX_STATUE_MODEL ? 31 : world.propModelId[idx]);
+                Model3D model = getModel(world.propModelId[idx]);
                 if (model != null) {
                     boolean wasTrans = transparentTexHoles;
                     transparentTexHoles = model.texData != null;

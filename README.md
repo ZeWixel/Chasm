@@ -48,8 +48,11 @@ statue encounter: shooting the statue releases its guardian; then either shootin
 the guardian or destroying the statue defeats it. The guardian can no longer act as
 an invulnerable shield in front of the statue, and a hint appears when it is the last
 hidden enemy. This is a **simplified interpretation**, not the original Sphinx encounter:
-the available demo assets do not contain the Sphinx model, so the guardian temporarily
-uses the Lionman model, and the original timed collapse/escape is not implemented.
+the available demo assets do not contain the Sphinx model, so the guardian uses the
+Sarcophagus model as requested, and the original timed collapse/escape is not implemented.
+The freestanding boss statue is an independently built two-sided approximation made from
+two back-to-back copies of the original Pharaoh front. Ordinary Pharaoh statues remain
+single-sided and are placed against solid walls, facing the room.
 As on other levels, press `*` after every enemy is defeated.
 
 Mission 9 begins the medieval episode: explore a street, an inn, a library and a
@@ -133,7 +136,8 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
 - `RoofStructureTest` — roof heights and outdoor boundaries across the campaign, plus 576 closed-courtyard views with indoor textures swapped to detect floating surfaces.
 - `SarcophagusTest` — fan animation, switching, weapon immunity, player hazard and boss luring in both AI modes.
 - `LavaTest` — contact damage, jumping, recovery to the bridge and death/reset.
-- `SphinxTest` — staged statue, guardian, weapon damage, occlusion and reset.
+- `StatueModelTest` — wall-mounted statue placement, both rendered sides of the boss statue and the Sarcophagus model.
+- `SphinxTest` — staged statue, guardian, weapon damage from both sides, occlusion and reset.
 - `WeaponSpritesTest` — checks every weapon sprite at both viewport sizes, alpha,
   clipping and bobbing, source-render comparisons, frame timing and switching.
 
@@ -400,14 +404,15 @@ The HP and blast values above are the values chosen for this port. They were not
 
 | Mission | Authored layout | Cells | Sectors / walls | Enemies |
 |---|---|---:|---:|---:|
-| 1 | Outdoor yard, access office, service hall and raised catwalk | 158 | 22 / 88 | 6 |
-| 2 | Guard post, outdoor approach, warehouse and cold-storage wing | 152 | 35 / 121 | 8 |
+| 1 | Outdoor yard, access office, service hall and raised catwalk | 158 | 20 / 82 | 6 |
+| 2 | Guard post, outdoor approach, warehouse and cold-storage wing | 152 | 31 / 111 | 8 |
 | 3 | Control room, underground access tunnel and turret/reactor rooms | 127 | 20 / 81 | 8 |
 | 4 | Drain, service room, raised bridge and Sarcophagus arena | 118 | 8 / 37 | 6 |
-| 5 | Dry riverbed, open ruins, key chamber and Egyptian tomb | 164 | 18 / 72 | 8 |
+| 5 | Dry riverbed, open ruins, key chamber and Egyptian tomb | 164 | 19 / 75 | 8 |
 | 6 | Buried tunnels, key chamber, ledge and upper sanctuary | 132 | 16 / 64 | 9 |
 | 7 | Crypt, lava pool and raised bridge, alcoves and burial rooms | 164 | 28 / 105 | 9 |
 | 8 | Key crypt, raised ledge and statue guardian chamber | 140 | 15 / 59 | 7 |
+| 9 | City streets, inn, library, temple and gate court | 170 | 17 / 72 | 8 |
 
 The designs are condensed interpretations, not replicas of the original layouts.
 References include the [Power Station walkthrough](https://chasmtherift.fandom.com/wiki/The_Power_Station),
