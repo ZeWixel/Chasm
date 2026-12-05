@@ -32,6 +32,8 @@ public final class Localization {
         {"МІСІЯ 16: ЗА МЕЖАМИ", "Знайдіть зелену картку.", "Оглушіть Суддю часу, потім", "знищте його відкрите серце."}
     };
     static {
+        add("ENABLE SOUND?","УВІМКНУТИ ЗВУК?"); add("YES","ТАК"); add("NO","НІ");
+        add("4/6 SELECT   5 CONFIRM","4/6 ВИБІР   5 ГОТОВО");
         add("START MISSION","ПОЧАТИ МІСІЮ"); add("MAP: ","КАРТА: "); add("OPTIONS","НАЛАШТУВАННЯ");
         add("CONTROLS & HELP","КЕРУВАННЯ І ДОВІДКА"); add("EXIT GAME","ВИЙТИ З ГРИ");
         add("GAME PAUSED","ПАУЗА"); add("RESUME MISSION","ПРОДОВЖИТИ"); add("DEV MODE: ","РЕЖИМ РОЗРОБНИКА: ");

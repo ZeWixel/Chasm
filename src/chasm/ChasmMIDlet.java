@@ -26,12 +26,13 @@ public class ChasmMIDlet extends MIDlet {
             sound = new SoundManager(display);
             canvas = new ChasmCanvas(this, sound);
             loadSettings();
+            canvas.setSoundPromptDefault(sound.musicEnabled || sound.sfxEnabled);
             enableNokiaBacklight();
             display.setCurrent(canvas);
             canvas.startLoop();
         } else {
             display.setCurrent(canvas);
-            sound.resumeMusic();
+            if (canvas.screenState != ChasmCanvas.SCREEN_SOUND_PROMPT) sound.resumeMusic();
         }
     }
 

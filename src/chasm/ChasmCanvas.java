@@ -21,6 +21,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
     public static final int SCREEN_CONTROLS  = 4;
     public static final int SCREEN_VICTORY   = 5;
     public static final int SCREEN_OPTIONS   = 6;
+    public static final int SCREEN_SOUND_PROMPT = 7;
 
     // Nokia S60 & Sony Ericsson softkey keycodes
     private static final int KEY_SOFT_LEFT1  = -6;
@@ -38,7 +39,8 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
     private volatile boolean running = false;
     private Thread gameThread;
 
-    public int screenState = SCREEN_MAIN_MENU;
+    public int screenState = SCREEN_SOUND_PROMPT;
+    private boolean soundPromptYes = true;
     private int menuCursor = 0;
     private int pauseCursor = 0;
     private static final int PAUSE_ITEMS = 6;
@@ -126,9 +128,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
     public void startLoop() {
         if (running) return;
         running = true;
-        if (sound != null) {
-            sound.playMusic(0);
-        }
+        // The menu theme must not start before the startup sound choice.
         gameThread = new Thread(this);
         gameThread.start();
     }
@@ -314,6 +314,9 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
     public void renderToGraphics(Graphics g) {
         ensureBuffers();
         switch (screenState) {
+            case SCREEN_SOUND_PROMPT:
+                drawSoundPrompt(g);
+                break;
             case SCREEN_MAIN_MENU:
                 drawMainMenu(g);
                 break;
@@ -466,7 +469,60 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         Font nameFont = Font.getFont(Font.FACE_SYSTEM, Font.STYLE_BOLD, Font.SIZE_SMALL);
         g.setFont(nameFont);
         g.setColor(0xFFE066);
-        g.drawString(GameWorld.MONSTER_NAMES[slot], x + (w >> 1), y + h + 2, Graphics.TOP | Graphics.HCENTER);
+        g.drawString(fitText(Localization.tr(GameWorld.MONSTER_NAMES[slot]), nameFont, scrW - 16), x + (w >> 1), y + h + 2, Graphics.TOP | Graphics.HCENTER);
+    }
+
+    /** Use the previously saved preference as the highlighted startup answer. */
+    void setSoundPromptDefault(boolean enabled) { soundPromptYes = enabled; }
+
+    private void finishSoundPrompt(boolean enabled) {
+        if (sound != null) {
+            sound.musicEnabled = enabled;
+            sound.sfxEnabled = enabled;
+            // playMusic also records track zero when muted, so enabling it later
+            // in Options starts the menu music as expected.
+            sound.playMusic(0);
+        }
+        screenState = SCREEN_MAIN_MENU;
+        if (midlet != null) midlet.saveSettings();
+    }
+
+    private void drawSoundPrompt(Graphics g) {
+        g.setColor(0x101410);
+        g.fillRect(0, 0, scrW, scrH);
+        int boxW = scrW - 20;
+        int boxH = Math.min(112, scrH - 16);
+        int boxX = 10, boxY = (scrH - boxH) / 2;
+        g.setColor(0x9A7B38);
+        g.drawRect(boxX, boxY, boxW - 1, boxH - 1);
+        Font bold = Font.getFont(Font.FACE_SYSTEM, Font.STYLE_BOLD, Font.SIZE_SMALL);
+        Font small = Font.getFont(Font.FACE_SYSTEM, Font.STYLE_PLAIN, Font.SIZE_SMALL);
+        g.setFont(bold);
+        g.setColor(0xFFCC44);
+        g.drawString(fitText(Localization.tr("ENABLE SOUND?"), bold, boxW - 12),
+                scrW / 2, boxY + 12, Graphics.TOP | Graphics.HCENTER);
+        int rowY = boxY + boxH / 2 - bold.getHeight() / 2;
+        int cellW = (boxW - 30) / 2;
+        for (int i = 0; i < 2; i++) {
+            int left = boxX + 10 + i * (cellW + 10);
+            boolean selected = i == 0 ? soundPromptYes : !soundPromptYes;
+            if (selected) {
+                g.setColor(0x3A2C14);
+                g.fillRect(left, rowY - 3, cellW, bold.getHeight() + 6);
+                g.setColor(0xFFE066);
+                g.drawRect(left, rowY - 3, cellW - 1, bold.getHeight() + 5);
+            } else g.setColor(0xC8C4B4);
+            g.drawString(Localization.tr(i == 0 ? "YES" : "NO"),
+                    left + cellW / 2, rowY, Graphics.TOP | Graphics.HCENTER);
+        }
+        g.setFont(small);
+        g.setColor(0xD0D8C8);
+        g.drawString(fitText(Localization.tr("4/6 SELECT   5 CONFIRM"), small, boxW - 12),
+                scrW / 2, boxY + boxH - small.getHeight() - 8, Graphics.TOP | Graphics.HCENTER);
+    }
+
+    String mapMenuLabel() {
+        return Localization.tr(TextTable.get("MENU_MAP_PREFIX", "MAP: ")) + GameWorld.levelDisplayName(selectedStartLevel);
     }
 
     private void drawMainMenu(Graphics g) {
@@ -500,7 +556,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
 
         String[] items = {
             Localization.tr(TextTable.get("MENU_START", "START MISSION")),
-            Localization.tr(TextTable.get("MENU_MAP_PREFIX", "MAP: ")) + "< 4/6 > " + GameWorld.levelDisplayName(selectedStartLevel),
+            mapMenuLabel(),
             Localization.tr(TextTable.get("MENU_OPTIONS", "OPTIONS")),
             Localization.tr(TextTable.get("MENU_CONTROLS", "CONTROLS & HELP")),
             Localization.tr(TextTable.get("MENU_EXIT", "EXIT GAME"))
@@ -1134,6 +1190,15 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
                 || keyCode == KEY_SE_BACK);
         // Explicit keypad and soft-key meanings take precedence over device mappings.
         if ((keyCode >= KEY_NUM0 && keyCode <= KEY_NUM9) || keyCode == KEY_STAR || keyCode == KEY_POUND || isSoftKey) action = 0;
+
+        if (screenState == SCREEN_SOUND_PROMPT) {
+            if (keyCode == KEY_SOFT_LEFT1 || keyCode == KEY_SOFT_LEFT2) finishSoundPrompt(true);
+            else if (keyCode == KEY_SOFT_RIGHT1 || keyCode == KEY_SOFT_RIGHT2 || keyCode == KEY_SE_BACK) finishSoundPrompt(false);
+            else if (keyCode == KEY_NUM4 || action == LEFT || keyCode == KEY_NUM2 || action == UP) soundPromptYes = true;
+            else if (keyCode == KEY_NUM6 || action == RIGHT || keyCode == KEY_NUM8 || action == DOWN) soundPromptYes = false;
+            else if (keyCode == KEY_NUM5 || action == FIRE) finishSoundPrompt(soundPromptYes);
+            return;
+        }
 
         if (screenState == SCREEN_MAIN_MENU) {
             if (keyCode == KEY_NUM2 || action == UP) {

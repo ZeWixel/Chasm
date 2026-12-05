@@ -146,7 +146,10 @@ build.
    view and lays out the HUD for any size (the HUD height follows the device font); the
    target device is a 240×320 Nokia S60. Sound uses MIDP audio and is optional: if
    `jsr135` or the sound files are missing the game still runs.
-4. The first start shows the loading screen and the main menu. *NEW GAME* starts at the
+4. At each app launch, a sound question appears before the main menu. Choose YES or NO
+   with `4` / `6` and confirm with `5` (or use the left/right soft key). The answer
+   enables or disables both music and sound effects; these can be changed separately in
+   Options. The highlighted answer starts from the saved sound settings. *NEW GAME* starts at the
    selected level (level 1 = Power Station by default). Select the map row and press
    `4` / `6` (left / right) to choose a mission. *CONTROLS & HELP* shows the key
    table. *OPTIONS* contains language (English by default, or Ukrainian), difficulty,
@@ -180,6 +183,7 @@ the bundled archive specifies 16. Real-device balancing has not been tested.
 Builds the suite and runs the headless regression tests in `tests/chasm` against
 `releases/ChasmTheRift.jar` (J2ME stubs on the classpath, no device needed):
 
+- `SoundPromptTest` — silent startup, sound choices and map navigation at both resolutions.
 - `LanguageDifficultyTest` — language switching, legacy settings, map controls, classic stats, attacks and both model texture modes.
 - `PolishTest` — soundtrack mapping, sprite visibility and clipping at both viewport sizes.
 - `PickupTest` — 85 checks of the pickup table: each model id's effect, its HUD name and

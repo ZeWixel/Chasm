@@ -23,6 +23,7 @@ public final class LanguageDifficultyTest {
     static void controlsAndSettings() throws Exception {
         SoundManager sound=new SoundManager(null); ChasmMIDlet midlet=new ChasmMIDlet();
         ChasmCanvas canvas=new ChasmCanvas(null,sound);field(midlet,"canvas",canvas);field(midlet,"sound",sound);
+        canvas.keyPressed('6'); canvas.keyPressed('5'); // skip the startup prompt silently
         canvas.keyPressed('8'); canvas.keyPressed('4'); check(canvas.getSelectedStartLevel()==15,"left wrap");
         canvas.keyPressed('6'); check(canvas.getSelectedStartLevel()==0,"right wrap");
         canvas.keyPressed('6'); check(canvas.getSelectedStartLevel()==1 && canvas.getWorld().currentLevel==1,"right selects map");
