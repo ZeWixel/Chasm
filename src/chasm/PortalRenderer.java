@@ -121,9 +121,16 @@ public class PortalRenderer {
     public static int profileModelMs, profileModelLeaves;
 
     /** Reconfigure only on the render thread, between frames. */
+    public static boolean fastSpriteResolution;
+
     public static void setFastResolution(boolean fast) {
-        int w = fast ? 120 : 240;
-        int h = fast ? 144 : 288;
+        setViewport(fast ? 120 : 240, fast ? 144 : 288, fast);
+    }
+
+    /** Set the actual pixel dimensions, no screen scaling. */
+    public static void setViewport(int w, int h, boolean fast) {
+        if (w < 2 || h < 2 || w > 2048 || h > 2048) throw new IllegalArgumentException("viewport size");
+        fastSpriteResolution = fast;
         if (w == VIEWPORT_WIDTH && h == VIEWPORT_HEIGHT) return;
         int[] replacement = new int[w * h];
         VIEWPORT_WIDTH = w; VIEWPORT_HEIGHT = h;
@@ -162,9 +169,11 @@ public class PortalRenderer {
             }
         }
         if (reciprocalTable == null) {
-            reciprocalTable = new int[VIEWPORT_HEIGHT + 1];
+            // Used for both horizontal spans and vertical perspective.
+            int reciprocalLimit = Math.max(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+            reciprocalTable = new int[reciprocalLimit + 1];
             reciprocalTable[0] = 0;
-            for (int i = 1; i <= VIEWPORT_HEIGHT; i++) {
+            for (int i = 1; i <= reciprocalLimit; i++) {
                 reciprocalTable[i] = 65536 / i;
             }
         }

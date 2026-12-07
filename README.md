@@ -154,9 +154,9 @@ build.
 2. On Android/desktop use a MIDP 2.0 emulator, e.g. **J2ME Loader** (Android) or
    **KEmulator** (Windows). Load the JAR and give the emulator a keypad (the game uses
    `1`–`9`, `*`, `0`, `#` and the left soft key).
-3. Device requirements: CLDC 1.1, MIDP 2.0, a colour screen. The canvas scales the 3D
-   view and lays out the HUD for any size (the HUD height follows the device font); the
-   target device is a 240×320 Nokia S60. Sound uses MIDP audio and is optional: if
+3. Device requirements: CLDC 1.1, MIDP 2.0, a colour screen. The canvas renders the
+   3D view to the available screen area at native resolution and lays out the HUD
+   using the device font. FAST uses a smaller centered view without scaling. Sound uses MIDP audio and is optional: if
    `jsr135` or the sound files are missing the game still runs.
 4. At each app launch, a sound question appears before the main menu. Choose YES or NO
    with `4` / `6` and confirm with `5` (or use the left/right soft key). The answer
@@ -195,6 +195,8 @@ the bundled archive specifies 16. Real-device balancing has not been tested.
 Builds the suite and runs the headless regression tests in `tests/chasm` against
 `releases/ChasmTheRift.jar` (J2ME stubs on the classpath, no device needed):
 
+- `CanvasDisplayTest` — native-size portrait/landscape rendering and fast-mode placement,
+  all levels, keypad input and serialized Canvas repaint scheduling with desktop shims.
 - `SoundPromptTest` — silent startup, sound choices and map navigation at both resolutions.
 - `LanguageDifficultyTest` — language switching, legacy settings, map controls, classic stats, attacks and both model texture modes.
 - `PolishTest` — soundtrack mapping, sprite visibility and clipping at both viewport sizes.
@@ -373,13 +375,22 @@ pre-rendered first-person weapon sprites. It can reduce performance on feature p
 
 A hit flashes the enemy with an additive red glow for a few ticks instead of overwriting its colours.
 
-## W595 performance profile and measurements
+## Display and W595 performance profile
+
+The renderer uses the actual Canvas dimensions in either orientation, with square
+pixels and a single viewport framebuffer. It blits directly with `drawRGB` (no
+software framebuffer scaling). A normal MIDP Canvas receives paint and keypad
+events; the timer posts simulation work through `Display.callSerially`, then waits
+for the repaint before the next frame. Any device-level display buffering is up to
+the MIDP implementation.
+
 
 The **OPTIONS** menu contains two independent controls (also available from Pause):
 
-- **FAST PROFILE: ON** switches the internal 3D viewport from 240×288 to 120×144
-  and selects **FLAT** model shading. The view is nearest-neighbour scaled to the
-  screen. Switching it off restores the previous shading and full resolution.
+- **FAST PROFILE: ON** renders a viewport at half the screen area's width and
+  height and selects **FLAT** model shading. It is displayed at native pixels,
+  centered with black borders; there is no framebuffer scaling. Switching it off
+  restores the previous shading and renders at the screen area's full resolution.
   Shading can still be changed independently while the profile is on. The profile,
   shading and flat-surface setting are saved in RMS; older saves remain readable.
 - **FLAT FLOORS: ON** replaces textured floors and ceilings with a representative
@@ -388,14 +399,15 @@ The **OPTIONS** menu contains two independent controls (also available from Paus
 For profiling, turn on **DEV MODE** in the pause menu (it also enables god mode).
 While playing, the overlay updates about once per second with averages per sampled
 frame. `L` = game logic, `R` = complete 3D world/models/effects, `B` = viewport
-scaling plus `drawRGB`, `F` = `flushGraphics`, all in milliseconds. `LEAF` counts
+`drawRGB`, `P` = time waiting for the Canvas repaint (which includes painting),
+all in milliseconds. `LEAF` counts
 BSP leaves actually processed, `WALL` counts wall segments submitted from those
 leaves (not necessarily visible), and `MODEL` counts world models submitted after the
 coarse view test; it no longer includes the first-person weapon sprite. The FPS row also shows `FAST`/`FULL`
 resolution and `SF` when flat surfaces are enabled. HUD drawing, other UI work, the frame
-sleep, and profiler overhead are outside these four timings. Device clocks may have
-coarse granularity, and `flushGraphics` timing may not include display work queued
-by the phone. The next row breaks down `R`: `V` = transforming world vertices;
+sleep, and profiler overhead are outside the component timings. Device clocks may
+have coarse granularity, and repaint timing may not include display work queued by
+the phone. The next row breaks down `R`: `V` = transforming world vertices;
 `G` = BSP traversal, walls, floor/ceiling and their setup; `E` = sector entity pass,
 including lookup, sorting, clip restoration and drawing models. The view weapon sprite and
 some effects are included in `R` but not `E`. `Q~` estimates the lookup portion of
@@ -404,8 +416,8 @@ lookups extrapolated to all processed leaves. `M~` samples one in four frames an
 reports the average total for populated leaves after lookup: entity sorting/setup
 and world model processing/drawing, excluding clip restoration and the view weapon.
 `-` means the reporting interval had no sampled frame. Both estimates are noisy on
-coarse clocks and are already part of `E`, not additional costs. `S` = scaling and
-`D` = the remainder of `B` (mainly `drawRGB`). Rounding and different sample sets
+coarse clocks and are already part of `E`, not additional costs. `P` overlaps the
+paint work rather than being a separate cost; rounding and different sample sets
 mean the displayed components need not sum exactly.
 
 All these timings include some instrumentation overhead. In particular, `Q~` adds
@@ -468,9 +480,6 @@ The custom armour HUD icon is stored as 256 palette indices in
 - FLAT model triangles advance fixed-point edges by addition per scanline, instead
   of recalculating them with long multiplication. Image equivalence is tested against
   the previous rasterizer; its individual W595 impact is not isolated.
-- Viewport scaling copies repeated output rows and uses bulk copies for identical
-  widths or a specialised 2× horizontal path. It produces the same nearest-neighbour
-  pixels as the general map-based path; speed depends on the device's `arraycopy`.
 - Active entities are grouped by BSP leaf once per frame before the entity pass,
   rather than scanning every entity array for every leaf. Per-type slot order is
   preserved, including equal-depth ties and the 96-entity leaf limit. `Q~` includes

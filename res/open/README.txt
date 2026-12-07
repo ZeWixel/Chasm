@@ -7,6 +7,8 @@ invalidate its JAD size: either install the JAR directly or update MIDlet-Jar-Si
 
 weapon_sprites/{0,1}/   Weapon animation PNGs: 0=240x288, 1=120x144 render.
                        Names are SLOT_FRAME_FLASH.png; alpha is supported.
+                       Images are anchored to the viewport centre and bottom,
+                       without scaling, at all screen sizes and orientations.
                        Idle is frame 0; animation uses sampled source frame
                        numbers and holds each selected pose for two game ticks.
 weapon_sprites/offsets.txt  Six numbers: size slot frame flash x y. Change x/y

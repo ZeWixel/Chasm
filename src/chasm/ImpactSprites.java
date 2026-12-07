@@ -32,9 +32,11 @@ final class ImpactSprites {
     static void muzzle(int slot, int bobX, int bobY, int[] target) {
         if (slot < 0 || slot >= MUZZLE_X.length) return;
         int w = PortalRenderer.VIEWPORT_WIDTH, h = PortalRenderer.VIEWPORT_HEIGHT;
-        int x = (MUZZLE_X[slot] + bobX) * w / 240;
-        int y = (MUZZLE_Y[slot] + bobY) * h / 288;
-        int size = Math.max(8, (slot == 1 ? 30 : 23) * w / 240);
+        int baseW = PortalRenderer.fastSpriteResolution ? 120 : 240;
+        int baseH = PortalRenderer.fastSpriteResolution ? 144 : 288;
+        int x = (w - baseW) / 2 + (MUZZLE_X[slot] + bobX) * baseW / 240;
+        int y = h - baseH + (MUZZLE_Y[slot] + bobY) * baseH / 288;
+        int size = Math.max(8, (slot == 1 ? 30 : 23) * baseW / 240);
         sprite(slot == 4 ? 2 : 1, x, y, size, target, false);
     }
     static void blood(int x, int y, int size, int[] target) { sprite(0, x, y, size, target, true); }

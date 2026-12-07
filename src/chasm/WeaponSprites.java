@@ -96,11 +96,15 @@ public final class WeaponSprites {
     }
     void draw(int slot, int duration, int animTick, boolean flash, int bobX, int bobY, int[] target) {
         if (slot < 0 || slot >= 6 || target == null) return;
-        int size = PortalRenderer.VIEWPORT_WIDTH == 120 && PortalRenderer.VIEWPORT_HEIGHT == 144 ? 1 : 0;
+        int size = PortalRenderer.fastSpriteResolution ? 1 : 0;
         if (!load(size, slot, frameFor(duration, animTick), flash ? 1 : 0)) return;
         int viewW = PortalRenderer.VIEWPORT_WIDTH, viewH = PortalRenderer.VIEWPORT_HEIGHT;
         if (target.length < viewW * viewH) return;
-        int left = x + bobX * viewW / 240, top = y + bobY * viewH / 288;
+        // Sprites are baked at fixed dimensions: anchor them to the centre
+        // and bottom without stretching when the viewport aspect changes.
+        int baseW = size == 0 ? 240 : 120, baseH = size == 0 ? 288 : 144;
+        int left = x + (viewW - baseW) / 2 + bobX * baseW / 240;
+        int top = y + viewH - baseH + bobY * baseH / 288;
         int startX = left < 0 ? -left : 0, startY = top < 0 ? -top : 0;
         int endX = left + width > viewW ? viewW - left : width;
         int endY = top + height > viewH ? viewH - top : height;

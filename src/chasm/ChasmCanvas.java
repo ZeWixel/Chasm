@@ -3,17 +3,18 @@ package chasm;
 import javax.microedition.lcdui.Font;
 import javax.microedition.lcdui.Graphics;
 import javax.microedition.lcdui.Image;
-import javax.microedition.lcdui.game.GameCanvas;
+import javax.microedition.lcdui.Canvas;
+import javax.microedition.lcdui.Display;
 
 /**
- * Main GameCanvas, Input Handler, HUD, BSP-Portal Automap, and Game Loop for
+ * Main Canvas, Input Handler, HUD, BSP-Portal Automap, and Game Loop for
  * Chasm: The Rift (J2ME Edition).
  *
  * Uses CovertOps3D-RE's PortalRenderer for C3D2/C3B world geometry and
  * PolyRenderer3D (software 3D polygon renderer without a Z-buffer) for
  * multi-part dismemberable .CAR enemies, detached limbs, and .3O weapons/items.
  */
-public final class ChasmCanvas extends GameCanvas implements Runnable {
+public final class ChasmCanvas extends Canvas implements Runnable {
     public static final int SCREEN_MAIN_MENU = 0;
     public static final int SCREEN_BRIEFING  = 1;
     public static final int SCREEN_PLAYING   = 2;
@@ -33,6 +34,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
     private static final String[] SHADE_TAGS = { "VC", "FL", "FV", "TX" };
 
     private final ChasmMIDlet midlet;
+    private final Display display;
     private final SoundManager sound;
     private final GameWorld world;
 
@@ -57,7 +59,6 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
     private int hudH = 32;
     private int viewW = 240;
     private int viewH = 288;
-    private int[] scaledBuf;
 
     // Held keypad flags for simultaneous multi-key movement on Nokia S60 & Sony Ericsson
     private boolean kUp, kDown, kLeft, kRight, kStrafeL, kStrafeR, kFire;
@@ -67,13 +68,13 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
     private volatile boolean fastProfile;
     private boolean appliedFastProfile;
     private int previousShade = PolyRenderer3D.SHADE_VERTEX_PAINT;
-    private int frameRenderMs, frameBlitMs, frameScaleMs;
-    private long sumLogic, sumRender, sumBlit, sumFlush, sumScale;
+    private int frameRenderMs, frameBlitMs, frameLogicMs;
+    private long sumLogic, sumRender, sumBlit, sumPaintWait;
     private long sumVertex, sumGeometry, sumEntities, sumScans, sumBuckets, sumModelWork;
     private int scanSamples, modelSampleFrames;
     private int sumLeaves, sumWalls, sumModels, profileFrames;
-    private int avgLogic, avgRender, avgBlit, avgFlush, avgLeaves, avgWalls, avgModels;
-    private int avgVertex, avgGeometry, avgEntities, avgScan, avgScale, avgDraw;
+    private int avgLogic, avgRender, avgBlit, avgPaintWait, avgLeaves, avgWalls, avgModels;
+    private int avgVertex, avgGeometry, avgEntities, avgScan;
     private int avgModelWork = -1;
 
     public boolean isFastProfile() { return fastProfile; }
@@ -92,16 +93,17 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
     public void setFlatSurfaces(boolean flat) { PortalRenderer.flatSurfaces = flat; }
 
     private void applyResolution() {
-        if (appliedFastProfile == fastProfile) return;
-        PortalRenderer.setFastResolution(fastProfile);
+        int w = fastProfile ? Math.max(2, viewW / 2) : viewW;
+        int h = fastProfile ? Math.max(2, viewH / 2) : viewH;
+        PortalRenderer.setViewport(w, h, fastProfile);
         appliedFastProfile = fastProfile;
-        scaleXMap = null; scaleYRow = null; scaledBuf = null;
     }
 
     public ChasmCanvas(ChasmMIDlet midlet, SoundManager sound) {
-        super(false);
+        super();
         setFullScreenMode(true);
         this.midlet = midlet;
+        this.display = midlet == null ? null : Display.getDisplay(midlet);
         this.sound = sound;
         this.world = new GameWorld();
         this.world.loadLevel(0);
@@ -135,6 +137,7 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
 
     public void stopLoop() {
         running = false;
+        synchronized (frameLock) { frameLock.notifyAll(); }
     }
 
     private void ensureBuffers() {
@@ -154,35 +157,55 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             scrH = h;
             hudH = wantedHudH;
             viewW = w;
-            viewH = h - hudH;
-            if (viewW != PortalRenderer.VIEWPORT_WIDTH || viewH != PortalRenderer.VIEWPORT_HEIGHT) {
-                scaledBuf = new int[viewW * viewH];
-            } else {
-                scaledBuf = null;
-            }
+            viewH = Math.max(2, h - hudH);
         }
     }
+
+    // A single queued callback serializes simulation with key events and paint.
+    // The timer thread never touches the world, and waits before posting again.
+    private final Object frameLock = new Object();
+    private boolean framePending;
+    private final Runnable frameTask = new Runnable() {
+        public void run() {
+            try {
+                if (running) {
+                    ensureBuffers();
+                    applyResolution();
+                    boolean sample = screenState == SCREEN_PLAYING && world.devMode;
+                    PortalRenderer.profiling = sample;
+                    frameRenderMs = frameBlitMs = frameLogicMs = 0;
+                    long start = sample ? System.currentTimeMillis() : 0;
+                    updateLogic();
+                    if (sample) frameLogicMs = (int)(System.currentTimeMillis() - start);
+                    repaint();
+                }
+            } catch (Throwable t) {
+                // Keep the loop alive on devices with incomplete LCDUI support.
+            } finally {
+                synchronized (frameLock) { framePending = false; frameLock.notifyAll(); }
+            }
+        }
+    };
 
     public void run() {
         fpsTimer = System.currentTimeMillis();
         while (running) {
             long frameStart = System.currentTimeMillis();
             try {
-                ensureBuffers();
-                applyResolution();
-                boolean sample = screenState == SCREEN_PLAYING && world.devMode;
-                PortalRenderer.profiling = sample;
-                frameRenderMs = frameBlitMs = frameScaleMs = 0;
-                long stamp = sample ? System.currentTimeMillis() : 0;
-                updateLogic();
-                long afterLogic = sample ? System.currentTimeMillis() : 0;
-                renderScreen();
-                long beforeFlush = sample ? System.currentTimeMillis() : 0;
-                flushGraphics();
-                if (sample && screenState == SCREEN_PLAYING) {
-                    long afterFlush = System.currentTimeMillis();
-                    sumLogic += afterLogic - stamp;
-                    sumRender += frameRenderMs; sumBlit += frameBlitMs; sumScale += frameScaleMs;
+                synchronized (frameLock) {
+                    framePending = true;
+                    if (display != null) display.callSerially(frameTask);
+                    else frameTask.run(); // headless tests only
+                    while (framePending && running) frameLock.wait();
+                }
+                if (!running) break;
+                // Wait outside the UI thread: paint and input stay serialized,
+                // and no next simulation step can race the current paint.
+                long beforePaint = System.currentTimeMillis();
+                serviceRepaints();
+                if (PortalRenderer.profiling && screenState == SCREEN_PLAYING) {
+                    sumLogic += frameLogicMs;
+                    sumRender += frameRenderMs; sumBlit += frameBlitMs;
                     sumVertex += PortalRenderer.profileVertexMs;
                     sumGeometry += PortalRenderer.profileGeometryMs;
                     sumEntities += PortalRenderer.profileEntitiesMs;
@@ -193,14 +216,14 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
                         sumModelWork += PortalRenderer.profileModelMs;
                         modelSampleFrames++;
                     }
-                    sumFlush += afterFlush - beforeFlush;
+                    sumPaintWait += System.currentTimeMillis() - beforePaint;
                     sumLeaves += PortalRenderer.profileLeaves;
                     sumWalls += PortalRenderer.profileWalls;
                     sumModels += PortalRenderer.profileModels;
                     profileFrames++;
                 }
             } catch (Throwable t) {
-                // Keep game loop alive on any device quirk
+                // Avoid stopping the game on a transient display error.
             }
 
             frameCounter++;
@@ -211,35 +234,28 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
                     avgLogic = (int)(sumLogic / profileFrames);
                     avgRender = (int)(sumRender / profileFrames);
                     avgBlit = (int)(sumBlit / profileFrames);
-                    avgFlush = (int)(sumFlush / profileFrames);
+                    avgPaintWait = (int)(sumPaintWait / profileFrames);
                     avgLeaves = sumLeaves / profileFrames;
                     avgWalls = sumWalls / profileFrames;
                     avgModels = sumModels / profileFrames;
                     avgVertex = (int)(sumVertex / profileFrames);
                     avgGeometry = (int)(sumGeometry / profileFrames);
                     avgEntities = (int)(sumEntities / profileFrames);
-                    // Extrapolate sampled leaf scan time to all processed leaves.
                     avgScan = (int)(sumBuckets / profileFrames);
                     if (scanSamples > 0) avgScan += (int)(sumScans * sumLeaves / ((long)scanSamples * profileFrames));
                     avgModelWork = modelSampleFrames > 0 ? (int)(sumModelWork / modelSampleFrames) : -1;
-                    avgScale = (int)(sumScale / profileFrames);
-                    avgDraw = (int)((sumBlit - sumScale) / profileFrames);
-                    if (avgDraw < 0) avgDraw = 0;
                 }
                 profileFrames = sumLeaves = sumWalls = sumModels = 0;
-                sumLogic = sumRender = sumBlit = sumFlush = sumScale = 0;
+                sumLogic = sumRender = sumBlit = sumPaintWait = 0;
                 sumVertex = sumGeometry = sumEntities = sumScans = sumBuckets = sumModelWork = 0;
                 scanSamples = modelSampleFrames = 0;
                 frameCounter = 0;
                 fpsTimer = now;
             }
 
-            long elapsed = System.currentTimeMillis() - frameStart;
-            long sleepMs = 36L - elapsed; // ~28 FPS target
-            if (sleepMs < 4L) sleepMs = 4L;
-            try {
-                Thread.sleep(sleepMs);
-            } catch (InterruptedException ie) {}
+            long sleepMs = 36L - (System.currentTimeMillis() - frameStart);
+            if (sleepMs < 0L) sleepMs = 0L;
+            try { Thread.sleep(sleepMs); } catch (InterruptedException ie) {}
         }
     }
 
@@ -261,7 +277,6 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
             return;
         }
 
-        int ks = getKeyStates();
         int forwardFP = 0;
         int strafeFP = 0;
         int turnDelta = 0;
@@ -270,16 +285,16 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         int strafeSpeed = 6 << 16;
         int turnSpeed = 7200;
 
-        if (kUp || (ks & UP_PRESSED) != 0) forwardFP += moveSpeed;
-        if (kDown || (ks & DOWN_PRESSED) != 0) forwardFP -= moveSpeed;
-        if (kLeft || (ks & LEFT_PRESSED) != 0) turnDelta -= turnSpeed;
-        if (kRight || (ks & RIGHT_PRESSED) != 0) turnDelta += turnSpeed;
+        if (kUp) forwardFP += moveSpeed;
+        if (kDown) forwardFP -= moveSpeed;
+        if (kLeft) turnDelta -= turnSpeed;
+        if (kRight) turnDelta += turnSpeed;
         if (kStrafeL) strafeFP -= strafeSpeed;
         if (kStrafeR) strafeFP += strafeSpeed;
 
         world.movePlayer(forwardFP, strafeFP, turnDelta);
 
-        if (kFire || (ks & FIRE_PRESSED) != 0) {
+        if (kFire) {
             if (world.gameOver) {
                 kFire = false;
                 world.resetInventory();
@@ -306,8 +321,9 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         }
     }
 
-    public void renderScreen() {
-        Graphics g = getGraphics();
+    protected void paint(Graphics g) {
+        ensureBuffers();
+        applyResolution();
         renderToGraphics(g);
     }
 
@@ -348,45 +364,14 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         }
     }
 
-    private int[] scaleXMap;
-    private int[] scaleYRow;
-
     private void blitViewport(Graphics g) {
-        long scaleStart = PortalRenderer.profiling ? System.currentTimeMillis() : 0;
-        if (viewW == PortalRenderer.VIEWPORT_WIDTH && viewH == PortalRenderer.VIEWPORT_HEIGHT) {
-            g.drawRGB(
-                PortalRenderer.screenBuffer,
-                0,
-                PortalRenderer.VIEWPORT_WIDTH,
-                0, 0,
-                PortalRenderer.VIEWPORT_WIDTH,
-                PortalRenderer.VIEWPORT_HEIGHT,
-                false
-            );
-        } else {
-            if (scaledBuf == null || scaledBuf.length != viewW * viewH) {
-                scaledBuf = new int[viewW * viewH];
-            }
-            int srcW = PortalRenderer.VIEWPORT_WIDTH;
-            int srcH = PortalRenderer.VIEWPORT_HEIGHT;
-            // Source index maps are built once per view size, so the per-pixel
-            // loop is a table lookup + store with no division.
-            if (scaleXMap == null || scaleXMap.length != viewW
-                    || scaleYRow == null || scaleYRow.length != viewH) {
-                scaleXMap = new int[viewW];
-                scaleYRow = new int[viewH];
-                for (int x = 0; x < viewW; x++) {
-                    scaleXMap[x] = (x * srcW) / viewW;
-                }
-                for (int y = 0; y < viewH; y++) {
-                    scaleYRow[y] = ((y * srcH) / viewH) * srcW;
-                }
-            }
-            ViewportScaler.scale(PortalRenderer.screenBuffer, scaledBuf,
-                    srcW, viewW, viewH, scaleXMap, scaleYRow);
-            if (PortalRenderer.profiling) frameScaleMs = (int)(System.currentTimeMillis() - scaleStart);
-            g.drawRGB(scaledBuf, 0, viewW, 0, 0, viewW, viewH, false);
+        int w = PortalRenderer.VIEWPORT_WIDTH, h = PortalRenderer.VIEWPORT_HEIGHT;
+        int x = (viewW - w) / 2, y = (viewH - h) / 2;
+        if (w != viewW || h != viewH) {
+            g.setColor(0);
+            g.fillRect(0, 0, viewW, viewH);
         }
+        g.drawRGB(PortalRenderer.screenBuffer, 0, w, x, y, w, h, false);
     }
 
     /**
@@ -710,8 +695,8 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         if (PortalRenderer.profiling) frameBlitMs = (int)(System.currentTimeMillis() - start);
 
         // 2. Draw crosshair at center of 3D viewport
-        int cx = viewW >> 1;
-        int cy = viewH >> 1;
+        int cx = (viewW - PortalRenderer.VIEWPORT_WIDTH) / 2 + PortalRenderer.HALF_VIEWPORT_WIDTH;
+        int cy = (viewH - PortalRenderer.VIEWPORT_HEIGHT) / 2 + PortalRenderer.HALF_VIEWPORT_HEIGHT;
         g.setColor(0x55FF55);
         g.drawLine(cx - 4, cy, cx - 2, cy);
         g.drawLine(cx + 2, cy, cx + 4, cy);
@@ -875,13 +860,13 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
                 + SHADE_TAGS[world.polyRenderer.shadingMode & 3]
                 + (appliedFastProfile ? " FAST" : " FULL") + (PortalRenderer.flatSurfaces ? " SF" : ""),
                 3, 2 + fh, Graphics.TOP | Graphics.LEFT);
-        g.drawString("L:" + avgLogic + " R:" + avgRender + " B:" + avgBlit + " F:" + avgFlush + " ms",
+        g.drawString("L:" + avgLogic + " R:" + avgRender + " B:" + avgBlit + " P:" + avgPaintWait + " ms",
                 3, 2 + fh * 2, Graphics.TOP | Graphics.LEFT);
         g.drawString("LEAF:" + avgLeaves + " WALL:" + avgWalls + " MODEL:" + avgModels,
                 3, 2 + fh * 3, Graphics.TOP | Graphics.LEFT);
         g.drawString("V:" + avgVertex + " G:" + avgGeometry + " E:" + avgEntities + " Q~:" + avgScan,
                 3, 2 + fh * 4, Graphics.TOP | Graphics.LEFT);
-        g.drawString("S:" + avgScale + " D:" + avgDraw + " M~:" + (avgModelWork < 0 ? "-" : String.valueOf(avgModelWork)) + " ms",
+        g.drawString("M~:" + (avgModelWork < 0 ? "-" : String.valueOf(avgModelWork)) + " ms",
                 3, 2 + fh * 5, Graphics.TOP | Graphics.LEFT);
         return h;
     }
@@ -1128,20 +1113,23 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
         };
         g.setFont(plain);
         int y = 36;
+        int rowStep = Math.max(plain.getHeight() + 1, Math.min(18, (scrH - 70) / keys.length));
         for (int i = 0; i < keys.length; i++) {
             g.setColor(0xFFE066);
             g.drawString(keys[i], 14, y, Graphics.TOP | Graphics.LEFT);
             g.setColor(0xD0D8C8);
             g.drawString(fitText(Localization.tr(acts[i]), plain, scrW - 84), 78, y, Graphics.TOP | Graphics.LEFT);
-            y += 18;
+            y += rowStep;
         }
 
+        // Tips are optional; never overlap the controls or return prompt on
+        // short landscape screens.
         g.setColor(0x9A9A88);
-        g.drawString(fitText(Localization.tr("TIP: aim at the enemy and fire;"), g.getFont(), scrW - 28), 14, y + 8, Graphics.TOP | Graphics.LEFT);
-        g.drawString(fitText(Localization.tr("sever arms & head for bonus kills."), g.getFont(), scrW - 28), 14, y + 24, Graphics.TOP | Graphics.LEFT);
-        g.drawString(fitText(Localization.tr("Clear every enemy, then press *."), g.getFont(), scrW - 28), 14, y + 40, Graphics.TOP | Graphics.LEFT);
-        g.drawString(fitText(Localization.tr("Pause > DEV MODE: god mode, position,"), g.getFont(), scrW - 28), 14, y + 62, Graphics.TOP | Graphics.LEFT);
-        g.drawString(fitText(Localization.tr("FPS and LIMBS shown at the top."), g.getFont(), scrW - 28), 14, y + 78, Graphics.TOP | Graphics.LEFT);
+        String[] tips = { "TIP: aim at the enemy and fire;", "sever arms & head for bonus kills.",
+            "Clear every enemy, then press *.", "Pause > DEV MODE: god mode, position,", "FPS and LIMBS shown at the top." };
+        int tipY = y + 6, footerY = scrH - 24;
+        for (int i = 0; i < tips.length && tipY + plain.getHeight() < footerY; i++, tipY += plain.getHeight() + 3)
+            g.drawString(fitText(Localization.tr(tips[i]), plain, scrW - 28), 14, tipY, Graphics.TOP | Graphics.LEFT);
 
         g.setFont(bold);
         g.setColor(0xFFE066);
@@ -1320,6 +1308,8 @@ public final class ChasmCanvas extends GameCanvas implements Runnable {
                 break;
         }
     }
+
+    protected void hideNotify() { clearHeldKeys(); }
 
     private void clearHeldKeys() {
         kUp = kDown = kLeft = kRight = kStrafeL = kStrafeR = kFire = false;
