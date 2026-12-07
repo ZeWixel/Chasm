@@ -872,8 +872,9 @@ def build_models_pack():
     all_models.append(build_phantom_light())  # 41: trap floor light (prop id 42)
     all_models.append(build_judge_heart())  # 42: exposed heart (prop id 43)
     from tree_model import build_tree
-    all_models.append(build_tree())  # 43: temperate tree (prop id 44)
+    all_models.append(build_tree(PALETTE))  # 43: authored textured tree (prop id 44)
     all_models.append(extract_3o_world_model("TABLE1.3O", scale=1.0))  # 44: medieval table (prop id 45)
+    all_models.append(extract_3o_world_model("PALM.3O", scale=0.75))  # 45: original palm (prop id 46)
 
     out = bytearray()
     out.extend(struct.pack(">H", len(all_models)))

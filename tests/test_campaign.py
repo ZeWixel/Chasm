@@ -91,6 +91,14 @@ for mode in ('bad_step', 'indoor_tree', 'medieval_obelisk'):
     try: validate(broken)
     except AssertionError: pass
     else: raise AssertionError('invalid architecture/prop accepted: ' + mode)
+# Palms are restricted to Egyptian sky cells; roofed temples stay untouched.
+assert len([p for p in levels[4]['props'] if p[0] == 46]) == 4
+for index in (5,6,7): assert not any(p[0] == 46 for p in levels[index].get('props', []))
+for index, pos in ((4, (14,9)), (8, (10,10))):
+    broken = dict(levels[index]); broken['props'] = list(broken['props']) + [[46, *pos, 0, 0]]
+    try: validate(broken)
+    except AssertionError as exc: assert 'palms belong' in str(exc)
+    else: raise AssertionError('palm accepted outside Egyptian sky')
 # The Phantom encounter requires exactly three switches and an outdoor light.
 phantom = levels[11]
 for mode in ('missing_switch', 'missing_light', 'indoor_light'):

@@ -142,9 +142,10 @@ def validate(level):
         assert len(prop) in (5,6)
         kind,x,y,ox,oz = prop[:5]
         angle = prop[5] if len(prop) == 6 else (6 if kind == 38 else 2 if kind in (39,40) else 0)
-        assert kind in (30,31,32,36,38,39,40,41,42,43,44,45) and (x,y) in cells and rows[y][x] not in 'DGRY'
+        assert kind in (30,31,32,36,38,39,40,41,42,43,44,45,46) and (x,y) in cells and rows[y][x] not in 'DGRY'
         assert 0 <= angle < 8
         if kind == 44: assert level.get('theme') == 'medieval' and is_sky(level, x, y), 'trees belong in medieval outdoor cells'
+        if kind == 46: assert level.get('theme') == 'egypt' and is_sky(level, x, y), 'palms belong in Egyptian outdoor cells'
         if kind == 32: assert level.get('theme') != 'medieval', 'Egyptian obelisk in medieval level'
         if kind == 31:
             # FARAON's open back extends 3 world units along local +Y.
@@ -555,7 +556,7 @@ def encode_entities(level):
         kind,x,y,ox,oz = prop[:5]
         angle = prop[5] if len(prop) == 6 else (6 if kind == 38 else 2 if kind in (39,40) else 0)
         a,b = center((x,y))
-        half = 17 if kind == 30 else 20 if kind == 40 else 14 if kind in (31,32,36,45) else 9 if kind == 44 else 0  # machinery is non-solid
+        half = 17 if kind == 30 else 20 if kind == 40 else 14 if kind in (31,32,36,45) else 9 if kind == 44 else 7 if kind == 46 else 0  # machinery is non-solid
         data += struct.pack('>BhhBhh',kind,a+ox,b+oz,angle,half,half)
     return bytes(data)
 

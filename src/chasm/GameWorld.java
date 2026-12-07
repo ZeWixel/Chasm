@@ -275,7 +275,7 @@ public final class GameWorld {
     public int phantomSwitchMask = 0;
     public int phantomSwitchCount = 0;
     public boolean phantomLightOn = false;
-    public static final int TREE_MODEL = 44, MEDIEVAL_TABLE_MODEL = 45;
+    public static final int TREE_MODEL = 44, MEDIEVAL_TABLE_MODEL = 45, PALM_MODEL = 46;
     public static final int JUDGE_HEART_MODEL = 43, JUDGE_HEART_HP = 240, JUDGE_STUN_TICKS = 320;
     public int judgeStunTicks = 0;
 
@@ -645,7 +645,7 @@ public final class GameWorld {
                 if ((modelId < 30 || modelId > 32) && modelId != 36
                         && modelId != FAN_SWITCH_MODEL && modelId != FAN_MODEL && modelId != SPHINX_STATUE_MODEL
                         && modelId != PHANTOM_SWITCH_MODEL && modelId != PHANTOM_LIGHT_MODEL && modelId != JUDGE_HEART_MODEL
-                        && modelId != TREE_MODEL && modelId != MEDIEVAL_TABLE_MODEL) modelId = 30;
+                        && modelId != TREE_MODEL && modelId != MEDIEVAL_TABLE_MODEL && modelId != PALM_MODEL) modelId = 30;
                 propActive[i] = true;
                 propHalfX[i] = halfX << 16;
                 propHalfZ[i] = halfZ << 16;

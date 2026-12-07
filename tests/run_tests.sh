@@ -15,6 +15,7 @@ python3 tests/test_campaign.py
 python3 tests/test_pvs.py
 python3 tests/test_hud_icons.py
 python3 tests/test_open_resources.py
+python3 tests/test_tree_assets.py
 ./build.sh
 python3 tests/test_jar_resources.py
 
@@ -28,7 +29,7 @@ mkdir -p "${OUT_DIR}"
 python3 tests/test_resource_overrides.py
 
 status=0
-for t in EncounterPlacementTest SoundPromptTest LanguageDifficultyTest PolishTest PickupTest LevelItemTest KeyPosTest RenderProfileTest CanvasDisplayTest EntityBucketsTest FlatRasterTest WallFrustumTest HudIconTest WeaponSpritesTest PlatformJumpTest StairFlightTest ArchitectureDetailsTest CampaignRouteTest CampaignMaterialsTest ReferenceMaterialsTest FacadeWindowsTest PitchedRoofTest HipRoofGeometryTest DecorationPlacementTest RoofStructureTest CoveredPassageTest DoorTest MaskedWallTest SkyDoorTest SarcophagusTest LavaTest NextMissionsTest FutureMissionTest TimeJudgeTest PhantomTest StatueModelTest SphinxTest; do
+for t in EncounterPlacementTest SoundPromptTest LanguageDifficultyTest PolishTest PickupTest LevelItemTest KeyPosTest RenderProfileTest CanvasDisplayTest EntityBucketsTest FlatRasterTest WallFrustumTest HudIconTest WeaponSpritesTest PlatformJumpTest StairFlightTest ArchitectureDetailsTest CampaignRouteTest CampaignMaterialsTest ReferenceMaterialsTest FacadeWindowsTest PitchedRoofTest HipRoofGeometryTest DecorationPlacementTest TreeRenderingTest RoofStructureTest CoveredPassageTest DoorTest MaskedWallTest SkyDoorTest SarcophagusTest LavaTest NextMissionsTest FutureMissionTest TimeJudgeTest PhantomTest StatueModelTest SphinxTest; do
     echo "=== ${t} ==="
     if ! "${JDK_HOME}/bin/java" -cp "${OUT_DIR}:releases/ChasmTheRift.jar:${BOOT_CP}" "chasm.${t}"; then
         status=1
