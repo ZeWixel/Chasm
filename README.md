@@ -262,8 +262,10 @@ python3 tools/build_campaign.py
 cells, inaccessible key/door sequences and an objective reachable without jumping. `C` grid cells
 represent level-floor covered passages. The interior ceiling is 128 units high;
 the sky ceiling is 152, placing the 24-unit overhead lintel above the interior.
-Optional `door_steps` put a 12-unit riser between a level floor and a 24-unit
-platform; the campaign still validates an independent mandatory jump. Validation also rejects unsupported covered components,
+Optional `door_steps` divide the 96-unit doorway along its approach into
+24/48/24-unit floor sectors at heights 6/12/18 between floors 0 and 24.
+The middle tread is the single operating door. The campaign still validates
+an independent mandatory jump elsewhere. Validation also rejects unsupported covered components,
 markers enclosed by sky, and door cells without supporting jambs. `tools/build_assets.py` itself
 still uses absolute paths (`ROOT_DIR = /home/user/Chasm`,
 `CSM_BIN = /tmp/ChasmTheRift/CSM.BIN`); adjust them for other checkouts.

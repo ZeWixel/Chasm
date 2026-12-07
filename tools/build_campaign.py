@@ -19,6 +19,8 @@ from png_to_bmp4 import read_png, to_indexed_15, write_bmp4
 
 SCALE = 96
 PLATFORM = 24
+SUBDIVISIONS = 4
+MICRO = SCALE // SUBDIVISIONS  # 24-unit tread depth
 INDOOR_CEILING = 128
 OUTDOOR_CEILING = INDOOR_CEILING + 24  # roof thickness rises above the interior
 
@@ -275,43 +277,70 @@ def compile_level(index, level):
     sys.path.insert(0, os.environ.get('C3D2_SCRIPTS', '/tmp/CovertOps3D-RE/scripts'))
     import c3d2_core
     cells, spawn, exit_ = validate(level)
-    unassigned = set(cells)
     rows = level['rows']
+    # Work in quarter-cell units so a doorway can contain real floor sectors,
+    # rather than representing each 96-unit cell as one enormous tread.
+    microcells = {(x*SUBDIVISIONS+u, y*SUBDIVISIONS+v)
+                  for x,y in cells for u in range(SUBDIVISIONS) for v in range(SUBDIVISIONS)}
+    unassigned = set(microcells)
+    stairs = {}
+    for x,y in level.get('door_steps', []):
+        # The high landing fixes both the axis and direction of the flight.
+        high = [(dx,dy) for dx,dy in ((-1,0),(1,0),(0,-1),(0,1))
+                if cells.get((x+dx,y+dy)) == PLATFORM]
+        assert len(high) == 1
+        stairs[x,y] = high[0]
     fence_points, isolated = set(), set()
     for x,y,axis in level.get('fences', []):
         if axis == 'v':
-            fence_points.add(frozenset(((x,y),(x,y+1))))
+            for i in range(SUBDIVISIONS):
+                fence_points.add(frozenset(((x*SUBDIVISIONS,y*SUBDIVISIONS+i),
+                                             (x*SUBDIVISIONS,y*SUBDIVISIONS+i+1))))
             isolated.update(((x-1,y),(x,y)))
         else:
-            fence_points.add(frozenset(((x,y),(x+1,y))))
+            for i in range(SUBDIVISIONS):
+                fence_points.add(frozenset(((x*SUBDIVISIONS+i,y*SUBDIVISIONS),
+                                             (x*SUBDIVISIONS+i+1,y*SUBDIVISIONS))))
             isolated.update(((x,y-1),(x,y)))
-    def zone(x,y):
+    def zone(mx,my):
+        x,y = mx//SUBDIVISIONS,my//SUBDIVISIONS
         c = rows[y][x]
-        # Doors are isolated; sky, ceiling height, raised floors and lava split sectors.
-        # Every covered room has an overhead lintel wherever it meets the sky.
+        kind = c if c in 'DGRYL' else '.'
         sky = is_sky(level, x, y)
-        return (cells[x,y], sky, (x,y) if c in 'DGRY' or (x,y) in isolated else ('lava' if c == 'L' else None), OUTDOOR_CEILING if sky else INDOOR_CEILING)
+        height = cells[x,y]
+        if (x,y) in stairs:
+            dx,dy = stairs[x,y]
+            offset = mx % SUBDIVISIONS if dx else my % SUBDIVISIONS
+            if dx < 0 or dy < 0: offset = SUBDIVISIONS - 1 - offset
+            # Central two microcells are the actual door and have height 12.
+            # Both side treads remain normal sectors: one gate, one sound, one tag.
+            height = (6,12,12,18)[offset]
+            kind = kind if offset in (1,2) else '.'
+            group = (x,y,'stair', 1 if offset in (1,2) else offset)
+        else:
+            group = (x,y) if kind in 'DGRY' or (x,y) in isolated else ('lava' if kind == 'L' else None)
+        return (height, sky, group, OUTDOOR_CEILING if sky else INDOOR_CEILING, kind)
     rects, owners = [], {}
-    for x0,y0 in sorted(cells, key=lambda p:(p[1],p[0])):
+    for x0,y0 in sorted(microcells, key=lambda p:(p[1],p[0])):
         if (x0,y0) not in unassigned:
             continue
-        height, sky, door, ceiling = zone(x0,y0)
+        height, sky, group, ceiling, kind = zone(x0,y0)
         key = zone(x0,y0)
         x1 = x0 + 1
-        while x1-x0 < 7 and (x1,y0) in unassigned and zone(x1,y0) == key:
+        while x1-x0 < 7*SUBDIVISIONS and (x1,y0) in unassigned and zone(x1,y0) == key:
             x1 += 1
         y1 = y0 + 1
-        while y1-y0 < 7 and all((x,y1) in unassigned and zone(x,y1) == key for x in range(x0,x1)):
+        while y1-y0 < 7*SUBDIVISIONS and all((x,y1) in unassigned and zone(x,y1) == key for x in range(x0,x1)):
             y1 += 1
         sid = len(rects)
         for y in range(y0,y1):
             for x in range(x0,x1):
                 unassigned.remove((x,y)); owners[x,y] = sid
-        rects.append((x0,y0,x1,y1,sky,height,ceiling))
+        rects.append((x0,y0,x1,y1,sky,height,ceiling,kind))
 
     verts, vmap, surfaces, walls = [], {}, [], []
     def vertex(x,y):
-        p = ((x - 7) * SCALE, (y - 7) * SCALE)
+        p = (x * MICRO - 7 * SCALE, y * MICRO - 7 * SCALE)
         if p not in vmap:
             vmap[p] = len(verts); verts.append(p)
         return vmap[p]
@@ -323,14 +352,13 @@ def compile_level(index, level):
         while i < len(neighbours):
             nb = neighbours[i]; j = i+1
             masked = frozenset((points[i], points[i+1])) in fence_points
-            while j < len(neighbours) and neighbours[j] == nb and not masked and frozenset((points[j], points[j+1])) not in fence_points:
+            while j < len(neighbours) and neighbours[j] == nb and (frozenset((points[j], points[j+1])) in fence_points) == masked:
                 j += 1
             if nb < 0 or sid < nb:
-                door = rows[rects[sid][1]][rects[sid][0]] in 'DGRY' or (
-                    nb >= 0 and rows[rects[nb][1]][rects[nb][0]] in 'DGRY')
+                door = rects[sid][7] in 'DGRY' or (nb >= 0 and rects[nb][7] in 'DGRY')
                 tex = 46 if masked else 47 if door else 1 + (sid * 7 + index * 5) % (19 if level.get('theme') == 'medieval' else 25)
                 if not masked and not door:
-                    x, y = rects[sid][:2]
+                    x, y = (n//SUBDIVISIONS for n in rects[sid][:2])
                     for x0, y0, x1, y1, region_tex in level.get('wall_regions', []):
                         if x0 <= x <= x1 and y0 <= y <= y1:
                             tex = region_tex
@@ -340,15 +368,14 @@ def compile_level(index, level):
                 walls.append(dict(sv=vertex(*points[i]), ev=vertex(*points[j]),
                                   flags=(12 if door else 4) if nb >= 0 else 1, type=50 if masked else 0, special=0, front=a, back=b))
             i = j
-    for sid,(x0,y0,x1,y1,sky,height,ceiling) in enumerate(rects):
+    for sid,(x0,y0,x1,y1,sky,height,ceiling,kind) in enumerate(rects):
         edge(sid, [(x0,y) for y in range(y0,y1+1)], [owners.get((x0-1,y),-1) for y in range(y0,y1)])
         edge(sid, [(x,y1) for x in range(x0,x1+1)], [owners.get((x,y1),-1) for x in range(x0,x1)])
         edge(sid, [(x1,y) for y in range(y1,y0-1,-1)], [owners.get((x1,y-1),-1) for y in range(y1,y0,-1)])
         edge(sid, [(x,y0) for x in range(x1,x0-1,-1)], [owners.get((x-1,y0-1),-1) for x in range(x1,x0,-1)])
     sectors = []
     door_types = {'D': 100, 'G': 101, 'R': 102, 'Y': 103}
-    for i,(x0,y0,x1,y1,sky,h,ceiling) in enumerate(rects):
-        kind = rows[y0][x0]
+    for i,(x0,y0,x1,y1,sky,h,ceiling,kind) in enumerate(rects):
         theme = level.get('theme')
         if kind == 'L':
             floor_tex = 39
@@ -357,16 +384,22 @@ def compile_level(index, level):
         elif theme == 'medieval':
             # The inn and library have wood floors; outdoor streets are cobbled.
             region = next((t for ax,ay,bx,by,t in level.get('wall_regions', [])
-                           if ax <= x0 <= bx and ay <= y0 <= by), None)
+                           if ax <= x0//SUBDIVISIONS <= bx and ay <= y0//SUBDIVISIONS <= by), None)
             floor_tex = 3 if region in (20,21) else 1 if sky else 4
         else:
             # The original MAP.01 flat atlas also contains vertical wood and
             # brick images (slots 3 and 6), so do not use them as floor art.
             floor_tex = (1,2,4,5)[(i+index) % 4]
+        # All treads in a flight share the same material/light, so the visible
+        # bands are actual changes in height, not unrelated texture patches.
+        macro = (x0//SUBDIVISIONS, y0//SUBDIVISIONS)
+        if macro in stairs and theme not in ('egypt', 'medieval'):
+            floor_tex = (1,2,4,5)[(macro[0]+macro[1]+index) % 4]
+        light = (12 + ((macro[0]+macro[1]+index) % 3) if macro in stairs else 12 + (i%3)) << 4
         sectors.append(dict(floor=h, ceil=ceiling, ceil_tex=51 if sky else 2,
                             floor_tex=floor_tex,
-                            light_packed=(12 + (i%3)) << 4,
-                            tag=(x0 << 8) | y0 if kind in door_types else 0,
+                            light_packed=light,
+                            tag=((x0//SUBDIVISIONS) << 8) | (y0//SUBDIVISIONS) if kind in door_types else 0,
                             type=104 if kind == 'L' else door_types.get(kind, 0)))
     def center(cell):
         x,y=cell
@@ -382,8 +415,8 @@ def compile_level(index, level):
     for w in walls:
         if w['back'] < 0:
             ax,ay = verts[w['sv']]; bx,by = verts[w['ev']]
-            solids.append((ax//SCALE+7,ay//SCALE+7,bx//SCALE+7,by//SCALE+7))
-    lvl.pvs = build_pvs(rects, solids)
+            solids.append((ax//MICRO+7*SUBDIVISIONS,ay//MICRO+7*SUBDIVISIONS,bx//MICRO+7*SUBDIVISIONS,by//MICRO+7*SUBDIVISIONS))
+    lvl.pvs = build_pvs(rects, solids, margin=2*SUBDIVISIONS)
     # Later eras have their own palette rather than reusing the base textures.
     materials = {'egypt': 'egypt.c3m', 'medieval': 'medieval.c3m', 'future': 'future.c3m'}.get(level.get('theme'), 'materials.c3m')
     path = ROOT / ('res/levels/level%d.c3b' % index)
