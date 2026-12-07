@@ -30,8 +30,16 @@ except AssertionError as exc:
     assert 'door missing supporting jambs' in str(exc)
 else:
     raise AssertionError('unsupported gate accepted')
+# Every authored roof rises at most half the 128-unit wall height.
+for index, count in ((8,3), (9,3)):
+    assert len(levels[index]['roofs']) == count
+    assert all(r[-1] == 64 for r in levels[index]['roofs'])
+broken = dict(levels[8]); broken['roofs'] = [[1,6,8,11,12,65]]
+try: validate(broken)
+except AssertionError: pass
+else: raise AssertionError('roof taller than half a wall accepted')
 # Roofs cannot cover outdoor walkable cells.
-broken = dict(levels[8]); broken['roofs'] = [[1,6,10,11,12,112]]
+broken = dict(levels[8]); broken['roofs'] = [[1,6,10,11,12,64]]
 try: validate(broken)
 except AssertionError as exc: assert 'outdoor cell' in str(exc)
 else: raise AssertionError('roof covers the street')
@@ -49,6 +57,14 @@ broken = dict(levels[8]); broken['facade_windows'] = [[8,10,'w'],[8,10,'w']]
 try: validate(broken)
 except AssertionError: pass
 else: raise AssertionError('duplicate facade window accepted')
+# Reject exposed backs or misplaced table/switch anchors.
+for index, kind in ((8,45),(11,41),(3,38)):
+    broken = dict(levels[index]); broken['props'] = [list(p) for p in broken['props']]
+    prop = next(p for p in broken['props'] if p[0] == kind)
+    prop[3] = 0; prop[4] = 0
+    try: validate(broken)
+    except AssertionError: pass
+    else: raise AssertionError('unbacked decoration accepted: %d' % kind)
 # A wall statue must be flush against its backing wall and face the room.
 for change in ('offset', 'angle'):
     broken = dict(levels[4]); broken['props'] = [list(p) for p in broken['props']]

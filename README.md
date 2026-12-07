@@ -36,9 +36,9 @@ outdoor areas. The fifth starts the Egyptian era; missions 5–12 use gold keys 
 missions 13–16 return to access cards. Locked doors open by
 approaching with the matching key, and keys reset on level load. Indoor ceilings and the outdoor sky boundary both sit at 128 units, without a
 24-unit artificial ceiling rim. Doorways retain their supporting jambs, and outdoor
-start and exit markers remain open to sky. The two M09 houses have separate pitched
-tiled roofs with projecting wooden eaves; these are visual approximations, not
-original level geometry.
+start and exit markers remain open to sky. The two M09 houses, the temple and three M10 buildings have separate pitched
+tiled roofs with projecting wooden eaves. The 64-unit rise is half the wall height;
+these are visual approximations, not original level geometry.
 
 To complete a level, defeat every enemy and press `*`; there is no exit marker.
 Masked fences have transparent holes and block movement, but not sight or shots.
@@ -222,7 +222,8 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
 - `MaskedWallTest` — real background through holes, collisions, and entity occlusion.
 - `SkyDoorTest` — indoor ceilings stay below the sky at exterior doors at both resolutions.
 - `CoveredPassageTest` — level-floor entrances, zero-thickness ceiling boundaries, locked doors and sky clipping in missions 5 and 9.
-- `PitchedRoofTest` — visible M09 roof slopes, sky-only clipping, interior/door occlusion and near clipping in both resolutions.
+- `PitchedRoofTest` — all six M09–M10 roofs individually visible, sky-only clipping, interior/door occlusion and near clipping in both resolutions.
+- `DecorationPlacementTest` — TABLE1 open sides and SWITCH01 open backs at supporting walls, visible fronts and working switches.
 - `RoofStructureTest` — roof heights and outdoor boundaries across the campaign, plus 576 closed-courtyard views with indoor textures swapped to detect floating surfaces.
 - `SarcophagusTest` — fan animation, switching, weapon immunity, player hazard and boss luring in both AI modes.
 - `LavaTest` — contact damage, jumping, recovery to the bridge and death/reset.
@@ -267,7 +268,7 @@ For the screenshot-based episode audit and known visual limitations, see
 `tools/campaign/levels.json`. Validation rejects disconnected cells, maps over 256
 cells, inaccessible key/door sequences and an objective reachable without jumping. `C` grid cells
 represent level-floor covered passages. The interior ceiling is 128 units high;
-the outdoor sky boundary is also 128, so covered portals have no added ceiling thickness. Separate M09 roof sidecars describe pitched roofs above the ceiling plane.
+the outdoor sky boundary is also 128, so covered portals have no added ceiling thickness. Separate M09–M10 roof sidecars describe pitched roofs above the ceiling plane.
 Optional `door_steps` divide the 96-unit doorway along its approach into
 24/48/24-unit floor sectors at heights 6/12/18 between floors 0 and 24.
 The middle tread is the single operating door. The campaign still validates

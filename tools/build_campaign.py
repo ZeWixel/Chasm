@@ -103,7 +103,7 @@ def validate(level):
         assert level.get('theme') == 'medieval' and len(roof) == 6
         x0,y0,x1,y1,eave,rise = roof
         assert 0 <= x0 < x1 <= len(rows[0]) and 0 <= y0 < y1 <= len(rows)
-        assert 0 <= eave <= 24 and 16 <= rise <= 192
+        assert 0 <= eave <= 24 and 16 <= rise <= INDOOR_CEILING // 2
         footprint = [(x,y) for y in range(y0,y1) for x in range(x0,x1) if (x,y) in cells]
         assert footprint and all(not is_sky(level,*p) for p in footprint), 'roof covers an outdoor cell'
         # The runtime uses a bounded face buffer, including 96-unit texture
@@ -148,6 +148,15 @@ def validate(level):
             # Anchor it flush to a solid north/south wall and face into the room.
             assert ox == 0 and ((oz == -45 and angle == 4 and (x,y-1) not in cells) or
                                 (oz == 45 and angle == 0 and (x,y+1) not in cells)), 'wall statue must face away from its support'
+        elif kind == 45:
+            # TABLE1 has open +X and +Y sides, both backed by solid walls.
+            assert ((ox,oz,angle) == (-34,-34,4) and (x-1,y) not in cells and (x,y-1) not in cells) or \
+                   ((ox,oz,angle) == (34,34,0) and (x+1,y) not in cells and (x,y+1) not in cells), 'table open sides need a solid corner'
+        elif kind in (38,41):
+            # SWITCH01's missing back is local +Y=0; keep its anchor just
+            # inside the sector, with the textured front facing the room.
+            assert abs(ox) <= 30 and ((oz == -47 and angle == 4 and (x,y-1) not in cells) or
+                                       (oz == 47 and angle == 0 and (x,y+1) not in cells)), 'switch open back needs a solid wall'
         else:
             assert abs(ox) <= 30 and abs(oz) <= 30
     # A fan encounter has exactly one non-solid switch and one fan, and a boss.

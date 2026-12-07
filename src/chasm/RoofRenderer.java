@@ -23,6 +23,8 @@ final class RoofRenderer {
     private final int[] order = new int[MAX_FACES];
     private final int[] depths = new int[MAX_FACES];
     private int faceCount;
+    private int currentRoofId;
+    int roofFilter = -1; // test hook: isolate one roof without changing world geometry
     private final int[][] in = new int[3][5];
     private final int[][] clipped = new int[4][5];
     private byte[][] tex = new byte[3][];
@@ -42,8 +44,9 @@ final class RoofRenderer {
             for (int i=0;i<count;i++) {
                 int x0=dis.readShort(), z0=dis.readShort(), x1=dis.readShort(), z1=dis.readShort();
                 int eave=dis.readShort(), rise=dis.readShort();
-                if (x0>=x1 || z0>=z1 || eave<0 || eave>24 || rise<16 || rise>192)
+                if (x0>=x1 || z0>=z1 || eave<0 || eave>24 || rise<16 || rise>BASE/2)
                     throw new java.io.IOException("invalid roof");
+                r.currentRoofId=i;
                 r.addRoof(x0,z0,x1,z1,eave,rise);
             }
             dis.close();
@@ -85,11 +88,11 @@ final class RoofRenderer {
                      int x1,int h1,int z1,int u1,int v1,
                      int x2,int h2,int z2,int u2,int v2) {
         if(faceCount==MAX_FACES) throw new IllegalArgumentException("roof too large");
-        int[] f=new int[16];
+        int[] f=new int[17];
         faces[faceCount++]=f;
         f[0]=x0;f[1]=h0;f[2]=z0;f[3]=u0;f[4]=v0;
         f[5]=x1;f[6]=h1;f[7]=z1;f[8]=u1;f[9]=v1;
-        f[10]=x2;f[11]=h2;f[12]=z2;f[13]=u2;f[14]=v2;f[15]=texture;
+        f[10]=x2;f[11]=h2;f[12]=z2;f[13]=u2;f[14]=v2;f[15]=texture;f[16]=currentRoofId;
     }
     private void quad(int x0,int h0,int x1,int h1,int z0,int z1) {
         tri(0,x0,h0,z0,0,0, x1,h1,z0,0,63, x1,h1,z1,63,63);
@@ -150,7 +153,10 @@ final class RoofRenderer {
             while(j>0 && depths[j-1]<depth) {depths[j]=depths[j-1];order[j]=order[j-1];j--;}
             depths[j]=depth;order[j]=i;
         }
-        for(int i=0;i<faceCount;i++) drawFace(faces[order[i]],cx,ch,cz,sin,cos);
+        for(int i=0;i<faceCount;i++) {
+            int[] face=faces[order[i]];
+            if(roofFilter<0 || face[16]==roofFilter) drawFace(face,cx,ch,cz,sin,cos);
+        }
         return backdrop;
     }
 

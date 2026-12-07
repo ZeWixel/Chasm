@@ -27,7 +27,7 @@ public final class PitchedRoofTest {
         for(int fast=0;fast<2;fast++) {
             PortalRenderer.setFastResolution(fast!=0);
             for(int y=10;y<=15;y+=5) {
-                camera(w,12,y,8,y);
+                camera(w,9,y,7,y);
                 int[] with=render(w);w.roofRenderer.enabled=false;
                 int[] without=render(w);
                 require(changes(with,without)>30,"roof not visible from the street");
@@ -68,8 +68,26 @@ public final class PitchedRoofTest {
             int[] close=render(w); w.roofRenderer.enabled=false; int[] closeNo=render(w); w.roofRenderer.enabled=true;
             require(changes(close,closeNo)<PortalRenderer.SCREEN_BUFFER_SIZE/2,"near roof smeared across frame");
         }
+        // Test every roof separately, so a visible neighbour cannot mask a
+        // missing roof sidecar, wrong location, or completely hidden mesh.
+        int[][] cases={{9,0,9,10,7,10},{9,1,9,13,7,13},{9,2,13,6,13,3},
+                       {10,0,4,13,4,9},{10,1,13,11,13,8},{10,2,3,12,4,13}};
+        for(int fast=0;fast<2;fast++) {
+            PortalRenderer.setFastResolution(fast!=0);
+            for(int j=0;j<cases.length;j++) {
+                int[] p=cases[j]; w.loadLevel(p[0]-1);
+                require(w.roofRenderer!=null,"missing level roofs");
+                for(int i=0;i<w.monCount;i++)w.monState[i]=GameWorld.MSTATE_INACTIVE;
+                for(int i=0;i<w.itemCount;i++)w.itemActive[i]=false;
+                for(int i=0;i<w.propCount;i++)w.propActive[i]=false;
+                w.roofRenderer.roofFilter=p[1];
+                camera(w,p[2],p[3],p[4],p[5]);
+                int[] with=render(w);w.roofRenderer.enabled=false;int[] without=render(w);
+                require(changes(with,without)>(fast!=0 && j==5 ? 2 : 15),"roof "+p[1]+" not visible in level "+p[0]+" fast="+fast);
+            }
+        }
         PortalRenderer.setFastResolution(false);
         w.loadLevel(7);require(w.roofRenderer==null,"roof persisted into another level");
-        System.out.println("Pitched roofs visible over sky only; interiors, near clipping and both resolutions OK");
+        System.out.println("All six low roofs visible separately; sky clipping, interiors, doors and both resolutions OK");
     }
 }
