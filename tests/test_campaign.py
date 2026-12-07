@@ -38,6 +38,11 @@ broken = dict(levels[8]); broken['roofs'] = [[1,6,8,11,12,65]]
 try: validate(broken)
 except AssertionError: pass
 else: raise AssertionError('roof taller than half a wall accepted')
+# A roof must have enough room for two 45-degree slopes and their corner hips.
+broken = dict(levels[8]); broken['roofs'] = [[2,7,3,8,12,64]]
+try: validate(broken)
+except AssertionError as exc: assert 'roof too narrow' in str(exc)
+else: raise AssertionError('roof too narrow for its rise accepted')
 # Roofs cannot cover outdoor walkable cells.
 broken = dict(levels[8]); broken['roofs'] = [[1,6,10,11,12,64]]
 try: validate(broken)

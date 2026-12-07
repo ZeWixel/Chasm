@@ -106,12 +106,15 @@ def validate(level):
         assert 0 <= eave <= 24 and 16 <= rise <= INDOOR_CEILING // 2
         footprint = [(x,y) for y in range(y0,y1) for x in range(x0,x1) if (x,y) in cells]
         assert footprint and all(not is_sky(level,*p) for p in footprint), 'roof covers an outdoor cell'
-        # The runtime uses a bounded face buffer, including 96-unit texture
-        # panels, gables and wooden soffits. Fail the build, not at runtime.
+        # Four 45-degree slopes and eight corner triangles surround a flat
+        # centre at the requested height. Count exactly the runtime faces.
         width=(x1-x0)*SCALE; length=(y1-y0)*SCALE
-        left=width//2+eave; right=width-width//2+eave
-        nz=(length+2*eave+95)//96; nx=(width+95)//96
-        roof_faces += 2*((left+95)//96+(right+95)//96)*nz + 4*(nz+nx) + 2
+        assert width >= 2*rise and length >= 2*rise, 'roof too narrow for slopes'
+        nx=(width-2*rise+95)//96; nz=(length-2*rise+95)//96
+        roof_faces += 4*(nx+nz) + 8 + 2*nx*nz
+        if eave:
+            eave_z=(length+2*eave+95)//96; eave_x=(width+95)//96
+            roof_faces += 4*(eave_z+eave_x)
     assert roof_faces <= 768, 'roof face limit exceeded'
     for i, a in enumerate(roofs):
         for b in roofs[i+1:]:

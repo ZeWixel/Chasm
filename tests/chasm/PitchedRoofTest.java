@@ -71,7 +71,7 @@ public final class PitchedRoofTest {
         // Test every roof separately, so a visible neighbour cannot mask a
         // missing roof sidecar, wrong location, or completely hidden mesh.
         int[][] cases={{9,0,9,10,7,10},{9,1,9,13,7,13},{9,2,13,6,13,3},
-                       {10,0,4,13,4,9},{10,1,13,11,13,8},{10,2,3,12,4,13}};
+                       {10,0,4,16,4,9},{10,1,13,11,13,8},{10,2,4,14,5,13}};
         for(int fast=0;fast<2;fast++) {
             PortalRenderer.setFastResolution(fast!=0);
             for(int j=0;j<cases.length;j++) {
@@ -83,7 +83,7 @@ public final class PitchedRoofTest {
                 w.roofRenderer.roofFilter=p[1];
                 camera(w,p[2],p[3],p[4],p[5]);
                 int[] with=render(w);w.roofRenderer.enabled=false;int[] without=render(w);
-                require(changes(with,without)>(fast!=0 && j==5 ? 2 : 15),"roof "+p[1]+" not visible in level "+p[0]+" fast="+fast);
+                require(changes(with,without)>15,"roof "+p[1]+" not visible in level "+p[0]+" fast="+fast);
             }
         }
         PortalRenderer.setFastResolution(false);

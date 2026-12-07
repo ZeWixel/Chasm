@@ -44,15 +44,15 @@ final class RoofRenderer {
             for (int i=0;i<count;i++) {
                 int x0=dis.readShort(), z0=dis.readShort(), x1=dis.readShort(), z1=dis.readShort();
                 int eave=dis.readShort(), rise=dis.readShort();
-                if (x0>=x1 || z0>=z1 || eave<0 || eave>24 || rise<16 || rise>BASE/2)
+                if (x0>=x1 || z0>=z1 || eave<0 || eave>24 || rise<16 || rise>BASE/2
+                        || x1-x0<2*rise || z1-z0<2*rise)
                     throw new java.io.IOException("invalid roof");
                 r.currentRoofId=i;
                 r.addRoof(x0,z0,x1,z1,eave,rise);
             }
             dis.close();
             r.loadTexture(0, LevelLoader.getTexture((byte)24));
-            r.loadTexture(1, LevelLoader.getTexture((byte)1));
-            r.tex[2]=r.tex[1]; r.pal[2]=r.pal[1];
+            r.loadTexture(2, LevelLoader.getTexture((byte)1));
             for(int i=0;i<world.sectors.length;i++) {
                 SectorData sector=world.sectors[i];
                 if((sector.floorTextureId & 255)==5 && sector.floorTexture!=null) {
@@ -94,32 +94,66 @@ final class RoofRenderer {
         f[5]=x1;f[6]=h1;f[7]=z1;f[8]=u1;f[9]=v1;
         f[10]=x2;f[11]=h2;f[12]=z2;f[13]=u2;f[14]=v2;f[15]=texture;f[16]=currentRoofId;
     }
-    private void quad(int x0,int h0,int x1,int h1,int z0,int z1) {
-        tri(0,x0,h0,z0,0,0, x1,h1,z0,0,63, x1,h1,z1,63,63);
-        tri(0,x0,h0,z0,0,0, x1,h1,z1,63,63, x0,h0,z1,63,0);
+    /** One rectangular shingle panel, preserving the same UV phase per panel. */
+    private void roofQuad(int ax,int ah,int az, int bx,int bh,int bz,
+                          int cx,int ch,int cz, int dx,int dh,int dz) {
+        tri(0,ax,ah,az,0,0, bx,bh,bz,63,0, cx,ch,cz,63,63);
+        tri(0,ax,ah,az,0,0, cx,ch,cz,63,63, dx,dh,dz,0,63);
     }
+
+    /** Two separately oriented triangular slopes share the diagonal hip edge. */
+    private void corner(int x,int z,int dx,int dz,int rise) {
+        int xi=x+dx*rise, zi=z+dz*rise, high=BASE+rise;
+        // The two low edges lie on the two walls; the high corner lies
+        // rise units in from both. Their shared diagonal is exactly coincident.
+        tri(0,x,BASE,z,0,0, xi,BASE,z,63,0, xi,high,zi,63,63);
+        tri(0,x,BASE,z,0,0, xi,high,zi,63,63, x,BASE,zi,0,63);
+    }
+
     private void addRoof(int x0,int z0,int x1,int z1,int eave,int rise) {
-        int left=x0-eave, right=x1+eave, center=(x0+x1)/2;
-        int start=z0-eave, end=z1+eave;
-        for(int side=0;side<2;side++) {
-            int a=side==0?left:center, b=side==0?center:right;
-            int steps=(b-a+95)/96;
-            for(int sx=0;sx<steps;sx++) {
-                int xa=a+(b-a)*sx/steps, xb=a+(b-a)*(sx+1)/steps;
-                int ha=side==0 ? BASE+rise*(xa-left)/(center-left) : BASE+rise*(right-xa)/(right-center);
-                int hb=side==0 ? BASE+rise*(xb-left)/(center-left) : BASE+rise*(right-xb)/(right-center);
-                int n=(end-start+95)/96;
-                for(int sz=0;sz<n;sz++)
-                    quad(xa,ha,xb,hb,start+(end-start)*sz/n,start+(end-start)*(sz+1)/n);
+        int high=BASE+rise;
+        int innerX0=x0+rise, innerX1=x1-rise;
+        int innerZ0=z0+rise, innerZ1=z1-rise;
+        int nx=(innerX1-innerX0+95)/96;
+        int nz=(innerZ1-innerZ0+95)/96;
+
+        // Four 45-degree slopes begin on the respective wall, not at a
+        // central ridge. A horizontal move of 'rise' raises them by 'rise'.
+        for(int i=0;i<nx;i++) {
+            int xa=innerX0+(innerX1-innerX0)*i/nx;
+            int xb=innerX0+(innerX1-innerX0)*(i+1)/nx;
+            roofQuad(xa,BASE,z0, xb,BASE,z0, xb,high,innerZ0, xa,high,innerZ0);
+            roofQuad(xa,BASE,z1, xa,high,innerZ1, xb,high,innerZ1, xb,BASE,z1);
+        }
+        for(int i=0;i<nz;i++) {
+            int za=innerZ0+(innerZ1-innerZ0)*i/nz;
+            int zb=innerZ0+(innerZ1-innerZ0)*(i+1)/nz;
+            roofQuad(x0,BASE,za, x0,BASE,zb, innerX0,high,zb, innerX0,high,za);
+            roofQuad(x1,BASE,za, innerX1,high,za, innerX1,high,zb, x1,BASE,zb);
+        }
+        // Corner pieces: two triangles per corner, meeting on a diagonal hip.
+        corner(x0,z0,1,1,rise); corner(x1,z0,-1,1,rise);
+        corner(x0,z1,1,-1,rise); corner(x1,z1,-1,-1,rise);
+
+        // The user chose a low roof: the centre stays flat rather than making
+        // 45-degree slopes continue upwards to an excessively tall ridge.
+        for(int iz=0;iz<nz;iz++) {
+            int za=innerZ0+(innerZ1-innerZ0)*iz/nz;
+            int zb=innerZ0+(innerZ1-innerZ0)*(iz+1)/nz;
+            for(int ix=0;ix<nx;ix++) {
+                int xa=innerX0+(innerX1-innerX0)*ix/nx;
+                int xb=innerX0+(innerX1-innerX0)*(ix+1)/nx;
+                roofQuad(xa,high,za, xb,high,za, xb,high,zb, xa,high,zb);
             }
         }
-        // Horizontal wooden soffits beneath the projecting eaves. They are
-        // roof geometry, not the former solid strip around every ceiling.
+        // Flat wooden soffits project beyond the wall. They remain separate
+        // from ceilings and do not shift the low end of the 45-degree slope.
         if(eave>0) {
+            int start=z0-eave, end=z1+eave;
             int n=(end-start+95)/96;
             for(int i=0;i<n;i++) {
                 int za=start+(end-start)*i/n, zb=start+(end-start)*(i+1)/n;
-                soffit(left,x0,za,zb); soffit(x1,right,za,zb);
+                soffit(x0-eave,x0,za,zb); soffit(x1,x1+eave,za,zb);
             }
             n=(x1-x0+95)/96;
             for(int i=0;i<n;i++) {
@@ -127,10 +161,6 @@ final class RoofRenderer {
                 soffit(xa,xb,start,z0); soffit(xa,xb,z1,end);
             }
         }
-        // Gables sit at the ends of the supported footprint, beneath the
-        // projecting tiles. They use the same timber as the street facade.
-        tri(1,x0,BASE,z0,0,63, x1,BASE,z0,63,63, center,BASE+rise,z0,32,0);
-        tri(1,x0,BASE,z1,0,63, center,BASE+rise,z1,32,0, x1,BASE,z1,63,63);
     }
 
     private void soffit(int x0,int x1,int z0,int z1) {
