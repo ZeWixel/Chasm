@@ -386,7 +386,7 @@ public final class PolyRenderer3D {
                 }
             } else if (type == ENT_PROP) {
                 int propId = world.propModelId[idx];
-                Model3D model = getModel(propId == GameWorld.PHANTOM_SWITCH_MODEL ? 38 : propId == GameWorld.PHANTOM_LIGHT_MODEL ? 41 : propId == GameWorld.JUDGE_HEART_MODEL ? 42 : propId);
+                Model3D model = getModel(propId == GameWorld.PHANTOM_SWITCH_MODEL ? 38 : propId == GameWorld.PHANTOM_LIGHT_MODEL ? 41 : propId == GameWorld.JUDGE_HEART_MODEL ? 42 : propId == GameWorld.TREE_MODEL ? 43 : propId == GameWorld.MEDIEVAL_TABLE_MODEL ? 44 : propId);
                 if (model != null && (propId != GameWorld.PHANTOM_LIGHT_MODEL || world.phantomLightOn)
                         && (propId != GameWorld.JUDGE_HEART_MODEL || world.judgeStunTicks > 0)) {
                     boolean wasTrans = transparentTexHoles;

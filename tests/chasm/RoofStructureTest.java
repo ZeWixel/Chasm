@@ -16,7 +16,7 @@ public final class RoofStructureTest {
             w.loadLevel(level);
             for(int i=0;i<w.sectors.length;i++) {
                 SectorData s=w.sectors[i];
-                require(s.openCeilingHeight==(sky(s)?128:104), "wrong roof height level " +(level+1));
+                require(s.openCeilingHeight==(sky(s)?152:128), "wrong roof height level " +(level+1));
                 if(GameWorld.isDoorSector(s)) require(s.ceilingHeight==s.floorHeight, "door not closed at start");
                 else require(s.ceilingHeight==s.openCeilingHeight, "ceiling changed at load");
             }
@@ -88,7 +88,7 @@ public final class RoofStructureTest {
             SectorData door=w.getSectorDataAtPoint(c(doorX),c(doorY));
             require(GameWorld.isDoorSector(door), "door frame missing");
             int interiorChanges=0;
-            for(int h=0;h<=104;h+=52) {
+            for(int h=0;h<=128;h+=64) {
                 door.ceilingHeight=(short)h;
                 int[] before=render(w); Sprite[] saved=new Sprite[w.sectors.length];
                 for(int i=0;i<w.sectors.length;i++) {
@@ -100,7 +100,7 @@ public final class RoofStructureTest {
                 int width=PortalRenderer.VIEWPORT_WIDTH, skyRows=PortalRenderer.VIEWPORT_HEIGHT/5;
                 for(int py=0;py<skyRows;py++) for(int px=0;px<width;px++)
                     require(before[py*width+px]==after[py*width+px], "indoor ceiling extends into sky above frame");
-                if(h==104) for(int py=skyRows;py<PortalRenderer.HALF_VIEWPORT_HEIGHT;py++) for(int px=0;px<width;px++)
+                if(h==128) for(int py=skyRows;py<PortalRenderer.HALF_VIEWPORT_HEIGHT;py++) for(int px=0;px<width;px++)
                     if(before[py*width+px]!=after[py*width+px])interiorChanges++;
             }
             require(interiorChanges>20, "doorway ceiling not visible");

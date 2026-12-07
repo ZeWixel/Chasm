@@ -41,6 +41,15 @@ for change in ('offset', 'angle'):
         assert 'wall statue must face away from its support' in str(exc)
     else:
         raise AssertionError('invalid wall statue accepted: ' + change)
+# Reject non-door stair positions and Egyptian props in the medieval episode.
+for mode in ('bad_step', 'indoor_tree', 'medieval_obelisk'):
+    broken = dict(levels[8]); broken['props'] = [list(p) for p in broken['props']]
+    if mode == 'bad_step': broken['door_steps'] = [[10, 10]]
+    elif mode == 'indoor_tree': broken['props'].append([44, 3, 12, 0, 0])
+    else: broken['props'].append([32, 3, 12, 0, 0])
+    try: validate(broken)
+    except AssertionError: pass
+    else: raise AssertionError('invalid architecture/prop accepted: ' + mode)
 # The Phantom encounter requires exactly three switches and an outdoor light.
 phantom = levels[11]
 for mode in ('missing_switch', 'missing_light', 'indoor_light'):

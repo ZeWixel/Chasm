@@ -19,8 +19,8 @@ from png_to_bmp4 import read_png, to_indexed_15, write_bmp4
 
 SCALE = 96
 PLATFORM = 24
-OUTDOOR_CEILING = 128
-INDOOR_CEILING = 104  # 24-unit roof/lintel above every covered space
+INDOOR_CEILING = 128
+OUTDOOR_CEILING = INDOOR_CEILING + 24  # roof thickness rises above the interior
 
 
 def is_sky(level, x, y):
@@ -39,6 +39,13 @@ def validate(level):
     assert not any('L' in row for row in rows) or level.get('theme') == 'egypt', 'lava needs the Egyptian material set'
     cells = {(x, y): (PLATFORM if c in 'PQ' else 0)
              for y, row in enumerate(rows) for x, c in enumerate(row) if c != '#'}
+    steps = level.get('door_steps', [])
+    assert len(steps) == len({tuple(p) for p in steps}), 'duplicate door step'
+    for x,y in steps:
+        assert (x,y) in cells and rows[y][x] in 'DGRY', 'step must be a door'
+        neighbours = [cells.get((x+dx,y+dy)) for dx,dy in ((-1,0),(1,0),(0,-1),(0,1))]
+        assert PLATFORM in neighbours and 0 in neighbours, 'step needs lower and upper landings'
+        cells[x,y] = 12
     assert 0 < len(cells) <= 256
     for marker in 'SE':
         for y,row in enumerate(rows):
@@ -96,8 +103,10 @@ def validate(level):
         assert len(prop) in (5,6)
         kind,x,y,ox,oz = prop[:5]
         angle = prop[5] if len(prop) == 6 else (6 if kind == 38 else 2 if kind in (39,40) else 0)
-        assert kind in (30,31,32,36,38,39,40,41,42,43) and (x,y) in cells and rows[y][x] not in 'DGRY'
+        assert kind in (30,31,32,36,38,39,40,41,42,43,44,45) and (x,y) in cells and rows[y][x] not in 'DGRY'
         assert 0 <= angle < 8
+        if kind == 44: assert level.get('theme') == 'medieval' and is_sky(level, x, y), 'trees belong in medieval outdoor cells'
+        if kind == 32: assert level.get('theme') != 'medieval', 'Egyptian obelisk in medieval level'
         if kind == 31:
             # FARAON's open back extends 3 world units along local +Y.
             # Anchor it flush to a solid north/south wall and face into the room.
@@ -403,7 +412,7 @@ def encode_entities(level):
         kind,x,y,ox,oz = prop[:5]
         angle = prop[5] if len(prop) == 6 else (6 if kind == 38 else 2 if kind in (39,40) else 0)
         a,b = center((x,y))
-        half = 17 if kind == 30 else 20 if kind == 40 else 14 if kind in (31,32,36) else 0  # machinery is non-solid
+        half = 17 if kind == 30 else 20 if kind == 40 else 14 if kind in (31,32,36,45) else 9 if kind == 44 else 0  # machinery is non-solid
         data += struct.pack('>BhhBhh',kind,a+ox,b+oz,angle,half,half)
     return bytes(data)
 

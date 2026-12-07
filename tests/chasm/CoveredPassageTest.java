@@ -30,14 +30,14 @@ public final class CoveredPassageTest {
         SectorData end=w.getSectorDataAtPoint(c(lastInside),c(12));
         SectorData door=w.getSectorDataAtPoint(c(doorX),c(12));
         require(yard.floorHeight==0 && hall.floorHeight==0 && end.floorHeight==0 && door.floorHeight==0, "raised entrance in mission " +(level+1));
-        require((yard.floorTextureId & 255)==51 && yard.ceilingHeight==128, "missing sky");
-        require(hall.ceilingHeight==104 && end.ceilingHeight==104 && (hall.floorTextureId & 255)!=51, "missing overhead lintel");
+        require((yard.floorTextureId & 255)==51 && yard.ceilingHeight==152, "missing sky");
+        require(hall.ceilingHeight==128 && end.ceilingHeight==128 && (hall.floorTextureId & 255)!=51, "missing overhead lintel");
         require(GameWorld.isDoorSector(door) && door.ceilingHeight==0, "locked door missing");
         w.playerBody.x=c(outside); w.playerBody.z=c(12); w.playerBody.rotation=MathUtils.QUARTER_CIRCLE;
         int[] withLintel=render(w);
-        hall.ceilingHeight=128;
+        hall.ceilingHeight=152;
         int[] withoutLintel=render(w);
-        hall.ceilingHeight=104;
+        hall.ceilingHeight=128;
         int upperChanges=0;
         for(int y=0;y<PortalRenderer.HALF_VIEWPORT_HEIGHT;y++) for(int x=0;x<PortalRenderer.VIEWPORT_WIDTH;x++)
             if(withLintel[y*PortalRenderer.VIEWPORT_WIDTH+x]!=withoutLintel[y*PortalRenderer.VIEWPORT_WIDTH+x]) upperChanges++;
@@ -45,7 +45,7 @@ public final class CoveredPassageTest {
         // Indoor ceilings must not paint over the sky while the gate animates.
         w.playerBody.x=c(outside-1);
         int ceilingChanges=0;
-        for (int h=0;h<=104;h+=52) {
+        for (int h=0;h<=128;h+=64) {
             door.ceilingHeight=(short)h;
             int[] before=render(w);
             Sprite[] saved=new Sprite[w.sectors.length];

@@ -15,7 +15,7 @@ public final class SkyDoorTest {
         int changedBelow=0, cases=0;
         for(int fast=0;fast<2;fast++) {
             PortalRenderer.setFastResolution(fast!=0);
-            for (int h=0;h<=104;h+=52) {
+            for (int h=0;h<=128;h+=64) {
                 GameWorld w=new GameWorld(); w.loadLevel(0);
                 for(int i=0;i<w.monCount;i++) w.monState[i]=GameWorld.MSTATE_INACTIVE;
                 for(int i=0;i<w.itemCount;i++) w.itemActive[i]=false;
@@ -39,7 +39,7 @@ public final class SkyDoorTest {
                 int skyRows = fast==0 ? 50 : 25;
                 for(int y=0;y<skyRows;y++) for(int x=width/3;x<width*2/3;x++)
                     require(before[y*width+x]==swapped[y*width+x], "indoor ceiling leaked into sky, h="+h+" fast="+fast+" x="+x+" y="+y);
-                if(h==104) for(int y=skyRows;y<PortalRenderer.HALF_VIEWPORT_HEIGHT;y++) for(int x=width/3;x<width*2/3;x++)
+                if(h==128) for(int y=skyRows;y<PortalRenderer.HALF_VIEWPORT_HEIGHT;y++) for(int x=width/3;x<width*2/3;x++)
                     if(before[y*width+x]!=swapped[y*width+x]) changedBelow++;
                 cases++;
             }

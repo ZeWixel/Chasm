@@ -260,8 +260,10 @@ python3 tools/build_campaign.py
 `/tmp/CovertOps3D-RE/scripts`. Map source and placements are in
 `tools/campaign/levels.json`. Validation rejects disconnected cells, maps over 256
 cells, inaccessible key/door sequences and an objective reachable without jumping. `C` grid cells
-represent level-floor covered passages; all covered cells have a 24-unit overhead
-lintel at sky boundaries. Validation also rejects unsupported covered components,
+represent level-floor covered passages. The interior ceiling is 128 units high;
+the sky ceiling is 152, placing the 24-unit overhead lintel above the interior.
+Optional `door_steps` put a 12-unit riser between a level floor and a 24-unit
+platform; the campaign still validates an independent mandatory jump. Validation also rejects unsupported covered components,
 markers enclosed by sky, and door cells without supporting jambs. `tools/build_assets.py` itself
 still uses absolute paths (`ROOT_DIR = /home/user/Chasm`,
 `CSM_BIN = /tmp/ChasmTheRift/CSM.BIN`); adjust them for other checkouts.
@@ -269,8 +271,10 @@ still uses absolute paths (`ROOT_DIR = /home/user/Chasm`,
 Models are packed in a fixed order: 0–10 monsters, 11–16 weapons in hand, 17–26
 pickups, 27–29 red/green/gold keys, 30–35 props/projectiles, 36 cargo crate,
 37 Sarcophagus, 38 fan switch, 39 fan, 40 boss statue, 41 Phantom light disc
-and 42 Time Judge heart. Phantom switch/light and heart sidecar prop ids are 41/42/43
-and resolve to mesh ids 38/41/42 respectively. Old `procs*.bin`
+42 Time Judge heart, 43 authored low-poly temperate tree and 44 original TABLE1.
+Phantom switch/light and heart sidecar prop ids are 41/42/43 and resolve to mesh
+ids 38/41/42 respectively; tree/table props 44/45 resolve to meshes 43/44.
+The tree is an authored fallback, not a model from the original archive. Old `procs*.bin`
 files are not loaded or used by the custom maps.
 
 ## Controls (keypad)

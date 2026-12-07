@@ -31,7 +31,8 @@ public final class DoorTest {
                 "could not cross unlocked door");
         w.loadLevel(level);
         require(!w.hasGreenKey && !w.hasRedKey && !w.hasGoldKey, "keys leaked across levels");
-        require(w.getSectorDataAtPoint(c(doorX),c(doorY)).ceilingHeight==0, "door did not reset");
+        door=w.getSectorDataAtPoint(c(doorX),c(doorY));
+        require(door.ceilingHeight==door.floorHeight, "door did not reset");
     }
     public static void main(String[] args) throws Exception {
         lockedDoor(0,1,0,8,12,GameWorld.ITEM_KEY_GREEN);
