@@ -76,5 +76,5 @@ public final class PhantomTest {
         check(w.monState[b]==GameWorld.MSTATE_DEAD,"boss did not follow player through light in spawn-to-finish route at "+(w.monX[b]>>16)+","+(w.monZ[b]>>16)+" player="+(w.playerBody.x>>16)+","+(w.playerBody.z>>16));
         w.interactOrNextLevel();check(w.levelCompleted,"walkthrough failed to finish");
     }
-    public static void main(String[] args){for(int f=0;f<2;f++)for(int ai=0;ai<2;ai++)fight(ai,f);PortalRenderer.setFastResolution(false);playFromSpawn();System.out.println("Three switches, visible light, immunity, real boss chase, player walkthrough, completion and reset OK");}
+    public static void main(String[] args){for(int f=0;f<2;f++)for(int ai=0;ai<3;ai++)fight(ai,f);PortalRenderer.setFastResolution(false);playFromSpawn();System.out.println("Three switches, visible light, immunity, real boss chase, player walkthrough, completion and reset OK");}
 }

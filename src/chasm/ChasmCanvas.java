@@ -1032,7 +1032,7 @@ public final class ChasmCanvas extends Canvas implements Runnable {
         }
 
         String shadeStr = Localization.tr(PolyRenderer3D.SHADE_NAMES[world.polyRenderer.shadingMode]);
-        String behaviorStr = Localization.tr(GameWorld.ENEMY_BEHAVIOR_NAMES[world.enemyBehavior & 1]);
+        String behaviorStr = Localization.tr(GameWorld.ENEMY_BEHAVIOR_NAMES[world.enemyBehavior]);
         // Шейдинг имена тоже могут быть в открытом тексте
         String onStr = Localization.tr(TextTable.get("ON_OFF_ON", "ON"));
         String offStr = Localization.tr(TextTable.get("ON_OFF_OFF", "OFF"));
@@ -1358,8 +1358,8 @@ public final class ChasmCanvas extends Canvas implements Runnable {
                 }
                 break;
             case 3:
-                world.setDifficulty(world.enemyBehavior == GameWorld.ENEMY_SIMPLE
-                        ? GameWorld.ENEMY_AGGRESSIVE : GameWorld.ENEMY_SIMPLE);
+                world.setDifficulty(world.enemyBehavior == GameWorld.ENEMY_SIMPLE ? GameWorld.ENEMY_MEDIUM
+                        : world.enemyBehavior == GameWorld.ENEMY_MEDIUM ? GameWorld.ENEMY_AGGRESSIVE : GameWorld.ENEMY_SIMPLE);
                 if (midlet != null) midlet.saveSettings();
                 break;
             case 4:

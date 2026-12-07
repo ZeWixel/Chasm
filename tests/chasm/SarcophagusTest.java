@@ -73,7 +73,7 @@ public final class SarcophagusTest {
     }
     public static void main(String[] args) {
         animation();
-        chase(GameWorld.ENEMY_SIMPLE); chase(GameWorld.ENEMY_AGGRESSIVE);
+        chase(GameWorld.ENEMY_SIMPLE); chase(GameWorld.ENEMY_MEDIUM); chase(GameWorld.ENEMY_AGGRESSIVE);
         GameWorld w=new GameWorld(); w.loadLevel(3);
         int fan=findProp(w,GameWorld.FAN_MODEL), sw=findProp(w,GameWorld.FAN_SWITCH_MODEL);
         w.playerBody.x=w.propX[sw]; w.playerBody.z=w.propZ[sw]; w.interactOrNextLevel();
@@ -81,6 +81,6 @@ public final class SarcophagusTest {
         check(w.gameOver,"active fan should kill player at its center");
         w.interactOrNextLevel(); check(!w.levelCompleted,"dead player exited");
         w.loadLevel(0); check(!w.fanOn,"fan state leaked to other levels");
-        System.out.println("Fan animation, switch, immunity, hazard, reset and surviving real AI luring in both modes OK");
+        System.out.println("Fan animation, switch, immunity, hazard, reset and surviving real AI luring in all three modes OK");
     }
 }

@@ -30,23 +30,33 @@ public final class LanguageDifficultyTest {
         canvas.keyPressed('5'); check(canvas.getSelectedStartLevel()==1,"fire should not change map");
         canvas.keyPressed('8'); canvas.keyPressed('5'); check(canvas.screenState==ChasmCanvas.SCREEN_OPTIONS,"open options");
         for(int i=0;i<3;i++) canvas.keyPressed('8'); canvas.keyPressed('6');
-        check(canvas.getWorld().enemyBehavior==GameWorld.ENEMY_AGGRESSIVE,"difficulty option");
+        check(canvas.getWorld().enemyBehavior==GameWorld.ENEMY_MEDIUM,"medium difficulty option");
+        canvas.keyPressed('6'); check(canvas.getWorld().enemyBehavior==GameWorld.ENEMY_AGGRESSIVE,"hard difficulty option");
+        canvas.keyPressed('6'); check(canvas.getWorld().enemyBehavior==GameWorld.ENEMY_SIMPLE,"easy difficulty option");
+        canvas.keyPressed('6'); check(canvas.getWorld().enemyBehavior==GameWorld.ENEMY_MEDIUM,"medium cycle");
         for(int i=0;i<3;i++) canvas.keyPressed('8'); canvas.keyPressed('5');
         check(canvas.getRenderer3D().perspectiveCorrect,"perspective option");
         canvas.keyPressed('8'); canvas.keyPressed('5'); check(Localization.getLanguage()==Localization.UKRAINIAN,"language option");
         byte[] data=midlet.encodeSettings();
+        check(data[4]==GameWorld.ENEMY_MEDIUM,"medium save encoding");
         canvas.getWorld().setDifficulty(GameWorld.ENEMY_SIMPLE); canvas.getRenderer3D().perspectiveCorrect=false;
         Localization.setLanguage(Localization.ENGLISH); canvas.setSelectedStartLevel(0);
         midlet.applySettings(data);
-        check(Localization.getLanguage()==1 && canvas.getRenderer3D().perspectiveCorrect && canvas.getSelectedStartLevel()==1 && canvas.getWorld().enemyBehavior==1,"settings round trip");
+        check(Localization.getLanguage()==1 && canvas.getRenderer3D().perspectiveCorrect && canvas.getSelectedStartLevel()==1 && canvas.getWorld().enemyBehavior==GameWorld.ENEMY_MEDIUM,"settings round trip");
         midlet.applySettings(new byte[]{0,0,1,1,0,0,0,0});
         check(Localization.getLanguage()==0 && !canvas.getRenderer3D().perspectiveCorrect && canvas.getWorld().enemyBehavior==0,"legacy defaults");
+        midlet.applySettings(new byte[]{0,0,0,0,1});
+        check(canvas.getWorld().enemyBehavior==GameWorld.ENEMY_AGGRESSIVE,"old classic save must stay hard");
         sound.sfxEnabled=false;
     }
     static void difficulty() {
         GameWorld w=new GameWorld();w.loadLevel(0);
         check(w.enemyBehavior==0 && w.monsterMaxHealth(0)==70 && w.monsterAttackDamage(0, 0)==6,"easy defaults");
         int m=0; int old=w.monMaxHP[m];w.monHP[m]=old/2;
+        w.setDifficulty(GameWorld.ENEMY_MEDIUM);
+        check(w.monMaxHP[m] == old && w.monHP[m] == old/2, "medium must preserve easy health");
+        check(w.enemyVisibilityDistance() == (900 << 16), "medium sight range");
+        for (int i=0; i<15; i++) check(w.monsterMaxHealth(i)==GameWorld.MONSTER_MAX_HP[i] && w.monsterAttackDamage(i, 0)==6+(i>>1), "medium must use easy HP and damage");
         w.setDifficulty(GameWorld.ENEMY_AGGRESSIVE);
         check(w.monMaxHP[m]==w.monsterMaxHealth(w.monType[m]) && w.monHP[m] >= w.monMaxHP[m]/2,"health rescale");
         int[] hp={100,140,50,120,150,100,260,100,220,230,230,8000,200,6000,6000};
@@ -61,6 +71,17 @@ public final class LanguageDifficultyTest {
         check(w.health==184,"classic ranged attack should apply original mong gun damage, got " + w.health);
         w.setDifficulty(GameWorld.ENEMY_SIMPLE);w.loadLevel(0);check(w.monMaxHP[0]==GameWorld.MONSTER_MAX_HP[w.monType[0]],"easy reset");
     }
+    static void visibility() {
+        for (int difficulty=0; difficulty<3; difficulty++) {
+            GameWorld w=new GameWorld();w.setDifficulty(difficulty);w.loadLevel(9);
+            for(int i=1;i<w.monCount;i++) w.monState[i]=GameWorld.MSTATE_INACTIVE;
+            int x=((9-7)*96+48)<<16, z=((14-7)*96+48)<<16;
+            w.monX[0]=x;w.monZ[0]=z;w.monState[0]=GameWorld.MSTATE_IDLE;w.monStateTick[0]=0;
+            check(w.hasLineOfSight(x,z,w.playerBody.x,w.playerBody.z),"visibility test needs line of sight");
+            w.updateTick();
+            check(w.monState[0]==(difficulty==GameWorld.ENEMY_SIMPLE?GameWorld.MSTATE_IDLE:GameWorld.MSTATE_CHASE),"sight behaviour "+difficulty);
+        }
+    }
     static void difficultyBoss() throws Exception {
         GameWorld w=TimeJudgeTest.setup(GameWorld.ENEMY_SIMPLE);
         int boss=TimeJudgeTest.boss(w),heart=TimeJudgeTest.heart(w);
@@ -69,8 +90,10 @@ public final class LanguageDifficultyTest {
         int[] hp=(int[])f.get(w); hp[heart]=120;
         w.setDifficulty(GameWorld.ENEMY_AGGRESSIVE);
         check(w.monHP[boss]==3000 && w.monMaxHP[boss]==6000 && hp[heart]==150 && w.judgeStunTicks>0,"classic stun/heart rescale");
+        w.setDifficulty(GameWorld.ENEMY_MEDIUM);
+        check(w.monHP[boss]==300 && hp[heart]==120 && w.judgeStunTicks>0,"medium stun/heart rescale");
         w.setDifficulty(GameWorld.ENEMY_SIMPLE);
-        check(w.monHP[boss]==300 && hp[heart]==120 && w.judgeStunTicks>0,"easy stun/heart rescale");
+        check(w.monHP[boss]==300 && hp[heart]==120 && w.judgeStunTicks>0,"easy stun/heart unchanged");
     }
     static void perspective(boolean fast) {
         PortalRenderer.setFastResolution(fast);Sector.resetClipArrays();
@@ -100,9 +123,9 @@ public final class LanguageDifficultyTest {
         check(Arrays.equals(affine,PortalRenderer.screenBuffer),"affine did not restore after toggle");
     }
     public static void main(String[] args)throws Exception {
-        languages();controlsAndSettings();difficulty();difficultyBoss();perspective(false);perspective(true);
+        languages();controlsAndSettings();difficulty();visibility();difficultyBoss();perspective(false);perspective(true);
         integratedPerspective(false);integratedPerspective(true);PortalRenderer.setFastResolution(false);
         check(!new GameWorld().polyRenderer.perspectiveCorrect,"affine should be default");
-        System.out.println("Language, settings, map controls, classic damage and perspective texturing OK");
+        System.out.println("Language, settings, map controls, three difficulty modes and perspective texturing OK");
     }
 }

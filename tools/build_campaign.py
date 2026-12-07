@@ -379,6 +379,17 @@ def compile_level(index, level):
     materials = {'egypt': 'egypt.c3m', 'medieval': 'medieval.c3m', 'future': 'future.c3m'}.get(level.get('theme'), 'materials.c3m')
     path = ROOT / ('res/levels/level%d.c3b' % index)
     c3d2_core.dump_c3b(lvl, '/textures/custom/campaign/' + materials, str(path), None)
+    write_entities(index, level)
+    print('level %d: %s, %d cells, %d sectors, %d walls; jump required' %
+          (index,level['name'],len(cells),len(rects),len(walls)))
+
+
+def encode_entities(level):
+    """Compile entity placement without rebuilding unchanged C3B geometry."""
+    _, spawn, exit_ = validate(level)
+    def center(cell):
+        return ((cell[0] - 7) * SCALE + SCALE // 2, (cell[1] - 7) * SCALE + SCALE // 2)
+    px,pz = center(spawn); ex,ez = center(exit_)
     data = bytearray(struct.pack('>hhhhh',px,pz,2048,ex,ez))
     data += struct.pack('>H',len(level['monsters']))
     for kind,x,y in level['monsters']:
@@ -394,9 +405,11 @@ def compile_level(index, level):
         a,b = center((x,y))
         half = 17 if kind == 30 else 20 if kind == 40 else 14 if kind in (31,32,36) else 0  # machinery is non-solid
         data += struct.pack('>BhhBhh',kind,a+ox,b+oz,angle,half,half)
-    (ROOT / ('res/levels/entities%d.bin' % index)).write_bytes(data)
-    print('level %d: %s, %d cells, %d sectors, %d walls; jump required' %
-          (index,level['name'],len(cells),len(rects),len(walls)))
+    return bytes(data)
+
+
+def write_entities(index, level):
+    (ROOT / ('res/levels/entities%d.bin' % index)).write_bytes(encode_entities(level))
 
 
 def build_all_levels():
@@ -406,4 +419,11 @@ def build_all_levels():
 
 
 if __name__ == '__main__':
-    build_all_levels()
+    if sys.argv[1:] == ['--entities-only']:
+        for index, level in enumerate(load_maps(), 1):
+            write_entities(index, level)
+        print('Built entity sidecars for all campaign levels')
+    elif len(sys.argv) == 1:
+        build_all_levels()
+    else:
+        raise SystemExit('Usage: build_campaign.py [--entities-only]')

@@ -100,8 +100,11 @@ public final class GameWorld {
 
     public static final int ENEMY_SIMPLE = 0;
     public static final int ENEMY_AGGRESSIVE = 1;
-    public int enemyBehavior = ENEMY_SIMPLE; // 0 = default 380, 1 = aggressive ~1.6x visibility
-    public static final String[] ENEMY_BEHAVIOR_NAMES = { "EASY", "CLASSIC" };
+    // Keep value 1 for old saves: former CLASSIC becomes HARD.
+    public static final int ENEMY_MEDIUM = 2;
+    public int enemyBehavior = ENEMY_SIMPLE;
+    public static final String[] ENEMY_BEHAVIOR_NAMES = { "EASY", "HARD", "MEDIUM" };
+    int enemyVisibilityDistance() { return (enemyBehavior == ENEMY_SIMPLE ? 380 : 900) << 16; }
     // LIFE and Kick/Rock powers from the original CSM.BIN CHASM.INF. Viking,
     // Lion and bosses absent from the shareware archive use retail values. Attacks in
     // this port remain simplified: each enemy has one instant-hit attack.
@@ -115,7 +118,7 @@ public final class GameWorld {
     }
     public void setDifficulty(int difficulty) {
         int old = enemyBehavior;
-        enemyBehavior = difficulty == ENEMY_AGGRESSIVE ? ENEMY_AGGRESSIVE : ENEMY_SIMPLE;
+        enemyBehavior = difficulty == ENEMY_AGGRESSIVE || difficulty == ENEMY_MEDIUM ? difficulty : ENEMY_SIMPLE;
         if (old == enemyBehavior) return;
         for (int i = 0; i < monCount; i++) {
             if (monState[i] == MSTATE_INACTIVE || monState[i] == MSTATE_DEAD) continue;
@@ -1942,7 +1945,7 @@ public final class GameWorld {
                 monFrameB[m] = (monFrameA[m] + 1) & 1;
                 monInterp[m] = (monStateTick[m] & 7) << 5;
 
-                int visDist = (enemyBehavior == ENEMY_AGGRESSIVE) ? (900 << 16) : (380 << 16);
+                int visDist = enemyVisibilityDistance();
                 if (distApprox < visDist && hasLineOfSight(monX[m], monZ[m], playerBody.x, playerBody.z)) {
                     monState[m] = MSTATE_CHASE;
                     monStateTick[m] = 0;

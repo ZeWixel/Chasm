@@ -17,7 +17,7 @@ public final class NextMissionsTest {
         w.loadLevel(level);require(!w.levelCompleted && !w.isSectorClear(),"mission did not reset");
     }
     public static void main(String[] args){
-        for(int level=9;level<=14;level++)if(level!=11)for(int mode=0;mode<2;mode++)fight(level,mode);
-        System.out.println("Missions 10, 11, 13, 14, 15: loading, enemy damage, completion and reset in both AI modes OK");
+        for(int level=9;level<=14;level++)if(level!=11)for(int mode=0;mode<3;mode++)fight(level,mode);
+        System.out.println("Missions 10, 11, 13, 14, 15: loading, enemy damage, completion and reset in all three difficulty modes OK");
     }
 }

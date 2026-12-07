@@ -88,5 +88,5 @@ public final class TimeJudgeTest {
         canvas.getWorld().levelCompleted=true;canvas.screenState=ChasmCanvas.SCREEN_PLAYING;
         update.invoke(canvas);check(canvas.screenState==ChasmCanvas.SCREEN_VICTORY,"cleared final level did not open victory screen");
     }
-    public static void main(String[]args)throws Exception{for(int ai=0;ai<2;ai++)for(int fast=0;fast<2;fast++)fight(ai,fast);recover();fromSpawn();victoryTransition();for(int weapon=0;weapon<6;weapon++)weapons(weapon);PortalRenderer.setFastResolution(false);System.out.println("Time Judge: rifle stun, exposed heart, recovery, death and reset in both AI modes/resolutions OK");}
+    public static void main(String[]args)throws Exception{for(int ai=0;ai<3;ai++)for(int fast=0;fast<2;fast++)fight(ai,fast);recover();fromSpawn();victoryTransition();for(int weapon=0;weapon<6;weapon++)weapons(weapon);PortalRenderer.setFastResolution(false);System.out.println("Time Judge: rifle stun, exposed heart, recovery, death and reset in all three difficulty modes/resolutions OK");}
 }

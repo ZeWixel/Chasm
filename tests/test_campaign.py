@@ -5,8 +5,10 @@ from pathlib import Path
 import sys
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'tools'))
-from build_campaign import load_maps, validate
+from build_campaign import load_maps, validate, encode_entities
 levels = load_maps()
+for index, level in enumerate(levels, 1):
+    assert encode_entities(level) == (root / ('res/levels/entities%d.bin' % index)).read_bytes(), ('stale entity sidecar', index)
 # The spawn/exit marker itself must not accidentally introduce a covered tile
 # into an otherwise outdoor yard. These mutations reproduced the floating roofs.
 for index, flag in ((0, 'sky_start'), (1, 'sky_start'), (8, 'sky_exit')):

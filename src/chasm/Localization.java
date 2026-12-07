@@ -38,7 +38,7 @@ public final class Localization {
         add("CONTROLS & HELP","КЕРУВАННЯ І ДОВІДКА"); add("EXIT GAME","ВИЙТИ З ГРИ");
         add("GAME PAUSED","ПАУЗА"); add("RESUME MISSION","ПРОДОВЖИТИ"); add("DEV MODE: ","РЕЖИМ РОЗРОБНИКА: ");
         add("SKIP TO NEXT LEVEL","ПРОПУСТИТИ РІВЕНЬ"); add("MAIN MENU","ГОЛОВНЕ МЕНЮ"); add("QUIT TO PHONE","ВИЙТИ З ГРИ");
-        add("ON","УВІМК"); add("OFF","ВИМК"); add("EASY","ЛЕГКА"); add("CLASSIC","КЛАСИЧНА");
+        add("ON","УВІМК"); add("OFF","ВИМК"); add("EASY","ЛЕГКА"); add("CLASSIC","КЛАСИЧНА"); add("MEDIUM","СЕРЕДНЯ"); add("HARD","ВАЖКА");
         add("3D SHADING: ","ЗАТІНЕННЯ: "); add("MUSIC: ","МУЗИКА: "); add("SOUND FX: ","ЗВУКИ: ");
         add("DIFFICULTY: ","СКЛАДНІСТЬ: "); add("FAST PROFILE: ","ШВИДКИЙ РЕЖИМ: "); add("FLAT FLOORS: ","ПЛОСКА ПІДЛОГА: ");
         add("PERSPECTIVE: ","ПЕРСПЕКТИВА: "); add("LANGUAGE: ","МОВА: ");

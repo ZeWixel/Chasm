@@ -33,7 +33,10 @@ sfx_*.wav / mus_*.mid  Sound effects and music, directly editable formats.
 open/levels/levels.json  Editable authored campaign data. Binary .c3b geometry
                        and entities*.bin are generated from it for the phone;
                        editing JSON alone does not rebuild them. Regenerate
-                       with tools/build_campaign.py in the source repository.
+                       after copying this JSON to tools/campaign/levels.json
+                       in the source repository. For entity placement only,
+                       run python3 tools/build_campaign.py --entities-only.
+                       Then rebuild the JAR (./build.sh).
 open/palette.txt       RGB values of the legacy 256-colour fallback palette;
                        rebuild the binary after editing with:
                          python3 open/tools/palette_txt.py import open/palette.txt pal.bin

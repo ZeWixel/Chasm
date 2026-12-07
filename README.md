@@ -171,20 +171,25 @@ build.
 
 ### Difficulty
 
-**Easy** preserves this port's previous simple AI, health and damage. **Classic**
-uses the previous aggressive AI and original LIFE / Kick / projectile power values
+**Easy** preserves this port's previous simple AI, health and damage. **Medium**
+uses Hard's detection range but Easy's health, damage and attack ranges. **Hard**
+(previously Classic) uses the previous aggressive AI and original LIFE / Kick / projectile power values
 for the represented enemies. The data source is `[MONSTERS]` and `[ROCKETS]` in the
 original shareware `CSM.BIN` / `CHASM.INF`; Lionman and Viking use retail 230 HP /
 45 melee rather than the archive's 180 / 35, and later bosses use retail values from
 [the original stats guide](https://steamcommunity.com/sharedfiles/filedetails/?id=2874948154).
-The Judge's heart has 300 HP in Classic. On an in-progress difficulty change, living
+The Judge's heart has 300 HP in Hard. On an in-progress difficulty change, living
 health (including the heart) is rescaled proportionally. The port still has simplified
 AI, attack timings, ranges, instant-hit projectiles and boss mechanics; this is not a
 complete recreation of original combat. For example, Stratos' two 5-damage projectiles
-are represented as one 10-damage hit. The Classic Judge uses 6000 HP in this
+are represented as one 10-damage hit. The Hard Judge uses 6000 HP in this
 adaptation rather than the original worm/heart phases. Values for unavailable boss
 attacks come from the guide, and the exact Mong hitscan damage differs between sources;
-the bundled archive specifies 16. Real-device balancing has not been tested.
+the bundled archive specifies 16. Existing Classic saves load as Hard. Real-device
+balancing has not been tested. Each mission now starts at least 576 world units
+from enemies; the nine existing barrels are placed near regular enemies. In an
+automated stationary test there is no opening damage during the first 60 ticks,
+but enemies can still approach and attack after that.
 
 ## Tests
 
@@ -197,6 +202,8 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
 
 - `CanvasDisplayTest` — native-size portrait/landscape rendering and fast-mode placement,
   all levels, keypad input and serialized Canvas repaint scheduling with desktop shims.
+- `EncounterPlacementTest` — opening distance and 60 stationary hard-mode ticks on all
+  missions, plus safe rifle shots that detonate each barrel beside a regular enemy.
 - `SoundPromptTest` — silent startup, sound choices and map navigation at both resolutions.
 - `LanguageDifficultyTest` — language switching, legacy settings, map controls, classic stats, attacks and both model texture modes.
 - `PolishTest` — soundtrack mapping, sprite visibility and clipping at both viewport sizes.

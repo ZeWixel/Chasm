@@ -100,7 +100,7 @@ public class ChasmMIDlet extends MIDlet {
         canvas.getRenderer3D().shadingMode = data[1] & 3;
         sound.musicEnabled = data[2] != 0;
         sound.sfxEnabled = data[3] != 0;
-        if (data.length >= 5) canvas.getWorld().setDifficulty(data[4] & 1);
+        if (data.length >= 5) canvas.getWorld().setDifficulty(data[4] & 0xFF);
     }
 
     byte[] encodeSettings() {
@@ -109,7 +109,7 @@ public class ChasmMIDlet extends MIDlet {
         data[1] = (byte) canvas.getRenderer3D().shadingMode;
         data[2] = (byte) (sound.musicEnabled ? 1 : 0);
         data[3] = (byte) (sound.sfxEnabled ? 1 : 0);
-        data[4] = (byte) (canvas.getWorld().enemyBehavior & 1);
+        data[4] = (byte) (canvas.getWorld().enemyBehavior);
         data[5] = (byte) (canvas.isFastProfile() ? 1 : 0);
         data[6] = (byte) (PortalRenderer.flatSurfaces ? 1 : 0);
         data[7] = (byte) canvas.getPreviousShade();

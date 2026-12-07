@@ -121,8 +121,8 @@ public final class SphinxTest {
         check(w.fireWeapon(),"fire at locked door");check(hp(w,p)==360,"shot passed through locked door");
     }
     public static void main(String[] args) throws Exception {
-        fight(GameWorld.ENEMY_SIMPLE);fight(GameWorld.ENEMY_AGGRESSIVE);
-        blockedStatue(GameWorld.ENEMY_SIMPLE);blockedStatue(GameWorld.ENEMY_AGGRESSIVE);
+        fight(GameWorld.ENEMY_SIMPLE);fight(GameWorld.ENEMY_MEDIUM);fight(GameWorld.ENEMY_AGGRESSIVE);
+        blockedStatue(GameWorld.ENEMY_SIMPLE);blockedStatue(GameWorld.ENEMY_MEDIUM);blockedStatue(GameWorld.ENEMY_AGGRESSIVE);
         shootBothFaces();
         weapons(1);weapons(2);weapons(3);weapons(4);weapons(5);occlusion();
         System.out.println("Sphinx statue and guardian fights, blocked-statue regression, projectiles, occlusion and reset OK");
