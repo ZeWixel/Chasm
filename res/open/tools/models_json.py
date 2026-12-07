@@ -12,7 +12,9 @@ TRI = struct.Struct('>BBBBBbbb15B3H')
 
 def read_mesh(data, pos):
     vc, tc, fc, th = struct.unpack_from('>HHHH', data, pos); pos += 8
-    tex = data[pos:pos + th * 64]; pos += th * 64
+    width = 32 if th & 0x8000 else 64
+    th &= 0x7fff
+    tex = data[pos:pos + th * width]; pos += th * width
     triangles = []
     for _ in range(tc):
         r = TRI.unpack_from(data, pos); pos += TRI.size
@@ -22,7 +24,7 @@ def read_mesh(data, pos):
     for _ in range(fc):
         vals = struct.unpack_from('>' + 'h' * (3 * vc), data, pos); pos += 6 * vc
         frames.append([list(vals[k:k+3]) for k in range(0, len(vals), 3)])
-    return {'atlas_height':th, 'fallback_indices_base64':base64.b64encode(tex).decode('ascii'),
+    return {'atlas_width':width, 'atlas_height':th, 'fallback_indices_base64':base64.b64encode(tex).decode('ascii'),
             'triangles':triangles, 'frames':frames, 'vertex_count':vc}, pos
 
 def export_models(src, dst):
@@ -37,10 +39,12 @@ def export_models(src, dst):
 
 def write_mesh(m):
     vc=m['vertex_count']; tris=m['triangles']; frames=m['frames']; th=m['atlas_height']
-    if not (0 <= vc <= 256 and len(tris) <= 65535 and len(frames) <= 65535 and 0 <= th <= 65535): raise ValueError('mesh limits')
+    width=m.get('atlas_width',64)
+    if not (0 <= vc <= 256 and len(tris) <= 65535 and len(frames) <= 65535 and 0 <= th <= 32767 and width in (32,64) and (th > 0 or width == 64)): raise ValueError('mesh limits')
     texture=base64.b64decode(m['fallback_indices_base64'],validate=True)
-    if len(texture)!=64*th: raise ValueError('atlas size')
-    out=bytearray(struct.pack('>HHHH',vc,len(tris),len(frames),th));out.extend(texture)
+    if len(texture)!=width*th: raise ValueError('atlas size')
+    raw_h=th | (0x8000 if width == 32 else 0)
+    out=bytearray(struct.pack('>HHHH',vc,len(tris),len(frames),raw_h));out.extend(texture)
     for t in tris:
         v=t['vertices']; normal=t['normal']; flat=t['flat_rgb']; colors=t['vertex_rgb']; u=t['u']; vv=t['v']
         if len(v)!=3 or any(i < 0 or i >= vc for i in v) or len(normal)!=3 or len(flat)!=3 or len(colors)!=9 or len(u)!=3 or len(vv)!=3: raise ValueError('invalid triangle')

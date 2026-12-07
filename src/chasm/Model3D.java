@@ -59,13 +59,14 @@ public final class Model3D {
     public int[] triVertRGB1;
     public int[] triVertRGB2;
 
-    // Texture Mapping: per-triangle corner UVs (texel U 0..63, texel V 0..texH-1), 3 entries per triangle
+    // Texture Mapping: per-triangle UVs in texels of the actual atlas.
     public byte[] triU;
     public short[] triV;
 
-    // Texture atlas for texture mapping: 64 texels wide, 8-bit palette indices (index 0/255 = holes)
+    // Texture atlas: 32 or 64 texels wide, 8-bit palette indices (index 0/255 = holes)
     public byte[] texData;
     public int texH;
+    public int texW;
     /** Optional palette loaded from the editable PNG atlas. */
     public int[] texPalette;
 
@@ -100,10 +101,12 @@ public final class Model3D {
         m.triV = new short[tc * 3];
 
         // Texture atlas (texH = 0 for detached limbs, which reuse the parent's atlas)
-        int th = dis.readUnsignedShort();
+        int header = dis.readUnsignedShort();
+        int th = header & 0x7fff;
         m.texH = th;
+        m.texW = (header & 0x8000) != 0 ? 32 : 64;
         if (th > 0) {
-            m.texData = new byte[th * 64];
+            m.texData = new byte[th * m.texW];
             dis.readFully(m.texData);
         }
 
@@ -168,15 +171,15 @@ public final class Model3D {
             in = Model3D.class.getResourceAsStream("/open/textures/models/model_" + name + ".png");
             if (in == null) return;
             Image img = Image.createImage(in);
-            if (img.getWidth() != 64 || img.getHeight() != model.texH) return;
-            int[] row = new int[64], palette = new int[256], keys = new int[512], values = new int[512];
+            if (img.getWidth() != model.texW || img.getHeight() != model.texH) return;
+            int[] row = new int[model.texW], palette = new int[256], keys = new int[512], values = new int[512];
             int[] approximate = new int[4096];
             byte[] data = new byte[model.texData.length]; int colors = 0;
             for (int y = 0; y < model.texH; y++) {
-                img.getRGB(row, 0, 64, 0, y, 64, 1);
-                for (int x = 0; x < 64; x++) {
+                img.getRGB(row, 0, model.texW, 0, y, model.texW, 1);
+                for (int x = 0; x < model.texW; x++) {
                     int argb = row[x];
-                    if ((argb >>> 24) < 128) { data[y * 64 + x] = 0; continue; }
+                    if ((argb >>> 24) < 128) { data[y * model.texW + x] = 0; continue; }
                     int color = argb & 0xffffff;
                     int h = ((color * 31) ^ (color >>> 10)) & 511;
                     while (values[h] != 0 && keys[h] != color) h = (h + 1) & 511;
@@ -199,7 +202,7 @@ public final class Model3D {
                             approximate[bucket] = index;
                         }
                     }
-                    data[y * 64 + x] = (byte)index;
+                    data[y * model.texW + x] = (byte)index;
                 }
             }
             OPEN_ATLAS[id] = data; OPEN_PALETTE[id] = palette;
@@ -229,6 +232,7 @@ public final class Model3D {
                         // Detached limbs are cut from the same .CAR, so they share its texture atlas.
                         sub.texData = m.texData;
                         sub.texH = m.texH;
+                        sub.texW = m.texW;
                         sub.texPalette = m.texPalette;
                         m.submodels[s] = sub;
                     }

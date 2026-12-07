@@ -840,6 +840,8 @@ public final class PolyRenderer3D {
             byte[] tex, int texH, int[] palette, int shade, int tint, int fallback,
             boolean transparent, boolean clip, int[] buf) {
         if (z0 <= 0 || z1 <= 0 || z2 <= 0 || texH <= 0) return;
+        int texShift = tex.length / texH == 32 ? 5 : 6;
+        int texMask = (1 << texShift) - 1;
         double area = ((double)x1 - x0) * ((double)y2 - y0) - ((double)y1 - y0) * ((double)x2 - x0);
         if (area == 0) return;
         int minX = Math.max(0, Math.min(x0, Math.min(x1, x2)));
@@ -862,7 +864,7 @@ public final class PolyRenderer3D {
                 int u = (int)((a * q0 * u0 + b * q1 * u1 + c * q2 * u2) / denom);
                 int v = (int)((a * q0 * v0 + b * q1 * v1 + c * q2 * v2) / denom);
                 if (v < 0) v = 0; else if (v >= texH) v = texH - 1;
-                int index = tex[(v << 6) + (u & 63)] & 255;
+                int index = tex[(v << texShift) + (u & texMask)] & 255;
                 if (!transparent || (index != 0 && index != 255)) buf[y * width + x] = lut[index];
             }
         }
@@ -920,13 +922,13 @@ public final class PolyRenderer3D {
      */
     private static void drawTexSpan(int[] buf, int rowOffset, int xs, int xe, int y,
                                     int uCur, int uStep, int vCur, int vStep,
-                                    byte[] tex, int maxV, int[] lut,
+                                    byte[] tex, int maxV, int texShift, int texMask, int[] lut,
                                     boolean usePortalClips, short[] floorClip, short[] ceilClip) {
         if (!usePortalClips) {
             for (int x = xs; x <= xe; x++) {
                 int vi = vCur >> 16;
                 if (vi < 0) vi = 0; else if (vi > maxV) vi = maxV;
-                buf[rowOffset + x] = lut[tex[(vi << 6) + ((uCur >> 16) & 63)] & 0xFF];
+                buf[rowOffset + x] = lut[tex[(vi << texShift) + ((uCur >> 16) & texMask)] & 0xFF];
                 uCur += uStep;
                 vCur += vStep;
             }
@@ -935,7 +937,7 @@ public final class PolyRenderer3D {
                 if (y >= floorClip[x] && y <= ceilClip[x]) {
                     int vi = vCur >> 16;
                     if (vi < 0) vi = 0; else if (vi > maxV) vi = maxV;
-                    buf[rowOffset + x] = lut[tex[(vi << 6) + ((uCur >> 16) & 63)] & 0xFF];
+                    buf[rowOffset + x] = lut[tex[(vi << texShift) + ((uCur >> 16) & texMask)] & 0xFF];
                 }
                 uCur += uStep;
                 vCur += vStep;
@@ -946,7 +948,7 @@ public final class PolyRenderer3D {
     /** Same output as drawTexSpan but shades each texel directly (no LUT build). */
     private static void drawTexSpanShaded(int[] buf, int rowOffset, int xs, int xe, int y,
                                           int uCur, int uStep, int vCur, int vStep,
-                                          byte[] tex, int maxV, int[] palRGB, int shade256,
+                                          byte[] tex, int maxV, int texShift, int texMask, int[] palRGB, int shade256,
                                           int tintRGB, int fallbackRGB,
                                           boolean usePortalClips, short[] floorClip, short[] ceilClip) {
         int tintR = (tintRGB >> 16) & 0xFF, tintG = (tintRGB >> 8) & 0xFF, tintB = tintRGB & 0xFF;
@@ -955,7 +957,7 @@ public final class PolyRenderer3D {
             if (usePortalClips && (y < floorClip[x] || y > ceilClip[x])) continue;
             int vi = vCur >> 16;
             if (vi < 0) vi = 0; else if (vi > maxV) vi = maxV;
-            int idx = tex[(vi << 6) + ((uCur >> 16) & 63)] & 0xFF;
+            int idx = tex[(vi << texShift) + ((uCur >> 16) & texMask)] & 0xFF;
             if (idx == 0 || idx == 255) {
                 buf[rowOffset + x] = fallback;
             } else {
@@ -974,13 +976,13 @@ public final class PolyRenderer3D {
     // Transparent variant for first-person weapon: texel 0/255 are holes that keep background visible
     private static void drawTexSpanTransparent(int[] buf, int rowOffset, int xs, int xe, int y,
                                     int uCur, int uStep, int vCur, int vStep,
-                                    byte[] tex, int maxV, int[] lut,
+                                    byte[] tex, int maxV, int texShift, int texMask, int[] lut,
                                     boolean usePortalClips, short[] floorClip, short[] ceilClip) {
         if (!usePortalClips) {
             for (int x = xs; x <= xe; x++) {
                 int vi = vCur >> 16;
                 if (vi < 0) vi = 0; else if (vi > maxV) vi = maxV;
-                int idx = tex[(vi << 6) + ((uCur >> 16) & 63)] & 0xFF;
+                int idx = tex[(vi << texShift) + ((uCur >> 16) & texMask)] & 0xFF;
                 if (idx != 0 && idx != 255) {
                     buf[rowOffset + x] = lut[idx];
                 }
@@ -992,7 +994,7 @@ public final class PolyRenderer3D {
                 if (y >= floorClip[x] && y <= ceilClip[x]) {
                     int vi = vCur >> 16;
                     if (vi < 0) vi = 0; else if (vi > maxV) vi = maxV;
-                    int idx = tex[(vi << 6) + ((uCur >> 16) & 63)] & 0xFF;
+                    int idx = tex[(vi << texShift) + ((uCur >> 16) & texMask)] & 0xFF;
                     if (idx != 0 && idx != 255) {
                         buf[rowOffset + x] = lut[idx];
                     }
@@ -1005,7 +1007,7 @@ public final class PolyRenderer3D {
 
     private static void drawTexSpanShadedTransparent(int[] buf, int rowOffset, int xs, int xe, int y,
                                           int uCur, int uStep, int vCur, int vStep,
-                                          byte[] tex, int maxV, int[] palRGB, int shade256,
+                                          byte[] tex, int maxV, int texShift, int texMask, int[] palRGB, int shade256,
                                           int tintRGB,
                                           boolean usePortalClips, short[] floorClip, short[] ceilClip) {
         int tintR = (tintRGB >> 16) & 0xFF, tintG = (tintRGB >> 8) & 0xFF, tintB = tintRGB & 0xFF;
@@ -1013,7 +1015,7 @@ public final class PolyRenderer3D {
             if (usePortalClips && (y < floorClip[x] || y > ceilClip[x])) continue;
             int vi = vCur >> 16;
             if (vi < 0) vi = 0; else if (vi > maxV) vi = maxV;
-            int idx = tex[(vi << 6) + ((uCur >> 16) & 63)] & 0xFF;
+            int idx = tex[(vi << texShift) + ((uCur >> 16) & texMask)] & 0xFF;
             if (idx == 0 || idx == 255) continue;
             int p = palRGB[idx];
             int r = (((p >> 16) & 0xFF) * shade256 >> 8) + tintR;
@@ -1058,6 +1060,8 @@ public final class PolyRenderer3D {
         short[] ceilClip = Sector.ceilingClip;
         int width = PortalRenderer.VIEWPORT_WIDTH;
         int maxV = texH - 1;
+        int texShift = tex.length / texH == 32 ? 5 : 6;
+        int texMask = (1 << texShift) - 1;
         long lxS = ((long) (x2 - x0) << 16) / totalH;
         long luS = ((long) (u2 - u0) << 16) / totalH;
         long lvS = ((long) (v2 - v0) << 16) / totalH;
@@ -1119,10 +1123,10 @@ public final class PolyRenderer3D {
             int xe = xb >= width ? width - 1 : xb;
             if (useLut) {
                 drawTexSpanTransparent(screenBuffer, y * width, xs, xe, y, uCur, uStep, vCur, vStep,
-                        tex, maxV, lut, usePortalClips, floorClip, ceilClip);
+                        tex, maxV, texShift, texMask, lut, usePortalClips, floorClip, ceilClip);
             } else {
                 drawTexSpanShadedTransparent(screenBuffer, y * width, xs, xe, y, uCur, uStep, vCur, vStep,
-                        tex, maxV, palRGB, shade256, tintRGB, usePortalClips, floorClip, ceilClip);
+                        tex, maxV, texShift, texMask, palRGB, shade256, tintRGB, usePortalClips, floorClip, ceilClip);
             }
         }
     }
@@ -1172,6 +1176,8 @@ public final class PolyRenderer3D {
         short[] ceilClip = Sector.ceilingClip;
         int width = PortalRenderer.VIEWPORT_WIDTH;
         int maxV = texH - 1;
+        int texShift = tex.length / texH == 32 ? 5 : 6;
+        int texMask = (1 << texShift) - 1;
 
         // Edge steps in 16.16, computed once per triangle (no per-row divide).
         long lxS = ((long) (x2 - x0) << 16) / totalH;
@@ -1238,10 +1244,10 @@ public final class PolyRenderer3D {
             int xe = xb >= width ? width - 1 : xb;
             if (useLut) {
                 drawTexSpan(screenBuffer, y * width, xs, xe, y, uCur, uStep, vCur, vStep,
-                        tex, maxV, lut, usePortalClips, floorClip, ceilClip);
+                        tex, maxV, texShift, texMask, lut, usePortalClips, floorClip, ceilClip);
             } else {
                 drawTexSpanShaded(screenBuffer, y * width, xs, xe, y, uCur, uStep, vCur, vStep,
-                        tex, maxV, palRGB, shade256, tintRGB, fallbackRGB, usePortalClips, floorClip, ceilClip);
+                        tex, maxV, texShift, texMask, palRGB, shade256, tintRGB, fallbackRGB, usePortalClips, floorClip, ceilClip);
             }
         }
     }

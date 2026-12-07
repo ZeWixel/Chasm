@@ -889,6 +889,10 @@ def build_models_pack():
             total_sub_tris += len(stris)
             out.extend(serialize_mesh(svc, stris, sframes))
 
+    # Keep small atlases intact; pack larger ones at half width and height.
+    # This also scales UVs on detached limbs sharing the parent's texture.
+    from model_atlas import reduce_pack
+    out = reduce_pack(out)
     models_path = os.path.join(RES_DIR, "models.bin")
     with open(models_path, "wb") as f:
         f.write(out)

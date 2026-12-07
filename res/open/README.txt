@@ -20,7 +20,9 @@ open/graphics/ui/      logo, menu tile and HUD strip (sizes in the names).
 briefing/              Portrait PNGs from screenshots; see SOURCES.txt.
 open/textures/models/  Editable PNG texture atlases for monsters, weapons,
                        pickups and props. model_NN corresponds to model id NN.
-                       Keep width 64 and the original height. Transparent
+                       Keep the PNG's dimensions: atlases originally taller
+                       than 256 pixels are 32-wide and half as tall; smaller
+                       atlases remain 64-wide and unchanged. Transparent
                        pixels below alpha 128 become holes. Up to 254 colours
                        are exact; additional colours are mapped to the closest
                        palette entry. Select TEXTURE in 3D SHADING to see them.
@@ -46,7 +48,8 @@ open/models/models.json  Editable full 3D mesh, animation frames, UVs and
                        runtime-compiled model pack; editing JSON alone does not
                        affect the game. To rebuild it after unpacking the JAR:
                          python3 open/tools/models_json.py import open/models/models.json models.bin
-                       The JSON contains fallback indexed texture data; edit
+                       The JSON records atlas_width (32 or 64) and height,
+                       including reduced fallback data; edit
                        PNG atlases instead for live texture changes. More than
                        256 vertices per mesh is not supported by the renderer.
 

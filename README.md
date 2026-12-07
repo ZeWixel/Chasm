@@ -120,6 +120,10 @@ must be rebuilt after geometry edits. Existing wall/floor textures are 4-bit BMP
 and audio is WAV/MIDI. See `open/README.txt` inside the JAR for paths, limits,
 repacking instructions and the mesh JSON converter. Model PNG edits show in
 **TEXTURE** shading mode; colours above the 254-entry palette are quantized.
+Model atlases originally larger than 256 pixels on their longest side are
+halved in both dimensions (odd heights round up); atlases 256 pixels or smaller
+are unchanged. Their UVs and shared detached-limb textures are adjusted at
+asset-build time; the PNG and binary fallback use the same dimensions.
 Replacing images and reinstalling the JAR is supported, but phone memory and
 performance of this larger resource package have not been tested on a device.
 
@@ -138,7 +142,7 @@ performance of this larger resource package have not been tested on a device.
 `/tmp` on the first run, compiles `src/` with `-source 1.3 -target 1.1`, runs ProGuard
 (shrinking/obfuscation, the MIDlet entry point is kept) and writes:
 
-- `releases/ChasmTheRift.jar` — the suite (about 1.9 MB; device-specific size limits vary)
+- `releases/ChasmTheRift.jar` — the suite (device-specific size limits vary)
 - `releases/ChasmTheRift.jad` — descriptor with the JAR size and the MIDlet class
 
 Requirements: Linux/macOS shell with `bash`, `curl`, `unzip`, `python3` and network access

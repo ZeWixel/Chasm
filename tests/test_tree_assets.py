@@ -13,8 +13,10 @@ pos=2; count=struct.unpack_from('>H',packed,0)[0]
 assert count == 46
 models=[]
 def mesh(p):
-    vc,tc,fc,h=struct.unpack_from('>4H',packed,p); p+=8
-    tex=packed[p:p+64*h]; p+=64*h
+    vc,tc,fc,raw_h=struct.unpack_from('>4H',packed,p); p+=8
+    width=32 if raw_h & 0x8000 else 64
+    h=raw_h & 0x7fff
+    tex=packed[p:p+width*h]; p+=width*h
     tris=packed[p:p+29*tc]; p+=29*tc
     frames=packed[p:p+6*vc*fc]; p+=6*vc*fc
     return p, (vc,tc,fc,h,tex,tris,frames)

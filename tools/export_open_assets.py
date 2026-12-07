@@ -34,10 +34,12 @@ def export_assets():
         if pos != len(d): raise ValueError('Invalid '+name)
     d=(RES/'models.bin').read_bytes(); count=struct.unpack_from('>H',d,0)[0];pos=2
     def mesh(pos, model_id):
-        vc,tc,fc,h=struct.unpack_from('>HHHH',d,pos);pos+=8
+        vc,tc,fc,raw_h=struct.unpack_from('>HHHH',d,pos);pos+=8
+        width = 32 if raw_h & 0x8000 else 64
+        h=raw_h & 0x7fff
         if h:
-            texture=d[pos:pos+64*h];pos+=64*h
-            if model_id is not None: image(RES/'open/textures/models'/('model_%02d.png'%model_id),64,h,texture,(0,255))
+            texture=d[pos:pos+width*h];pos+=width*h
+            if model_id is not None: image(RES/'open/textures/models'/('model_%02d.png'%model_id),width,h,texture,(0,255))
         return pos+tc*29+vc*fc*6
     for i in range(count):
         pos=mesh(pos,i);n=d[pos];pos+=1
