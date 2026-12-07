@@ -20,6 +20,8 @@ with zipfile.ZipFile(jar) as z:
         n = struct.unpack_from('<H', data, 24)[0]
         manifest_paths.add(resolve('levels', data[26:26+n].decode('utf-8')))
         assert 'levels/entities%d.bin' % level in names
+        assert 'levels/roofs%d.bin' % level in names
+        assert z.read('levels/roofs%d.bin' % level) == (root / ('res/levels/roofs%d.bin' % level)).read_bytes()
     textures = set()
     for manifest in manifest_paths:
         assert manifest in names

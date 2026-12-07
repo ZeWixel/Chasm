@@ -22,7 +22,7 @@ PLATFORM = 24
 SUBDIVISIONS = 4
 MICRO = SCALE // SUBDIVISIONS  # 24-unit tread depth
 INDOOR_CEILING = 128
-OUTDOOR_CEILING = INDOOR_CEILING + 24  # roof thickness rises above the interior
+OUTDOOR_CEILING = INDOOR_CEILING  # sky has no artificial solid rim above rooms
 
 
 def is_sky(level, x, y):
@@ -94,6 +94,28 @@ def validate(level):
         assert (x+dx, y+dy) not in cells, 'window needs a solid wall'
         inside = (x+2*dx, y+2*dy)
         assert inside in cells and not is_sky(level, *inside) and rows[inside[1]][inside[0]] not in 'DGRY', 'window needs a house behind the wall'
+    # Roofs are authored separately from walkable geometry. The rectangular
+    # footprint includes solid house walls, never outdoor walkable cells.
+    roofs = level.get('roofs', [])
+    assert len(roofs) <= 16, 'too many roofs'
+    roof_faces = 0
+    for roof in roofs:
+        assert level.get('theme') == 'medieval' and len(roof) == 6
+        x0,y0,x1,y1,eave,rise = roof
+        assert 0 <= x0 < x1 <= len(rows[0]) and 0 <= y0 < y1 <= len(rows)
+        assert 0 <= eave <= 24 and 16 <= rise <= 192
+        footprint = [(x,y) for y in range(y0,y1) for x in range(x0,x1) if (x,y) in cells]
+        assert footprint and all(not is_sky(level,*p) for p in footprint), 'roof covers an outdoor cell'
+        # The runtime uses a bounded face buffer, including 96-unit texture
+        # panels, gables and wooden soffits. Fail the build, not at runtime.
+        width=(x1-x0)*SCALE; length=(y1-y0)*SCALE
+        left=width//2+eave; right=width-width//2+eave
+        nz=(length+2*eave+95)//96; nx=(width+95)//96
+        roof_faces += 2*((left+95)//96+(right+95)//96)*nz + 4*(nz+nx) + 2
+    assert roof_faces <= 768, 'roof face limit exceeded'
+    for i, a in enumerate(roofs):
+        for b in roofs[i+1:]:
+            assert a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1], 'overlapping roof footprints'
     # A thin fence is a portal boundary, not a solid cell; it still blocks movement.
     fence_edges = set()
     for x,y,axis in level.get('fences', []):
@@ -266,6 +288,20 @@ def build_materials():
         panel[y*128+16:y*128+80] = window[y*64:(y+1)*64]
     colors, indices = to_indexed_15(panel)
     write_bmp4(str(outdir/'medieval_window.bmp'),128,128,colors,indices)
+    # Low-colour authored clay shingles, echoing the roof seen in M09. Unlike
+    # the shutter panel this pattern is not an original recovered roof atlas.
+    palette = [(0,0,0)] + [(54+8*i, 26+5*i, 15+3*i) for i in range(15)]
+    shingles = []
+    for y in range(64):
+        row = y//8
+        for x in range(64):
+            xx = (x + (row%2)*8) % 16
+            shade = 7 + ((x//16 + row*3) % 3)
+            if y%8 == 0 or xx == 0: shade = 2
+            elif y%8 == 1 or xx == 1: shade = 5
+            elif y%8 == 6: shade = 11
+            shingles.append(shade)
+    write_bmp4(str(outdir/'medieval_roof.bmp'),64,64,palette,shingles)
     medieval = (outdir/'materials.c3m').read_text().splitlines()
     for i,line in enumerate(medieval):
         if line.startswith('wall.'):
@@ -273,6 +309,7 @@ def build_materials():
             if 1 <= num <= 25:
                 texture = {20:3, 21:4, 22:5}.get(num, num % 2)
                 medieval[i] = ('wall.23=/textures/custom/campaign/medieval_window.bmp' if num == 23 else
+                               'wall.24=/textures/custom/campaign/medieval_roof.bmp' if num == 24 else
                                'wall.%d=/textures/custom/campaign/medieval%d.bmp' % (num, texture))
             elif num == 47:
                 medieval[i] = 'wall.47=/textures/custom/campaign/medieval6.bmp'
@@ -482,6 +519,7 @@ def compile_level(index, level):
     path = ROOT / ('res/levels/level%d.c3b' % index)
     c3d2_core.dump_c3b(lvl, '/textures/custom/campaign/' + materials, str(path), None)
     write_entities(index, level)
+    write_roofs(index, level)
     print('level %d: %s, %d cells, %d sectors, %d walls; jump required' %
           (index,level['name'],len(cells),len(rects),len(walls)))
 
@@ -510,6 +548,19 @@ def encode_entities(level):
     return bytes(data)
 
 
+def encode_roofs(level):
+    roofs = level.get('roofs', [])
+    data = bytearray(struct.pack('>B', len(roofs)))
+    for x0,y0,x1,y1,eave,rise in roofs:
+        data += struct.pack('>hhhhhh', (x0-7)*SCALE, (y0-7)*SCALE,
+                            (x1-7)*SCALE, (y1-7)*SCALE, eave, rise)
+    return bytes(data)
+
+
+def write_roofs(index, level):
+    (ROOT / ('res/levels/roofs%d.bin' % index)).write_bytes(encode_roofs(level))
+
+
 def write_entities(index, level):
     (ROOT / ('res/levels/entities%d.bin' % index)).write_bytes(encode_entities(level))
 
@@ -524,6 +575,7 @@ if __name__ == '__main__':
     if sys.argv[1:] == ['--entities-only']:
         for index, level in enumerate(load_maps(), 1):
             write_entities(index, level)
+            write_roofs(index, level)
         print('Built entity sidecars for all campaign levels')
     elif len(sys.argv) == 1:
         build_all_levels()

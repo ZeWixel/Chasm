@@ -2,7 +2,7 @@ package chasm;
 
 import java.util.Arrays;
 
-/** All covered/sky boundaries have lintels; no isolated courtyard roof tiles. */
+/** Flat ceilings have no artificial rim; no isolated courtyard roof tiles. */
 public final class RoofStructureTest {
     private static int c(int n) {return ((n-7)*96+48)<<16;}
     private static void require(boolean b, String msg) {if(!b) throw new AssertionError(msg);}
@@ -16,7 +16,7 @@ public final class RoofStructureTest {
             w.loadLevel(level);
             for(int i=0;i<w.sectors.length;i++) {
                 SectorData s=w.sectors[i];
-                require(s.openCeilingHeight==(sky(s)?152:128), "wrong roof height level " +(level+1));
+                require(s.openCeilingHeight==128, "wrong roof height level " +(level+1));
                 if(GameWorld.isDoorSector(s)) require(s.ceilingHeight==s.floorHeight, "door not closed at start");
                 else require(s.ceilingHeight==s.openCeilingHeight, "ceiling changed at load");
             }
@@ -26,7 +26,7 @@ public final class RoofStructureTest {
                 SectorData a=wall.frontSurface.linkedSector,b=wall.backSurface.linkedSector;
                 if(sky(a)==sky(b)) continue;
                 SectorData outdoor=sky(a)?a:b, roof=sky(a)?b:a;
-                require(outdoor.openCeilingHeight-roof.openCeilingHeight>=24, "zero thickness roof");
+                require(outdoor.openCeilingHeight==roof.openCeilingHeight, "artificial ceiling thickness");
                 edges++;
             }
             if(level==0) require(sky(w.getSectorDataAtPoint(c(1),c(14))), "mission 1 outdoor spawn covered");

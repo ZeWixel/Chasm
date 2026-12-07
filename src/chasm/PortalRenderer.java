@@ -213,6 +213,7 @@ public class PortalRenderer {
 
     /** Current skybox texture */
     private static Texture skyboxTexture;
+    private static int[] roofSky;
 
     /** Average neutral sky color used by the optional flat-sky mode. */
     private static int skyFlatColor = 0xFF405070;
@@ -738,6 +739,8 @@ public class PortalRenderer {
         camZ = playerZ;
         camSin = sinAngle;
         camCos = cosAngle;
+        RoofRenderer roofs = LevelLoader.gameWorld.roofRenderer;
+        roofSky = roofs != null ? roofs.render(playerX, -playerY, playerZ, sinAngle, cosAngle) : null;
 
         gunFireLighting = LevelLoader.gameWorld.muzzleFlashTimer > 0;
 
@@ -1487,6 +1490,10 @@ public class PortalRenderer {
      * @param textureHeight Texture height for masking
      */
     private static int getSkyboxColorForWallHole(int column, int screenY, int viewAngle) {
+        if (roofSky != null) {
+            int roof = roofSky[screenY * VIEWPORT_WIDTH + column];
+            if (roof != 0) return roof;
+        }
         if (skyboxTexture == null || skyboxTexture.pixelData == null || skyboxTexture.colorPalettes == null) {
             return skyFlatColor;
         }
@@ -1656,7 +1663,8 @@ public class PortalRenderer {
             int endPixelIndex = clippedBottomY * VIEWPORT_WIDTH + column;
             int[] buffer = screenBuffer;
             for (int pixelIndex = startPixelIndex; pixelIndex <= endPixelIndex; pixelIndex += VIEWPORT_WIDTH) {
-                buffer[pixelIndex] = skyFlatColor;
+                int roof = roofSky == null ? 0 : roofSky[pixelIndex];
+                buffer[pixelIndex] = roof == 0 ? skyFlatColor : roof;
             }
             return;
         }
@@ -1683,12 +1691,14 @@ public class PortalRenderer {
 
         if ((textureColumn & 1) == 0) {
             for (int pixelIndex = startPixelIndex; pixelIndex <= endPixelIndex; pixelIndex += VIEWPORT_WIDTH) {
-                buffer[pixelIndex] = colorPalette[(pixelData[(textureV >> 16) & 127] >> 4) & 15];
+                int roof = roofSky == null ? 0 : roofSky[pixelIndex];
+                buffer[pixelIndex] = roof == 0 ? colorPalette[(pixelData[(textureV >> 16) & 127] >> 4) & 15] : roof;
                 textureV += textureStepV;
             }
         } else {
             for (int pixelIndex = startPixelIndex; pixelIndex <= endPixelIndex; pixelIndex += VIEWPORT_WIDTH) {
-                buffer[pixelIndex] = colorPalette[pixelData[(textureV >> 16) & 127] & 15];
+                int roof = roofSky == null ? 0 : roofSky[pixelIndex];
+                buffer[pixelIndex] = roof == 0 ? colorPalette[pixelData[(textureV >> 16) & 127] & 15] : roof;
                 textureV += textureStepV;
             }
         }

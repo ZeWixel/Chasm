@@ -1123,12 +1123,23 @@ public final class PolyRenderer3D {
         }
     }
 
-    private static void fillTriangleTextured(
+    static void fillTriangleTextured(
             int x0, int y0, int u0, int v0,
             int x1, int y1, int u1, int v1,
             int x2, int y2, int u2, int v2,
             byte[] tex, int texH, int[] palRGB, int shade256, int fallbackRGB, int tintRGB,
             boolean usePortalClips, int[] screenBuffer) {
+        fillTriangleTexturedCached(x0,y0,u0,v0,x1,y1,u1,v1,x2,y2,u2,v2,tex,texH,
+                palRGB,shade256,fallbackRGB,tintRGB,usePortalClips,screenBuffer,null);
+    }
+
+    /** Reuse an opaque 256-colour LUT for static surfaces instead of allocating per triangle. */
+    static void fillTriangleTexturedCached(
+            int x0, int y0, int u0, int v0,
+            int x1, int y1, int u1, int v1,
+            int x2, int y2, int u2, int v2,
+            byte[] tex, int texH, int[] palRGB, int shade256, int fallbackRGB, int tintRGB,
+            boolean usePortalClips, int[] screenBuffer, int[] cachedLut) {
 
         if (texH <= 0) return;
         // Sort by Y ascending
@@ -1151,8 +1162,8 @@ public final class PolyRenderer3D {
         int endY = y2 >= PortalRenderer.VIEWPORT_HEIGHT ? PortalRenderer.VIEWPORT_HEIGHT - 1 : y2;
         if (startY > endY) return;
 
-        boolean useLut = totalH >= TEX_LUT_MIN_ROWS;
-        int[] lut = useLut ? buildShadeLut(palRGB, shade256, tintRGB, fallbackRGB) : null;
+        boolean useLut = cachedLut != null || totalH >= TEX_LUT_MIN_ROWS;
+        int[] lut = cachedLut != null ? cachedLut : useLut ? buildShadeLut(palRGB, shade256, tintRGB, fallbackRGB) : null;
         short[] floorClip = Sector.floorClip;
         short[] ceilClip = Sector.ceilingClip;
         int width = PortalRenderer.VIEWPORT_WIDTH;

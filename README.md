@@ -34,9 +34,11 @@ Sixteen custom missions ship in order: **The Power Station**, **The Military Bas
 raised platforms; the first, second, fifth, ninth, tenth, twelfth and thirteenth have
 outdoor areas. The fifth starts the Egyptian era; missions 5–12 use gold keys and
 missions 13–16 return to access cards. Locked doors open by
-approaching with the matching key, and keys reset on level load. Covered areas use
-ceilings 24 units below the outdoor wall top, and exterior doorways have supporting
-jambs and lintels even when open. Outdoor start and exit markers remain open to sky.
+approaching with the matching key, and keys reset on level load. Indoor ceilings and the outdoor sky boundary both sit at 128 units, without a
+24-unit artificial ceiling rim. Doorways retain their supporting jambs, and outdoor
+start and exit markers remain open to sky. The two M09 houses have separate pitched
+tiled roofs with projecting wooden eaves; these are visual approximations, not
+original level geometry.
 
 To complete a level, defeat every enemy and press `*`; there is no exit marker.
 Masked fences have transparent holes and block movement, but not sight or shots.
@@ -66,7 +68,7 @@ As on other levels, press `*` after every enemy is defeated.
 Mission 9 begins the medieval episode: explore a street, an inn, a library and a
 temple holding the gold key; jump onto the raised area inside the temple, then walk
 through the level-floor covered passage to the city gate. Mission 5 uses the same
-flat entrance with an overhead lintel and a raised key area. It is
+flat covered entrance and a raised key area. It is
 an original, compact interpretation, not a replica of Dander. Its enemy roster uses
 available models; the original Werehog is not yet included. The exit rule still
 only requires killing every enemy and pressing `*`, so the route test does not prove
@@ -219,7 +221,8 @@ Builds the suite and runs the headless regression tests in `tests/chasm` against
 - `DoorTest` — locked doors, their keys, line of sight, opening, reset and gold-key support.
 - `MaskedWallTest` — real background through holes, collisions, and entity occlusion.
 - `SkyDoorTest` — indoor ceilings stay below the sky at exterior doors at both resolutions.
-- `CoveredPassageTest` — level-floor entrances, overhead lintels, locked doors and sky clipping in missions 5 and 9.
+- `CoveredPassageTest` — level-floor entrances, zero-thickness ceiling boundaries, locked doors and sky clipping in missions 5 and 9.
+- `PitchedRoofTest` — visible M09 roof slopes, sky-only clipping, interior/door occlusion and near clipping in both resolutions.
 - `RoofStructureTest` — roof heights and outdoor boundaries across the campaign, plus 576 closed-courtyard views with indoor textures swapped to detect floating surfaces.
 - `SarcophagusTest` — fan animation, switching, weapon immunity, player hazard and boss luring in both AI modes.
 - `LavaTest` — contact damage, jumping, recovery to the bridge and death/reset.
@@ -264,7 +267,7 @@ For the screenshot-based episode audit and known visual limitations, see
 `tools/campaign/levels.json`. Validation rejects disconnected cells, maps over 256
 cells, inaccessible key/door sequences and an objective reachable without jumping. `C` grid cells
 represent level-floor covered passages. The interior ceiling is 128 units high;
-the sky ceiling is 152, placing the 24-unit overhead lintel above the interior.
+the outdoor sky boundary is also 128, so covered portals have no added ceiling thickness. Separate M09 roof sidecars describe pitched roofs above the ceiling plane.
 Optional `door_steps` divide the 96-unit doorway along its approach into
 24/48/24-unit floor sectors at heights 6/12/18 between floors 0 and 24.
 The middle tread is the single operating door. The campaign still validates
@@ -531,7 +534,7 @@ The HP and blast values above are the values chosen for this port. They were not
 | 6 | Buried tunnels, key chamber, ledge and upper sanctuary | 132 | 16 / 64 | 9 |
 | 7 | Crypt, lava pool and raised bridge, alcoves and burial rooms | 164 | 28 / 105 | 9 |
 | 8 | Key crypt, raised ledge and statue guardian chamber | 140 | 15 / 59 | 7 |
-| 9 | City streets, inn, library, temple and gate court | 170 | 17 / 72 | 8 |
+| 9 | City streets, inn, library, temple and gate court | 170 | 17 / 73 | 8 |
 | 10 | Fortress courtyard, raised key chamber and keep | 169 | 18 / 71 | 8 |
 | 11 | Underground halls, raised key chamber and vault | 152 | 20 / 77 | 8 |
 | 12 | Keep, key chamber, bridge and light-trap arena | 133 | 11 / 46 | 8 |

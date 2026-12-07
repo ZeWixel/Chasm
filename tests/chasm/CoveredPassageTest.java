@@ -2,7 +2,7 @@ package chasm;
 
 import java.util.Arrays;
 
-/** Level-floor outdoor entrances with visible overhead lintels and working doors. */
+/** Level-floor outdoor entrances with zero-thickness ceilings and working doors. */
 public final class CoveredPassageTest {
     private static int c(int n) { return ((n-7)*96+48)<<16; }
     private static void require(boolean ok, String msg) { if (!ok) throw new AssertionError(msg); }
@@ -30,18 +30,11 @@ public final class CoveredPassageTest {
         SectorData end=w.getSectorDataAtPoint(c(lastInside),c(12));
         SectorData door=w.getSectorDataAtPoint(c(doorX),c(12));
         require(yard.floorHeight==0 && hall.floorHeight==0 && end.floorHeight==0 && door.floorHeight==0, "raised entrance in mission " +(level+1));
-        require((yard.floorTextureId & 255)==51 && yard.ceilingHeight==152, "missing sky");
-        require(hall.ceilingHeight==128 && end.ceilingHeight==128 && (hall.floorTextureId & 255)!=51, "missing overhead lintel");
+        require((yard.floorTextureId & 255)==51 && yard.ceilingHeight==128, "missing sky");
+        require(hall.ceilingHeight==128 && end.ceilingHeight==128 && (hall.floorTextureId & 255)!=51, "missing ceiling");
         require(GameWorld.isDoorSector(door) && door.ceilingHeight==0, "locked door missing");
+        require(yard.openCeilingHeight==hall.openCeilingHeight, "artificial ceiling rim");
         w.playerBody.x=c(outside); w.playerBody.z=c(12); w.playerBody.rotation=MathUtils.QUARTER_CIRCLE;
-        int[] withLintel=render(w);
-        hall.ceilingHeight=152;
-        int[] withoutLintel=render(w);
-        hall.ceilingHeight=128;
-        int upperChanges=0;
-        for(int y=0;y<PortalRenderer.HALF_VIEWPORT_HEIGHT;y++) for(int x=0;x<PortalRenderer.VIEWPORT_WIDTH;x++)
-            if(withLintel[y*PortalRenderer.VIEWPORT_WIDTH+x]!=withoutLintel[y*PortalRenderer.VIEWPORT_WIDTH+x]) upperChanges++;
-        require(upperChanges>20, "overhead lintel did not render");
         // Indoor ceilings must not paint over the sky while the gate animates.
         w.playerBody.x=c(outside-1);
         int ceilingChanges=0;
@@ -84,6 +77,6 @@ public final class CoveredPassageTest {
             passage(8,14,15,16,17);
         }
         PortalRenderer.setFastResolution(false);
-        System.out.println("Covered entrances: flat floors, lintels, sky, locked gates and walk-through in both resolutions OK");
+        System.out.println("Covered entrances: flat floors, zero-thickness ceilings, sky, locked gates and walk-through in both resolutions OK");
     }
 }

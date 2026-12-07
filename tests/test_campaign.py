@@ -5,10 +5,11 @@ from pathlib import Path
 import sys
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'tools'))
-from build_campaign import load_maps, validate, encode_entities
+from build_campaign import load_maps, validate, encode_entities, encode_roofs
 levels = load_maps()
 for index, level in enumerate(levels, 1):
     assert encode_entities(level) == (root / ('res/levels/entities%d.bin' % index)).read_bytes(), ('stale entity sidecar', index)
+    assert encode_roofs(level) == (root / ('res/levels/roofs%d.bin' % index)).read_bytes(), ('stale roof sidecar', index)
 # The spawn/exit marker itself must not accidentally introduce a covered tile
 # into an otherwise outdoor yard. These mutations reproduced the floating roofs.
 for index, flag in ((0, 'sky_start'), (1, 'sky_start'), (8, 'sky_exit')):
@@ -29,6 +30,15 @@ except AssertionError as exc:
     assert 'door missing supporting jambs' in str(exc)
 else:
     raise AssertionError('unsupported gate accepted')
+# Roofs cannot cover outdoor walkable cells.
+broken = dict(levels[8]); broken['roofs'] = [[1,6,10,11,12,112]]
+try: validate(broken)
+except AssertionError as exc: assert 'outdoor cell' in str(exc)
+else: raise AssertionError('roof covers the street')
+broken = dict(levels[8]); broken['roofs'] = levels[8]['roofs'] + [levels[8]['roofs'][0]]
+try: validate(broken)
+except AssertionError: pass
+else: raise AssertionError('overlapping roofs accepted')
 # Facade windows cannot be free-standing, indoor-facing or over a doorway.
 for window in ([10,10,'w'], [3,10,'w'], [8,14,'w'], [8,10,'z']):
     broken = dict(levels[8]); broken['facade_windows'] = [window]

@@ -241,6 +241,7 @@ public final class GameWorld {
     // ==================== Player & Renderer State ====================
     public final PhysicsBody playerBody = new PhysicsBody(0, 0, 0, 0);
     public final PolyRenderer3D polyRenderer;
+    RoofRenderer roofRenderer;
     private final WeaponSprites weaponSprites = new WeaponSprites();
     private int weaponAnimationSlot = -1;
 
@@ -562,6 +563,7 @@ public final class GameWorld {
         // Load Chasm 3D entities sidecar
         String entPath = "/levels/entities" + (levelIndex + 1) + ".bin";
         loadEntitiesSidecar(entPath);
+        roofRenderer = RoofRenderer.load(levelIndex + 1, this);
 
         setMessage(levelDisplayName(levelIndex), 45);
     }
