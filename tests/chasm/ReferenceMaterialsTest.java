@@ -1,0 +1,38 @@
+package chasm;
+
+/** Actual C3B wall choices, image aspect ratios, alignment, and shared data. */
+public final class ReferenceMaterialsTest {
+    private static void require(boolean ok,String message) {if(!ok) throw new AssertionError(message);}
+    public static void main(String[] args) throws Exception {
+        String[] manifests={"egypt","medieval","future"};
+        for(int i=0;i<manifests.length;i++) {
+            CustomMaterialSet set=CustomMaterialSet.load("/textures/custom/campaign/"+manifests[i]+".c3m");
+            Texture a=set.getWallTexture(1), b=set.getWallTexture(i==0?5:i==1?3:6);
+            require(a!=null && b!=null && a.height==128 && a.width>=64,"lost wall aspect ratio "+manifests[i]);
+            require(a!=b && a.pixelData==b.pixelData && a.colorPalettes==b.colorPalettes,"duplicate slots do not share bitmap safely "+manifests[i]);
+            byte[][] data=a.pixelData; a.pixelData=null;
+            require(b.pixelData==data,"animation target objects not independent"); a.pixelData=data;
+        }
+        GameWorld w=new GameWorld(); int aligned=0;
+        for(int level=0;level<16;level++) {
+            w.loadLevel(level);
+            for(int i=0;i<w.wallDefinitions.length;i++) {
+                WallDefinition wall=w.wallDefinitions[i];
+                WallSurface surf=wall.frontSurface;
+                int tex=surf.mainTextureId & 255;
+                if(wall.isDoor() || wall.isMaskedFence() || tex==47 || tex==46) continue;
+                Point2D a=w.vertices[wall.startVertexId & 65535],b=w.vertices[wall.endVertexId & 65535];
+                int expected=a.x!=b.x ? ((a.x>>16)*(b.x>a.x?1:-1)) & 127
+                                        : ((a.y>>16)*(b.y>a.y?1:-1)) & 127;
+                require((surf.textureOffsetX & 65535)==expected,"wall texture phase level "+(level+1));
+                if(level<4) require(tex==1 || tex==10,"random industrial panel");
+                else if(level<8) require(tex==1 || tex==4,"random Egyptian mural");
+                else if(level<12) require(tex==1 || tex==2 || tex>=20 && tex<=22,"random medieval wall");
+                else require(tex==5,"random future wall");
+                aligned++;
+            }
+        }
+        require(aligned>500,"too few walls checked");
+        System.out.println("Era wall choices, 128-high original textures, shared storage and world alignment OK");
+    }
+}

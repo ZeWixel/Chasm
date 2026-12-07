@@ -256,6 +256,9 @@ committed industrial materials (no `CSM.BIN` needed), run:
 python3 tools/build_campaign.py
 ```
 
+For the screenshot-based episode audit and known visual limitations, see
+[`docs/architecture-reference.md`](docs/architecture-reference.md).
+
 `C3D2_SCRIPTS` may point to the compiler's `scripts` directory; the default is
 `/tmp/CovertOps3D-RE/scripts`. Map source and placements are in
 `tools/campaign/levels.json`. Validation rejects disconnected cells, maps over 256

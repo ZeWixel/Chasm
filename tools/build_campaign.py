@@ -188,14 +188,15 @@ def build_materials():
             with tempfile.NamedTemporaryFile(suffix='.png') as temp:
                 temp.write(zf.read(name)); temp.flush()
                 w,h,pixels = read_png(temp.name)
-            rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
-            colors, indices = to_indexed_15(rgba)
-            write_bmp4(str(outdir/('egypt%d.bmp' % i)),64,64,colors,indices)
+            assert w in (64, 128) and h in (64, 128)
+            colors, indices = to_indexed_15(pixels)
+            write_bmp4(str(outdir/('egypt%d.bmp' % i)),w,h,colors,indices)
     # Dedicated horizontal surfaces, selected from the F_ flat texture atlas.
     # Never reuse architectural wall art as a floor or indoor ceiling.
     flat_files = {'egypt_floor': 'F_0003.png', 'egypt_ceiling': 'F_0215.png',
                   'egypt_stone': 'F_0150.png', 'medieval_ground': 'F_0151.png',
-                  'medieval_ceiling': 'F_0215.png', 'medieval_wood': 'F_0002.png',
+                  'medieval_ceiling': 'F_0215.png', 'medieval_wood_ceiling': 'F_0221.png',
+                  'medieval_wood': 'F_0002.png',
                   'medieval_stone': 'F_0045.png'}
     with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
         for output, name in flat_files.items():
@@ -235,9 +236,9 @@ def build_materials():
             with tempfile.NamedTemporaryFile(suffix='.png') as temp:
                 temp.write(zf.read(name)); temp.flush()
                 w,h,pixels = read_png(temp.name)
-            rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
-            colors, indices = to_indexed_15(rgba)
-            write_bmp4(str(outdir/('medieval%d.bmp' % i)),64,64,colors,indices)
+            assert w in (64, 128) and h in (64, 128)
+            colors, indices = to_indexed_15(pixels)
+            write_bmp4(str(outdir/('medieval%d.bmp' % i)),w,h,colors,indices)
     medieval = (outdir/'materials.c3m').read_text().splitlines()
     for i,line in enumerate(medieval):
         if line.startswith('wall.'):
@@ -250,7 +251,7 @@ def build_materials():
         elif line.startswith('flat.'):
             num = int(line.split('=')[0][5:])
             if 1 <= num <= 6:
-                medieval[i] = 'flat.%d=/textures/custom/campaign/%s.bmp' % (num, {1:'medieval_ground', 2:'medieval_ceiling', 3:'medieval_wood'}.get(num, 'medieval_stone'))
+                medieval[i] = 'flat.%d=/textures/custom/campaign/%s.bmp' % (num, {1:'medieval_ground', 2:'medieval_ceiling', 3:'medieval_wood', 5:'medieval_wood_ceiling'}.get(num, 'medieval_stone'))
     (outdir/'medieval.c3m').write_text('\n'.join(medieval)+'\n')
 
     # Fourth episode: industrial/alien walls from the shipped texture archive.
@@ -261,9 +262,9 @@ def build_materials():
             with tempfile.NamedTemporaryFile(suffix='.png') as temp:
                 temp.write(zf.read(name)); temp.flush()
                 w,h,pixels = read_png(temp.name)
-            rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
-            colors,indices = to_indexed_15(rgba)
-            write_bmp4(str(outdir/('future%d.bmp' % i)),64,64,colors,indices)
+            assert w in (64, 128) and h in (64, 128)
+            colors, indices = to_indexed_15(pixels)
+            write_bmp4(str(outdir/('future%d.bmp' % i)),w,h,colors,indices)
     future = (outdir/'materials.c3m').read_text().splitlines()
     for i,line in enumerate(future):
         if line.startswith('wall.'):
@@ -344,8 +345,8 @@ def compile_level(index, level):
         if p not in vmap:
             vmap[p] = len(verts); verts.append(p)
         return vmap[p]
-    def surface(sid, tex):
-        surfaces.append(dict(ox=0,oy=0,upper=tex,lower=tex,main=tex,sector=sid))
+    def surface(sid, tex, offset):
+        surfaces.append(dict(ox=offset,oy=0,upper=tex,lower=tex,main=tex,sector=sid))
         return len(surfaces)-1
     def edge(sid, points, neighbours):
         i = 0
@@ -356,15 +357,29 @@ def compile_level(index, level):
                 j += 1
             if nb < 0 or sid < nb:
                 door = rects[sid][7] in 'DGRY' or (nb >= 0 and rects[nb][7] in 'DGRY')
-                tex = 46 if masked else 47 if door else 1 + (sid * 7 + index * 5) % (19 if level.get('theme') == 'medieval' else 25)
+                # Material follows the era and setting, not the arbitrary BSP
+                # sector number (which used to alternate unrelated wall art).
+                theme = level.get('theme')
+                if masked: tex = 46
+                elif door: tex = 47
+                elif theme == 'egypt': tex = 1 if rects[sid][4] else 4
+                elif theme == 'medieval': tex = 1 if index == 9 and rects[sid][4] else 2
+                elif theme == 'future': tex = 5
+                else: tex = 1 if rects[sid][4] else 10
                 if not masked and not door:
                     x, y = (n//SUBDIVISIONS for n in rects[sid][:2])
                     for x0, y0, x1, y1, region_tex in level.get('wall_regions', []):
                         if x0 <= x <= x1 and y0 <= y <= y1:
                             tex = region_tex
                             break
-                a = surface(sid,tex)
-                b = surface(nb,tex) if nb >= 0 else -1
+                # Continue the same U phase across split, collinear walls.
+                # Special doors/fences keep their own local alignment.
+                p0,p1 = points[i],points[j]
+                if masked or door: offset = 0
+                elif p0[0] != p1[0]: offset = ((p0[0]*MICRO - 7*SCALE) * (1 if p1[0] > p0[0] else -1)) % 128
+                else: offset = ((p0[1]*MICRO - 7*SCALE) * (1 if p1[1] > p0[1] else -1)) % 128
+                a = surface(sid,tex,offset)
+                b = surface(nb,tex,offset) if nb >= 0 else -1
                 walls.append(dict(sv=vertex(*points[i]), ev=vertex(*points[j]),
                                   flags=(12 if door else 4) if nb >= 0 else 1, type=50 if masked else 0, special=0, front=a, back=b))
             i = j
@@ -396,7 +411,8 @@ def compile_level(index, level):
         if macro in stairs and theme not in ('egypt', 'medieval'):
             floor_tex = (1,2,4,5)[(macro[0]+macro[1]+index) % 4]
         light = (12 + ((macro[0]+macro[1]+index) % 3) if macro in stairs else 12 + (i%3)) << 4
-        sectors.append(dict(floor=h, ceil=ceiling, ceil_tex=51 if sky else 2,
+        ceiling_tex = 51 if sky else 5 if theme == 'medieval' and region in (20,21) else 2
+        sectors.append(dict(floor=h, ceil=ceiling, ceil_tex=ceiling_tex,
                             floor_tex=floor_tex,
                             light_packed=light,
                             tag=((x0//SUBDIVISIONS) << 8) | (y0//SUBDIVISIONS) if kind in door_types else 0,

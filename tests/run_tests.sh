@@ -28,7 +28,7 @@ mkdir -p "${OUT_DIR}"
 python3 tests/test_resource_overrides.py
 
 status=0
-for t in EncounterPlacementTest SoundPromptTest LanguageDifficultyTest PolishTest PickupTest LevelItemTest KeyPosTest RenderProfileTest CanvasDisplayTest EntityBucketsTest FlatRasterTest WallFrustumTest HudIconTest WeaponSpritesTest PlatformJumpTest StairFlightTest ArchitectureDetailsTest CampaignRouteTest CampaignMaterialsTest RoofStructureTest CoveredPassageTest DoorTest MaskedWallTest SkyDoorTest SarcophagusTest LavaTest NextMissionsTest FutureMissionTest TimeJudgeTest PhantomTest StatueModelTest SphinxTest; do
+for t in EncounterPlacementTest SoundPromptTest LanguageDifficultyTest PolishTest PickupTest LevelItemTest KeyPosTest RenderProfileTest CanvasDisplayTest EntityBucketsTest FlatRasterTest WallFrustumTest HudIconTest WeaponSpritesTest PlatformJumpTest StairFlightTest ArchitectureDetailsTest CampaignRouteTest CampaignMaterialsTest ReferenceMaterialsTest RoofStructureTest CoveredPassageTest DoorTest MaskedWallTest SkyDoorTest SarcophagusTest LavaTest NextMissionsTest FutureMissionTest TimeJudgeTest PhantomTest StatueModelTest SphinxTest; do
     echo "=== ${t} ==="
     if ! "${JDK_HOME}/bin/java" -cp "${OUT_DIR}:releases/ChasmTheRift.jar:${BOOT_CP}" "chasm.${t}"; then
         status=1
