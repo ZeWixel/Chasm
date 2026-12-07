@@ -20,7 +20,7 @@ public final class ReferenceMaterialsTest {
                 WallDefinition wall=w.wallDefinitions[i];
                 WallSurface surf=wall.frontSurface;
                 int tex=surf.mainTextureId & 255;
-                if(wall.isDoor() || wall.isMaskedFence() || tex==47 || tex==46) continue;
+                if(wall.isDoor() || wall.isMaskedFence() || tex==47 || tex==46 || tex==23) continue;
                 Point2D a=w.vertices[wall.startVertexId & 65535],b=w.vertices[wall.endVertexId & 65535];
                 int expected=a.x!=b.x ? ((a.x>>16)*(b.x>a.x?1:-1)) & 127
                                         : ((a.y>>16)*(b.y>a.y?1:-1)) & 127;

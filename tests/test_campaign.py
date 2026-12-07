@@ -29,6 +29,16 @@ except AssertionError as exc:
     assert 'door missing supporting jambs' in str(exc)
 else:
     raise AssertionError('unsupported gate accepted')
+# Facade windows cannot be free-standing, indoor-facing or over a doorway.
+for window in ([10,10,'w'], [3,10,'w'], [8,14,'w'], [8,10,'z']):
+    broken = dict(levels[8]); broken['facade_windows'] = [window]
+    try: validate(broken)
+    except AssertionError: pass
+    else: raise AssertionError('invalid facade window accepted: %r' % (window,))
+broken = dict(levels[8]); broken['facade_windows'] = [[8,10,'w'],[8,10,'w']]
+try: validate(broken)
+except AssertionError: pass
+else: raise AssertionError('duplicate facade window accepted')
 # A wall statue must be flush against its backing wall and face the room.
 for change in ('offset', 'angle'):
     broken = dict(levels[4]); broken['props'] = [list(p) for p in broken['props']]

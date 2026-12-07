@@ -82,6 +82,18 @@ def validate(level):
         assert 0 <= x0 <= x1 < len(rows[0]) and 0 <= y0 <= y1 < len(rows)
         assert 20 <= tex <= 22
         assert any((x,y) in cells for y in range(y0,y1+1) for x in range(x0,x1+1))
+    # Decorative shutters lie on a solid street-facing house wall. They are
+    # opaque texture panels, not portals or changes to the collision mesh.
+    windows = level.get('facade_windows', [])
+    assert len(windows) == len({tuple(w) for w in windows}), 'duplicate facade window'
+    directions = {'w': (-1, 0), 'e': (1, 0), 'n': (0, -1), 's': (0, 1)}
+    for x, y, side in windows:
+        assert level.get('theme') == 'medieval' and side in directions
+        dx, dy = directions[side]
+        assert (x, y) in cells and is_sky(level, x, y), 'window must face a street'
+        assert (x+dx, y+dy) not in cells, 'window needs a solid wall'
+        inside = (x+2*dx, y+2*dy)
+        assert inside in cells and not is_sky(level, *inside) and rows[inside[1]][inside[0]] not in 'DGRY', 'window needs a house behind the wall'
     # A thin fence is a portal boundary, not a solid cell; it still blocks movement.
     fence_edges = set()
     for x,y,axis in level.get('fences', []):
@@ -239,13 +251,29 @@ def build_materials():
             assert w in (64, 128) and h in (64, 128)
             colors, indices = to_indexed_15(pixels)
             write_bmp4(str(outdir/('medieval%d.bmp' % i)),w,h,colors,indices)
+    # One 96-unit facade panel: 16 units of timber, the 64-pixel original
+    # shutter, then another 16. Pad to 128 for the power-of-two wall sampler.
+    with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
+        originals = []
+        for name in ('HOME128.png', 'HOME_WIN.png'):
+            with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+                temp.write(zf.read(name)); temp.flush()
+                originals.append(read_png(temp.name))
+    (bw,bh,base), (ww,wh,window) = originals
+    assert (bw,bh,ww,wh) == (128,128,64,128)
+    panel = list(base)
+    for y in range(128):
+        panel[y*128+16:y*128+80] = window[y*64:(y+1)*64]
+    colors, indices = to_indexed_15(panel)
+    write_bmp4(str(outdir/'medieval_window.bmp'),128,128,colors,indices)
     medieval = (outdir/'materials.c3m').read_text().splitlines()
     for i,line in enumerate(medieval):
         if line.startswith('wall.'):
             num = int(line.split('=')[0][5:])
             if 1 <= num <= 25:
                 texture = {20:3, 21:4, 22:5}.get(num, num % 2)
-                medieval[i] = 'wall.%d=/textures/custom/campaign/medieval%d.bmp' % (num, texture)
+                medieval[i] = ('wall.23=/textures/custom/campaign/medieval_window.bmp' if num == 23 else
+                               'wall.%d=/textures/custom/campaign/medieval%d.bmp' % (num, texture))
             elif num == 47:
                 medieval[i] = 'wall.47=/textures/custom/campaign/medieval6.bmp'
         elif line.startswith('flat.'):
@@ -291,6 +319,18 @@ def compile_level(index, level):
                 if cells.get((x+dx,y+dy)) == PLATFORM]
         assert len(high) == 1
         stairs[x,y] = high[0]
+    window_points = {}
+    for x,y,side in level.get('facade_windows', []):
+        label = (x, y, side)
+        x *= SUBDIVISIONS; y *= SUBDIVISIONS
+        if side in ('w', 'e'):
+            xx = x + (SUBDIVISIONS if side == 'e' else 0)
+            points = [(xx, y+i) for i in range(SUBDIVISIONS+1)]
+        else:
+            yy = y + (SUBDIVISIONS if side == 's' else 0)
+            points = [(x+i, yy) for i in range(SUBDIVISIONS+1)]
+        for i in range(SUBDIVISIONS):
+            window_points[frozenset((points[i], points[i+1]))] = label
     fence_points, isolated = set(), set()
     for x,y,axis in level.get('fences', []):
         if axis == 'v':
@@ -353,20 +393,24 @@ def compile_level(index, level):
         while i < len(neighbours):
             nb = neighbours[i]; j = i+1
             masked = frozenset((points[i], points[i+1])) in fence_points
-            while j < len(neighbours) and neighbours[j] == nb and (frozenset((points[j], points[j+1])) in fence_points) == masked:
+            window = window_points.get(frozenset((points[i], points[i+1])))
+            while j < len(neighbours) and neighbours[j] == nb and (frozenset((points[j], points[j+1])) in fence_points) == masked and window_points.get(frozenset((points[j], points[j+1]))) == window:
                 j += 1
+            if window is not None:
+                assert nb < 0 and j-i == SUBDIVISIONS, 'window panel split across sectors'
             if nb < 0 or sid < nb:
                 door = rects[sid][7] in 'DGRY' or (nb >= 0 and rects[nb][7] in 'DGRY')
                 # Material follows the era and setting, not the arbitrary BSP
                 # sector number (which used to alternate unrelated wall art).
                 theme = level.get('theme')
-                if masked: tex = 46
+                if window: tex = 23
+                elif masked: tex = 46
                 elif door: tex = 47
                 elif theme == 'egypt': tex = 1 if rects[sid][4] else 4
                 elif theme == 'medieval': tex = 1 if index == 9 and rects[sid][4] else 2
                 elif theme == 'future': tex = 5
                 else: tex = 1 if rects[sid][4] else 10
-                if not masked and not door:
+                if not window and not masked and not door:
                     x, y = (n//SUBDIVISIONS for n in rects[sid][:2])
                     for x0, y0, x1, y1, region_tex in level.get('wall_regions', []):
                         if x0 <= x <= x1 and y0 <= y <= y1:
@@ -375,7 +419,7 @@ def compile_level(index, level):
                 # Continue the same U phase across split, collinear walls.
                 # Special doors/fences keep their own local alignment.
                 p0,p1 = points[i],points[j]
-                if masked or door: offset = 0
+                if window or masked or door: offset = 0
                 elif p0[0] != p1[0]: offset = ((p0[0]*MICRO - 7*SCALE) * (1 if p1[0] > p0[0] else -1)) % 128
                 else: offset = ((p0[1]*MICRO - 7*SCALE) * (1 if p1[1] > p0[1] else -1)) % 128
                 a = surface(sid,tex,offset)
