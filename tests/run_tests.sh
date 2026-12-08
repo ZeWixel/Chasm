@@ -12,6 +12,7 @@ BOOT_CP="${SUITE_DIR}/uei/cldc11.jar:${SUITE_DIR}/uei/midp21.jar:${SUITE_DIR}/ue
 
 cd "${ROOT_DIR}"
 python3 tests/test_campaign.py
+python3 tests/test_door_panels.py
 python3 tests/test_pvs.py
 python3 tests/test_hud_icons.py
 python3 tests/test_open_resources.py

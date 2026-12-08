@@ -1733,12 +1733,14 @@ public final class GameWorld {
             int type = door.getSectorType();
             boolean unlocked = type == DOOR_FREE || (type == DOOR_GREEN && hasGreenKey)
                     || (type == DOOR_RED && hasRedKey) || (type == DOOR_GOLD && hasGoldKey);
+            // Use an axis-aligned activation area: a player approaching near
+            // the edge of a wide gate must not have to move to its centre.
             // Once started, a door remains open and does not crush the player.
-            if (door.ceilingHeight > door.floorHeight || (unlocked && dx + dz <= 74)) {
+            if (door.ceilingHeight > door.floorHeight || (unlocked && dx <= 74 && dz <= 74)) {
                 if (door.ceilingHeight == door.floorHeight) SoundManager.playSfx(SoundManager.SFX_DOOR);
                 int h = door.ceilingHeight + 8;
                 door.ceilingHeight = (short)(h > door.openCeilingHeight ? door.openCeilingHeight : h);
-            } else if (!unlocked && dx + dz <= 64 && hudMessageTimer < 10) {
+            } else if (!unlocked && dx <= 64 && dz <= 64 && hudMessageTimer < 10) {
                 setMessage(type == DOOR_GREEN ? "NEED GREEN CARD" : type == DOOR_RED ? "NEED RED CARD" : "NEED GOLD KEY", 30);
             }
         }

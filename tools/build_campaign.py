@@ -19,8 +19,8 @@ from png_to_bmp4 import read_png, to_indexed_15, write_bmp4
 
 SCALE = 96
 PLATFORM = 24
-SUBDIVISIONS = 4
-MICRO = SCALE // SUBDIVISIONS  # 24-unit tread depth
+SUBDIVISIONS = 12
+MICRO = SCALE // SUBDIVISIONS  # 8 units: exact 64/128-wide doors
 INDOOR_CEILING = 128
 OUTDOOR_CEILING = INDOOR_CEILING  # sky has no artificial solid rim above rooms
 
@@ -221,9 +221,11 @@ def build_materials():
     with tempfile.NamedTemporaryFile(suffix='.png') as temp:
         temp.write(door_raw); temp.flush()
         w,h,pixels = read_png(temp.name)
-    rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+    # All door images occupy 128 horizontal world units. The 64-pixel
+    # industrial source is nearest-neighbour expanded, not cropped/repeated.
+    rgba = [pixels[(y*h//64)*w + x*w//128] for y in range(64) for x in range(128)]
     colors,indices = to_indexed_15(rgba)
-    write_bmp4(str(outdir/'door.bmp'),64,64,colors,indices)
+    write_bmp4(str(outdir/'door.bmp'),128,64,colors,indices)
     source = (ROOT/'res/textures/custom/L1/materials.c3m').read_text()
     (outdir/'materials.c3m').write_text(source + 'wall.46=/textures/custom/campaign/fence.bmp\n'
                                        + 'wall.47=/textures/custom/campaign/door.bmp\n')
@@ -352,15 +354,62 @@ def build_materials():
     (outdir/'future.c3m').write_text('\n'.join(future)+'\n')
 
 
+def door_corridor_runs(rows, cells, x, y, dx, dy):
+    """Contiguous straight, one-cell-wide corridors adjoining a door.
+
+    Two or more corridor cells distinguish a long hall from a doorway in
+    a single wall. Platforms are excluded: their door has real stair treads.
+    """
+    runs = []
+    for sign in (-1, 1):
+        cx, cy = x + sign*dx, y + sign*dy
+        run = []
+        while ((cx,cy) in cells and rows[cy][cx] in '.C'
+               and (cx-dy,cy+dx) not in cells and (cx+dy,cy-dx) not in cells):
+            run.append((cx,cy))
+            cx += sign*dx; cy += sign*dy
+        runs.append(run)
+    return runs
+
+
 def compile_level(index, level):
     sys.path.insert(0, os.environ.get('C3D2_SCRIPTS', '/tmp/CovertOps3D-RE/scripts'))
     import c3d2_core
     cells, spawn, exit_ = validate(level)
     rows = level['rows']
-    # Work in quarter-cell units so a doorway can contain real floor sectors,
+    # Use fine grid units so door panels and real floor treads fit exactly,
     # rather than representing each 96-unit cell as one enormous tread.
     microcells = {(x*SUBDIVISIONS+u, y*SUBDIVISIONS+v)
                   for x,y in cells for u in range(SUBDIVISIONS) for v in range(SUBDIVISIONS)}
+    # A 128-unit full panel at long corridors, or a 64-unit half panel at
+    # short wall openings. Widen each adjoining straight hall to match.
+    extras = {}
+    for x,y in cells:
+        if rows[y][x] not in 'DGRY': continue
+        horizontal = (x-1,y) in cells and (x+1,y) in cells
+        dx,dy = (1,0) if horizontal else (0,1)
+        runs = door_corridor_runs(rows, cells, x, y, dx, dy)
+        wide = [x,y] not in level.get('door_steps', []) and max(map(len, runs)) >= 2
+        for cross in range(-2 if wide else 0, SUBDIVISIONS+2 if wide else SUBDIVISIONS):
+            for along in range(SUBDIVISIONS):
+                mx = x*SUBDIVISIONS + (along if dx else cross)
+                my = y*SUBDIVISIONS + (cross if dx else along)
+                if not wide and (cross < 2 or cross >= 10):
+                    microcells.discard((mx,my))
+                elif wide and (cross < 0 or cross >= SUBDIVISIONS):
+                    assert (mx//SUBDIVISIONS,my//SUBDIVISIONS) not in cells, 'wide door must cut solid jamb'
+                    extras[mx,my]=(x,y)
+                    microcells.add((mx,my))
+        if wide:
+            for run in runs:
+                for cx,cy in run:
+                    for cross in (-2,-1,SUBDIVISIONS,SUBDIVISIONS+1):
+                        for along in range(SUBDIVISIONS):
+                            mx=cx*SUBDIVISIONS+(along if dx else cross)
+                            my=cy*SUBDIVISIONS+(cross if dx else along)
+                            assert (mx//SUBDIVISIONS,my//SUBDIVISIONS) not in cells, 'wide corridor needs solid shoulders'
+                            extras[mx,my]=(cx,cy)
+                            microcells.add((mx,my))
     unassigned = set(microcells)
     stairs = {}
     for x,y in level.get('door_steps', []):
@@ -394,20 +443,20 @@ def compile_level(index, level):
                                              (x*SUBDIVISIONS+i+1,y*SUBDIVISIONS))))
             isolated.update(((x,y-1),(x,y)))
     def zone(mx,my):
-        x,y = mx//SUBDIVISIONS,my//SUBDIVISIONS
+        x,y = extras.get((mx,my), (mx//SUBDIVISIONS,my//SUBDIVISIONS))
         c = rows[y][x]
         kind = c if c in 'DGRYL' else '.'
         sky = is_sky(level, x, y)
         height = cells[x,y]
         if (x,y) in stairs:
             dx,dy = stairs[x,y]
-            offset = mx % SUBDIVISIONS if dx else my % SUBDIVISIONS
+            offset = (mx - x*SUBDIVISIONS) if dx else (my - y*SUBDIVISIONS)
             if dx < 0 or dy < 0: offset = SUBDIVISIONS - 1 - offset
-            # Central two microcells are the actual door and have height 12.
-            # Both side treads remain normal sectors: one gate, one sound, one tag.
-            height = (6,12,12,18)[offset]
-            kind = kind if offset in (1,2) else '.'
-            group = (x,y,'stair', 1 if offset in (1,2) else offset)
+            tread = offset // 3
+            # Four 24-unit treads; middle two share one 48-unit gate.
+            height = (6,12,12,18)[tread]
+            kind = kind if tread in (1,2) else '.'
+            group = (x,y,'stair', 1 if tread in (1,2) else tread)
         else:
             group = (x,y) if kind in 'DGRY' or (x,y) in isolated else ('lava' if kind == 'L' else None)
         return (height, sky, group, OUTDOOR_CEILING if sky else INDOOR_CEILING, kind)
@@ -469,11 +518,28 @@ def compile_level(index, level):
                 # Continue the same U phase across split, collinear walls.
                 # Special doors/fences keep their own local alignment.
                 p0,p1 = points[i],points[j]
-                if window or masked or door: offset = 0
+                if window or masked: offset = 0
+                elif door and nb >= 0:
+                    # Align pieces of the same 64/128-wide panel, including
+                    # split portal segments and either viewing direction.
+                    ds = sid if rects[sid][7] in 'DGRY' else nb
+                    r = rects[ds]
+                    if p0[0] != p1[0]:
+                        offset = (p0[0]-r[0] if p1[0]>p0[0] else r[2]-p0[0])*MICRO
+                    else:
+                        offset = (p0[1]-r[1] if p1[1]>p0[1] else r[3]-p0[1])*MICRO
+                elif door: offset = 0
                 elif p0[0] != p1[0]: offset = ((p0[0]*MICRO - 7*SCALE) * (1 if p1[0] > p0[0] else -1)) % 128
                 else: offset = ((p0[1]*MICRO - 7*SCALE) * (1 if p1[1] > p0[1] else -1)) % 128
+                back_offset = offset
+                if door and nb >= 0:
+                    # Back BSP segments traverse the wall in reverse, with
+                    # their own split offsets measured from the opposite end.
+                    panel_length = ((r[2]-r[0]) if p0[0] != p1[0] else (r[3]-r[1]))*MICRO
+                    wall_length = (abs(p1[0]-p0[0])+abs(p1[1]-p0[1]))*MICRO
+                    back_offset = panel_length - wall_length - offset
                 a = surface(sid,tex,offset)
-                b = surface(nb,tex,offset) if nb >= 0 else -1
+                b = surface(nb,tex,back_offset) if nb >= 0 else -1
                 walls.append(dict(sv=vertex(*points[i]), ev=vertex(*points[j]),
                                   flags=(12 if door else 4) if nb >= 0 else 1, type=50 if masked else 0, special=0, front=a, back=b))
             i = j
@@ -501,7 +567,7 @@ def compile_level(index, level):
             floor_tex = (1,2,4,5)[(i+index) % 4]
         # All treads in a flight share the same material/light, so the visible
         # bands are actual changes in height, not unrelated texture patches.
-        macro = (x0//SUBDIVISIONS, y0//SUBDIVISIONS)
+        macro = ((x0+x1)//(2*SUBDIVISIONS), (y0+y1)//(2*SUBDIVISIONS)) if kind in door_types else (x0//SUBDIVISIONS, y0//SUBDIVISIONS)
         if macro in stairs and theme not in ('egypt', 'medieval'):
             floor_tex = (1,2,4,5)[(macro[0]+macro[1]+index) % 4]
         light = (12 + ((macro[0]+macro[1]+index) % 3) if macro in stairs else 12 + (i%3)) << 4
@@ -509,7 +575,7 @@ def compile_level(index, level):
         sectors.append(dict(floor=h, ceil=ceiling, ceil_tex=ceiling_tex,
                             floor_tex=floor_tex,
                             light_packed=light,
-                            tag=((x0//SUBDIVISIONS) << 8) | (y0//SUBDIVISIONS) if kind in door_types else 0,
+                            tag=(macro[0] << 8) | macro[1] if kind in door_types else 0,
                             type=104 if kind == 'L' else door_types.get(kind, 0)))
     def center(cell):
         x,y=cell

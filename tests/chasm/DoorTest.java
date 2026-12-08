@@ -34,7 +34,44 @@ public final class DoorTest {
         door=w.getSectorDataAtPoint(c(doorX),c(doorY));
         require(door.ceilingHeight==door.floorHeight, "door did not reset");
     }
+    private static void wideEdge(int level, int x, int y, int dx, int dy, int offset, int key) {
+        GameWorld w = new GameWorld(); w.loadLevel(level);
+        for (int i=0;i<w.monCount;i++) w.monState[i]=GameWorld.MSTATE_INACTIVE;
+        for (int i=0;i<w.propCount;i++) w.propActive[i]=false;
+        for (int i=0;i<w.itemCount;i++) w.itemActive[i]=false;
+        int crossX=-dy*offset<<16, crossZ=dx*offset<<16;
+        int lowX=c(x-dx)+crossX, lowZ=c(y-dy)+crossZ;
+        int highX=c(x+dx)+crossX, highZ=c(y+dy)+crossZ;
+        SectorData door=w.getSectorDataAtPoint(c(x),c(y));
+        require(GameWorld.isDoorSector(door), "wide door missing");
+        w.playerBody.x=lowX; w.playerBody.z=lowZ; w.playerBody.rotation=0;
+        if (key >= 0) {
+            for (int i=0;i<35;i++) { w.movePlayer(dy*(3<<16),dx*(3<<16),0); w.updateTick(); }
+            require(door.ceilingHeight==door.floorHeight, "wide edge bypassed locked door");
+            require(w.applyItemPickup(key), "wide gate key missing");
+        }
+        for (int i=0;i<160 && (Math.abs(w.playerBody.x-highX)>(3<<16) || Math.abs(w.playerBody.z-highZ)>(3<<16));i++) {
+            w.movePlayer(dy*(3<<16),dx*(3<<16),0); w.updateTick();
+        }
+        require(Math.abs(w.playerBody.x-highX)<=(3<<16) && Math.abs(w.playerBody.z-highZ)<=(3<<16), "wide door edge blocked level="+level+" offset="+offset);
+        require(door.ceilingHeight==door.openCeilingHeight, "edge approach did not open gate");
+        for (int i=0;i<160 && (Math.abs(w.playerBody.x-lowX)>(3<<16) || Math.abs(w.playerBody.z-lowZ)>(3<<16));i++) {
+            w.movePlayer(-dy*(3<<16),-dx*(3<<16),0); w.updateTick();
+        }
+        require(Math.abs(w.playerBody.x-lowX)<=(3<<16) && Math.abs(w.playerBody.z-lowZ)<=(3<<16), "wide door edge blocked on return");
+        // Approach the closed gate from the opposite side as well.
+        door.ceilingHeight=door.floorHeight;
+        w.playerBody.x=highX; w.playerBody.z=highZ;
+        for (int i=0;i<160 && (Math.abs(w.playerBody.x-lowX)>(3<<16) || Math.abs(w.playerBody.z-lowZ)>(3<<16));i++) {
+            w.movePlayer(-dy*(3<<16),-dx*(3<<16),0); w.updateTick();
+        }
+        require(Math.abs(w.playerBody.x-lowX)<=(3<<16) && Math.abs(w.playerBody.z-lowZ)<=(3<<16), "wide gate did not open from opposite edge");
+    }
     public static void main(String[] args) throws Exception {
+        wideEdge(8,17,12,1,0,42,GameWorld.ITEM_KEY_GOLD);
+        wideEdge(8,17,12,1,0,-42,GameWorld.ITEM_KEY_GOLD);
+        wideEdge(11,11,12,0,1,42,-1);
+        wideEdge(11,11,12,0,1,-42,-1);
         lockedDoor(0,1,0,8,12,GameWorld.ITEM_KEY_GREEN);
         lockedDoor(1,0,1,16,7,GameWorld.ITEM_KEY_RED);
         lockedDoor(2,1,0,9,9,GameWorld.ITEM_KEY_GREEN);
