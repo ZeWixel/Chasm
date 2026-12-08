@@ -386,13 +386,13 @@ public final class PolyRenderer3D {
                 }
             } else if (type == ENT_PROP) {
                 int propId = world.propModelId[idx];
-                Model3D model = getModel(propId == GameWorld.PHANTOM_SWITCH_MODEL ? 38 : propId == GameWorld.PHANTOM_LIGHT_MODEL ? 41 : propId == GameWorld.JUDGE_HEART_MODEL ? 42 : propId == GameWorld.TREE_MODEL ? 43 : propId == GameWorld.MEDIEVAL_TABLE_MODEL ? 44 : propId == GameWorld.PALM_MODEL ? 45 : propId);
+                Model3D model = getModel(propId == GameWorld.PHANTOM_SWITCH_MODEL ? 38 : propId == GameWorld.PHANTOM_LIGHT_MODEL ? 41 : propId == GameWorld.JUDGE_HEART_MODEL ? 42 : propId == GameWorld.VASE_MODEL ? 43 : propId == GameWorld.MEDIEVAL_TABLE_MODEL ? 44 : propId == GameWorld.PALM_MODEL ? 45 : propId);
                 if (model != null && (propId != GameWorld.PHANTOM_LIGHT_MODEL || world.phantomLightOn)
                         && (propId != GameWorld.JUDGE_HEART_MODEL || world.judgeStunTicks > 0)) {
                     boolean wasTrans = transparentTexHoles;
                     int previousShading = shadingMode;
-                    // Tree textures are material details, even when other models use vertex colours.
-                    if (propId == GameWorld.TREE_MODEL || propId == GameWorld.PALM_MODEL) shadingMode = SHADE_TEXTURE;
+                    // Keep decorative vase and palm textures visible in all shading modes.
+                    if (propId == GameWorld.VASE_MODEL || propId == GameWorld.PALM_MODEL) shadingMode = SHADE_TEXTURE;
                     transparentTexHoles = model.texData != null;
                     renderWorldModel(
                         model,
@@ -842,6 +842,7 @@ public final class PolyRenderer3D {
         if (z0 <= 0 || z1 <= 0 || z2 <= 0 || texH <= 0) return;
         int texShift = tex.length / texH == 32 ? 5 : 6;
         int texMask = (1 << texShift) - 1;
+        int uvShift = texShift == 5 ? 1 : 0;
         double area = ((double)x1 - x0) * ((double)y2 - y0) - ((double)y1 - y0) * ((double)x2 - x0);
         if (area == 0) return;
         int minX = Math.max(0, Math.min(x0, Math.min(x1, x2)));
@@ -863,6 +864,7 @@ public final class PolyRenderer3D {
                 if (denom <= 0) continue;
                 int u = (int)((a * q0 * u0 + b * q1 * u1 + c * q2 * u2) / denom);
                 int v = (int)((a * q0 * v0 + b * q1 * v1 + c * q2 * v2) / denom);
+                u >>= uvShift; v >>= uvShift;
                 if (v < 0) v = 0; else if (v >= texH) v = texH - 1;
                 int index = tex[(v << texShift) + (u & texMask)] & 255;
                 if (!transparent || (index != 0 && index != 255)) buf[y * width + x] = lut[index];
@@ -926,18 +928,18 @@ public final class PolyRenderer3D {
                                     boolean usePortalClips, short[] floorClip, short[] ceilClip) {
         if (!usePortalClips) {
             for (int x = xs; x <= xe; x++) {
-                int vi = vCur >> 16;
+                int vi = vCur >> (texShift == 5 ? 17 : 16);
                 if (vi < 0) vi = 0; else if (vi > maxV) vi = maxV;
-                buf[rowOffset + x] = lut[tex[(vi << texShift) + ((uCur >> 16) & texMask)] & 0xFF];
+                buf[rowOffset + x] = lut[tex[(vi << texShift) + ((uCur >> (texShift == 5 ? 17 : 16)) & texMask)] & 0xFF];
                 uCur += uStep;
                 vCur += vStep;
             }
         } else {
             for (int x = xs; x <= xe; x++) {
                 if (y >= floorClip[x] && y <= ceilClip[x]) {
-                    int vi = vCur >> 16;
+                    int vi = vCur >> (texShift == 5 ? 17 : 16);
                     if (vi < 0) vi = 0; else if (vi > maxV) vi = maxV;
-                    buf[rowOffset + x] = lut[tex[(vi << texShift) + ((uCur >> 16) & texMask)] & 0xFF];
+                    buf[rowOffset + x] = lut[tex[(vi << texShift) + ((uCur >> (texShift == 5 ? 17 : 16)) & texMask)] & 0xFF];
                 }
                 uCur += uStep;
                 vCur += vStep;
@@ -955,9 +957,9 @@ public final class PolyRenderer3D {
         int fallback = 0xFF000000 | fallbackRGB;
         for (int x = xs; x <= xe; x++, uCur += uStep, vCur += vStep) {
             if (usePortalClips && (y < floorClip[x] || y > ceilClip[x])) continue;
-            int vi = vCur >> 16;
+            int vi = vCur >> (texShift == 5 ? 17 : 16);
             if (vi < 0) vi = 0; else if (vi > maxV) vi = maxV;
-            int idx = tex[(vi << texShift) + ((uCur >> 16) & texMask)] & 0xFF;
+            int idx = tex[(vi << texShift) + ((uCur >> (texShift == 5 ? 17 : 16)) & texMask)] & 0xFF;
             if (idx == 0 || idx == 255) {
                 buf[rowOffset + x] = fallback;
             } else {
@@ -980,9 +982,9 @@ public final class PolyRenderer3D {
                                     boolean usePortalClips, short[] floorClip, short[] ceilClip) {
         if (!usePortalClips) {
             for (int x = xs; x <= xe; x++) {
-                int vi = vCur >> 16;
+                int vi = vCur >> (texShift == 5 ? 17 : 16);
                 if (vi < 0) vi = 0; else if (vi > maxV) vi = maxV;
-                int idx = tex[(vi << texShift) + ((uCur >> 16) & texMask)] & 0xFF;
+                int idx = tex[(vi << texShift) + ((uCur >> (texShift == 5 ? 17 : 16)) & texMask)] & 0xFF;
                 if (idx != 0 && idx != 255) {
                     buf[rowOffset + x] = lut[idx];
                 }
@@ -992,9 +994,9 @@ public final class PolyRenderer3D {
         } else {
             for (int x = xs; x <= xe; x++) {
                 if (y >= floorClip[x] && y <= ceilClip[x]) {
-                    int vi = vCur >> 16;
+                    int vi = vCur >> (texShift == 5 ? 17 : 16);
                     if (vi < 0) vi = 0; else if (vi > maxV) vi = maxV;
-                    int idx = tex[(vi << texShift) + ((uCur >> 16) & texMask)] & 0xFF;
+                    int idx = tex[(vi << texShift) + ((uCur >> (texShift == 5 ? 17 : 16)) & texMask)] & 0xFF;
                     if (idx != 0 && idx != 255) {
                         buf[rowOffset + x] = lut[idx];
                     }
@@ -1013,9 +1015,9 @@ public final class PolyRenderer3D {
         int tintR = (tintRGB >> 16) & 0xFF, tintG = (tintRGB >> 8) & 0xFF, tintB = tintRGB & 0xFF;
         for (int x = xs; x <= xe; x++, uCur += uStep, vCur += vStep) {
             if (usePortalClips && (y < floorClip[x] || y > ceilClip[x])) continue;
-            int vi = vCur >> 16;
+            int vi = vCur >> (texShift == 5 ? 17 : 16);
             if (vi < 0) vi = 0; else if (vi > maxV) vi = maxV;
-            int idx = tex[(vi << texShift) + ((uCur >> 16) & texMask)] & 0xFF;
+            int idx = tex[(vi << texShift) + ((uCur >> (texShift == 5 ? 17 : 16)) & texMask)] & 0xFF;
             if (idx == 0 || idx == 255) continue;
             int p = palRGB[idx];
             int r = (((p >> 16) & 0xFF) * shade256 >> 8) + tintR;

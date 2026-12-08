@@ -49,7 +49,8 @@ open/models/models.json  Editable full 3D mesh, animation frames, UVs and
                        affect the game. To rebuild it after unpacking the JAR:
                          python3 open/tools/models_json.py import open/models/models.json models.bin
                        The JSON records atlas_width (32 or 64) and height,
-                       including reduced fallback data; edit
+                       including reduced fallback data. UVs use the original
+                       64-wide coordinate space even for 32-wide atlases; edit
                        PNG atlases instead for live texture changes. More than
                        256 vertices per mesh is not supported by the renderer.
 

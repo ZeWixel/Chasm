@@ -34,7 +34,7 @@ public final class Localization {
     static {
         add("ENABLE SOUND?","УВІМКНУТИ ЗВУК?"); add("YES","ТАК"); add("NO","НІ");
         add("4/6 SELECT   5 CONFIRM","4/6 ВИБІР   5 ГОТОВО");
-        add("START MISSION","ПОЧАТИ МІСІЮ"); add("MAP: ","КАРТА: "); add("OPTIONS","НАЛАШТУВАННЯ");
+        add("PLAY","ГРАТИ"); add("DEVELOPER OPTIONS","ПАРАМЕТРИ РОЗРОБНИКА"); add("ANGLE: ","КУТ: "); add("STATUS: ","СТАТУС: "); add("TIMINGS: ","ЧАС: "); add("GEOMETRY: ","ГЕОМЕТРІЯ: "); add("MODEL TIME: ","ЧАС МОДЕЛЕЙ: "); add("START MISSION","ПОЧАТИ МІСІЮ"); add("MAP: ","КАРТА: "); add("OPTIONS","НАЛАШТУВАННЯ");
         add("CONTROLS & HELP","КЕРУВАННЯ І ДОВІДКА"); add("EXIT GAME","ВИЙТИ З ГРИ");
         add("GAME PAUSED","ПАУЗА"); add("RESUME MISSION","ПРОДОВЖИТИ"); add("DEV MODE: ","РЕЖИМ РОЗРОБНИКА: ");
         add("SKIP TO NEXT LEVEL","ПРОПУСТИТИ РІВЕНЬ"); add("MAIN MENU","ГОЛОВНЕ МЕНЮ"); add("QUIT TO PHONE","ВИЙТИ З ГРИ");
@@ -53,7 +53,7 @@ public final class Localization {
         add("Next level (when clear)","Наступний рівень"); add("Level map (toggle)","Карта рівня"); add("Jump","Стрибок"); add("Pause menu","Меню паузи");
         add("TIP: aim at the enemy and fire;","Цільтесь у ворога та стріляйте;"); add("sever arms & head for bonus kills.","відстрілюйте руки та голову.");
         add("Clear every enemy, then press *.","Знищте всіх і натисніть *."); add("Pause > DEV MODE: god mode, position,","Пауза > режим розробника:");
-        add("FPS and LIMBS shown at the top.","безсмертя, координати, FPS."); add("PRESS ANY KEY TO RETURN","НАТИСНІТЬ БУДЬ-ЯКУ КЛАВІШУ");
+        add("FPS and coordinates shown at the top.","безсмертя, координати, FPS."); add("PRESS ANY KEY TO RETURN","НАТИСНІТЬ БУДЬ-ЯКУ КЛАВІШУ");
         add("MONG","МОНГ"); add("STRATOS","СТРАТОС"); add("SCORPION","СКОРПІОН"); add("TURRET","ТУРЕЛЬ");
         add("FAUST","ФАУСТ"); add("ZOMBIE","ЗОМБІ"); add("PUNISHER","КАТ"); add("JOKER","ДЖОКЕР");
         add("SKELETON","СКЕЛЕТ"); add("LIONMAN","ЛЕВОЛЮДИНА"); add("VIKING","ВІКІНГ"); add("SARCOPHAGUS","САРКОФАГ");

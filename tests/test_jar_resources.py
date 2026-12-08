@@ -35,6 +35,8 @@ with zipfile.ZipFile(jar) as z:
     assert included == textures | manifest_paths, included - textures - manifest_paths
     assert not any(n.startswith('levels/procs') or n in ('ui.bin','hud_icons.bin') for n in names)
     assert {'open/models/models.json', 'open/levels/levels.json', 'open/palette.txt'} <= names
+    assert {'episodes/episode%d.png' % n for n in range(1,5)} <= names
+    assert len({z.read('episodes/episode%d.png' % n) for n in range(1,5)}) == 4
     assert 'chasm/ViewportScaler.class' not in names
     assert b'javax/microedition/lcdui/game/GameCanvas' not in z.read('chasm/ChasmCanvas.class')
     durations = [5, 11, 3, 9, 8, 14]

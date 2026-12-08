@@ -871,8 +871,7 @@ def build_models_pack():
     all_models.append(build_two_sided_statue())  # 40: freestanding boss statue
     all_models.append(build_phantom_light())  # 41: trap floor light (prop id 42)
     all_models.append(build_judge_heart())  # 42: exposed heart (prop id 43)
-    from tree_model import build_tree
-    all_models.append(build_tree(PALETTE))  # 43: authored textured tree (prop id 44)
+    all_models.append(extract_3o_world_model("VASE.3O", scale=1.0))  # 43: original decorative vase (prop id 44)
     all_models.append(extract_3o_world_model("TABLE1.3O", scale=1.0))  # 44: medieval table (prop id 45)
     all_models.append(extract_3o_world_model("PALM.3O", scale=0.75))  # 45: original palm (prop id 46)
 
@@ -890,7 +889,7 @@ def build_models_pack():
             out.extend(serialize_mesh(svc, stris, sframes))
 
     # Keep small atlases intact; pack larger ones at half width and height.
-    # This also scales UVs on detached limbs sharing the parent's texture.
+    # Parent and limb UVs retain full precision; the renderer scales sampling.
     from model_atlas import reduce_pack
     out = reduce_pack(out)
     models_path = os.path.join(RES_DIR, "models.bin")

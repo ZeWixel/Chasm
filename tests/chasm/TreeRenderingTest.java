@@ -35,11 +35,11 @@ public final class TreeRenderingTest {
     public static void main(String[] args) {
         GameWorld w=new GameWorld();
         Model3D tree=w.polyRenderer.getModel(43), palm=w.polyRenderer.getModel(45);
-        require(tree!=null && tree.texData!=null && tree.texH==128,"temperate texture absent");
+        require(tree!=null && tree.texData!=null && tree.texH==215,"vase texture absent");
         require(palm!=null && palm.texData!=null && palm.vCount==78 && palm.texH==230,"original palm absent");
         check(w,5,GameWorld.PALM_MODEL,4,4,3,4);
-        check(w,9,GameWorld.TREE_MODEL,10,11,9,10);
+        check(w,9,GameWorld.VASE_MODEL,10,11,9,10);
         PortalRenderer.setFastResolution(false);
-        System.out.println("Original palm and authored textured tree render in both resolutions; shading restored");
+        System.out.println("Original palm and original textured vase render in both resolutions; shading restored");
     }
 }

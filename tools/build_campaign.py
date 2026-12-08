@@ -144,7 +144,7 @@ def validate(level):
         angle = prop[5] if len(prop) == 6 else (6 if kind == 38 else 2 if kind in (39,40) else 0)
         assert kind in (30,31,32,36,38,39,40,41,42,43,44,45,46) and (x,y) in cells and rows[y][x] not in 'DGRY'
         assert 0 <= angle < 8
-        if kind == 44: assert level.get('theme') == 'medieval' and is_sky(level, x, y), 'trees belong in medieval outdoor cells'
+        if kind == 44: assert level.get('theme') == 'medieval' and is_sky(level, x, y), 'vases belong in medieval outdoor cells'
         if kind == 46: assert level.get('theme') == 'egypt' and is_sky(level, x, y), 'palms belong in Egyptian outdoor cells'
         if kind == 32: assert level.get('theme') != 'medieval', 'Egyptian obelisk in medieval level'
         if kind == 31:

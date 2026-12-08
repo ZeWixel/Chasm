@@ -23,6 +23,8 @@ public final class ChasmCanvas extends Canvas implements Runnable {
     public static final int SCREEN_VICTORY   = 5;
     public static final int SCREEN_OPTIONS   = 6;
     public static final int SCREEN_SOUND_PROMPT = 7;
+    public static final int SCREEN_PLAY_MENU = 8;
+    public static final int SCREEN_DEV_OPTIONS = 9;
 
     // Nokia S60 & Sony Ericsson softkey keycodes
     private static final int KEY_SOFT_LEFT1  = -6;
@@ -44,6 +46,9 @@ public final class ChasmCanvas extends Canvas implements Runnable {
     public int screenState = SCREEN_SOUND_PROMPT;
     private boolean soundPromptYes = true;
     private int menuCursor = 0;
+    private int playCursor = 0, devCursor = 0;
+    private boolean devAngle, devStatus, devTiming, devGeometry, devModel;
+    private Image[] episodePreviews = new Image[4];
     private int pauseCursor = 0;
     private static final int PAUSE_ITEMS = 6;
     private int optionsCursor = 0;
@@ -171,7 +176,7 @@ public final class ChasmCanvas extends Canvas implements Runnable {
                 if (running) {
                     ensureBuffers();
                     applyResolution();
-                    boolean sample = screenState == SCREEN_PLAYING && world.devMode;
+                    boolean sample = screenState == SCREEN_PLAYING && world.devMode && (devTiming || devGeometry || devModel);
                     PortalRenderer.profiling = sample;
                     frameRenderMs = frameBlitMs = frameLogicMs = 0;
                     long start = sample ? System.currentTimeMillis() : 0;
@@ -335,6 +340,12 @@ public final class ChasmCanvas extends Canvas implements Runnable {
                 break;
             case SCREEN_MAIN_MENU:
                 drawMainMenu(g);
+                break;
+            case SCREEN_PLAY_MENU:
+                drawPlayMenu(g);
+                break;
+            case SCREEN_DEV_OPTIONS:
+                drawDevOptions(g);
                 break;
             case SCREEN_BRIEFING:
                 drawBriefingScreen(g);
@@ -540,14 +551,13 @@ public final class ChasmCanvas extends Canvas implements Runnable {
         int winX = (scrW - winW) >> 1;
 
         String[] items = {
-            Localization.tr(TextTable.get("MENU_START", "START MISSION")),
-            mapMenuLabel(),
+            Localization.tr("PLAY"),
             Localization.tr(TextTable.get("MENU_OPTIONS", "OPTIONS")),
             Localization.tr(TextTable.get("MENU_CONTROLS", "CONTROLS & HELP")),
             Localization.tr(TextTable.get("MENU_EXIT", "EXIT GAME"))
         };
         int boxW = scrW - 20;
-        int boxH = 5 * 22 + 14;
+        int boxH = items.length * 22 + 14;
         int boxX = 10;
 
         // Center combined block but lift preview up slightly to increase gap to menu
@@ -584,6 +594,49 @@ public final class ChasmCanvas extends Canvas implements Runnable {
                 g.drawString(label, scrW >> 1, iy, Graphics.TOP | Graphics.HCENTER);
             }
         }
+    }
+
+    /** Static, pre-rendered in-game episode views. No world reload while browsing. */
+    private void drawPlayMenu(Graphics g) {
+        g.setColor(0x121412); g.fillRect(0,0,scrW,scrH);
+        UiAssets.ensureLoaded();
+        if (UiAssets.tile != null && UiAssets.tileW > 0)
+            for (int y=0;y<scrH;y+=UiAssets.tileH) for (int x=0;x<scrW;x+=UiAssets.tileW)
+                g.drawRGB(UiAssets.tile,0,UiAssets.tileW,x,y,UiAssets.tileW,UiAssets.tileH,true);
+        int ep=selectedStartLevel/4;
+        try { if (episodePreviews[ep]==null) episodePreviews[ep]=Image.createImage("/episodes/episode"+(ep+1)+".png"); }
+        catch (Exception ignored) {} catch (OutOfMemoryError ignored) {}
+        Image img=episodePreviews[ep];
+        int iy=Math.max(8,(scrH-210)/2);
+        if(img!=null) {
+            int saveX=g.getClipX(),saveY=g.getClipY(),saveW=g.getClipWidth(),saveH=g.getClipHeight();
+            g.setClip(8,iy,scrW-16,Math.min(110,scrH-16));
+            g.drawImage(img,scrW/2,iy,Graphics.TOP|Graphics.HCENTER);
+            g.setClip(saveX,saveY,saveW,saveH);
+        }
+        int w=scrW-20, y=iy+116;
+        g.setColor(0x101410); g.fillRect(10,y,w,64); g.setColor(0x9A7B38);g.drawRect(10,y,w-1,63);
+        Font f=Font.getFont(Font.FACE_SYSTEM,Font.STYLE_BOLD,Font.SIZE_SMALL);g.setFont(f);
+        String[] opts={mapMenuLabel(),Localization.tr("START MISSION")};
+        for(int i=0;i<2;i++) {
+            int row=y+9+i*24;
+            if(i==playCursor){g.setColor(0x3A2C14);g.fillRect(18,row-2,w-16,20);g.setColor(0xFFE066);g.drawRect(18,row-2,w-17,19);}
+            else g.setColor(0xC8C4B4);
+            g.drawString(fitText(opts[i],f,w-24),scrW/2,row,Graphics.TOP|Graphics.HCENTER);
+        }
+    }
+
+    private void drawDevOptions(Graphics g) {
+        g.setColor(0x101410);g.fillRect(0,0,scrW,scrH);
+        Font f=Font.getFont(Font.FACE_SYSTEM,Font.STYLE_BOLD,Font.SIZE_SMALL);g.setFont(f);
+        String on=Localization.tr("ON"), off=Localization.tr("OFF");
+        String[] labels={Localization.tr("ANGLE: ")+(devAngle?on:off),Localization.tr("STATUS: ")+(devStatus?on:off),
+            Localization.tr("TIMINGS: ")+(devTiming?on:off),Localization.tr("GEOMETRY: ")+(devGeometry?on:off),
+            Localization.tr("MODEL TIME: ")+(devModel?on:off)};
+        int row=Math.max(f.getHeight()+3,20), y=Math.max(4,(scrH-(labels.length+1)*row)/2);
+        g.setColor(0xFFCC44);g.drawString(Localization.tr("DEVELOPER OPTIONS"),scrW/2,y,Graphics.TOP|Graphics.HCENTER);y+=row;
+        for(int i=0;i<labels.length;i++){if(i==devCursor){g.setColor(0x3A2C14);g.fillRect(10,y-2,scrW-20,row);g.setColor(0xFFE066);}else g.setColor(0xC8C4B4);
+            g.drawString(fitText(labels[i],f,scrW-24),scrW/2,y,Graphics.TOP|Graphics.HCENTER);y+=row;}
     }
 
     private static String fitText(String text, Font font, int width) {
@@ -711,7 +764,7 @@ public final class ChasmCanvas extends Canvas implements Runnable {
         // 4. Draw top HUD message banner if active - flashing when SECTOR CLEAR (kill-all complete)
         Font smallFont = Font.getFont(Font.FACE_SYSTEM, Font.STYLE_BOLD, Font.SIZE_SMALL);
         g.setFont(smallFont);
-        // 4a. Developer overlay (coords / FPS / LIMBS) pushes the message banner down
+        // 4a. Developer overlay pushes the message banner down
         int topY = world.devMode ? drawDevBar(g, smallFont) : 0;
         if (world.hudMessageTimer > 0 && world.hudMessage != null) {
             boolean isSectorClear = world.hudMessage.indexOf("SECTOR CLEAR") >= 0;
@@ -836,38 +889,18 @@ public final class ChasmCanvas extends Canvas implements Runnable {
     }
 
     /**
-     * Developer-mode overlay across the top of the 3D view: player position, facing,
-     * FPS, dismembered-limb count and the shading mode. Returns the height used.
+     * Compact developer overlay; optional diagnostics are enabled in its menu.
      */
     private int drawDevBar(Graphics g, Font font) {
-        int fh = font.getHeight();
-        int h = fh * 6 + 4;
-        g.setColor(0x101410);
-        g.fillRect(0, 0, scrW, h);
-        g.setColor(0x9A7B38);
-        g.drawLine(0, h - 1, scrW, h - 1);
-        g.setFont(font);
-
-        int ang = world.playerBody.rotation % MathUtils.FULL_CIRCLE;
-        if (ang < 0) ang += MathUtils.FULL_CIRCLE;
-        int deg = (int) ((long) ang * 360L / MathUtils.FULL_CIRCLE);
-
-        g.setColor(0x7FE0FF);
-        g.drawString("X:" + (world.playerBody.x >> 16) + " Z:" + (world.playerBody.z >> 16)
-                + " A:" + deg, 3, 2, Graphics.TOP | Graphics.LEFT);
-        g.setColor(0x98B890);
-        g.drawString("FPS:" + fpsDisplay + " LIMBS:" + world.limbsSevered + " "
-                + SHADE_TAGS[world.polyRenderer.shadingMode & 3]
-                + (appliedFastProfile ? " FAST" : " FULL") + (PortalRenderer.flatSurfaces ? " SF" : ""),
-                3, 2 + fh, Graphics.TOP | Graphics.LEFT);
-        g.drawString("L:" + avgLogic + " R:" + avgRender + " B:" + avgBlit + " P:" + avgPaintWait + " ms",
-                3, 2 + fh * 2, Graphics.TOP | Graphics.LEFT);
-        g.drawString("LEAF:" + avgLeaves + " WALL:" + avgWalls + " MODEL:" + avgModels,
-                3, 2 + fh * 3, Graphics.TOP | Graphics.LEFT);
-        g.drawString("V:" + avgVertex + " G:" + avgGeometry + " E:" + avgEntities + " Q~:" + avgScan,
-                3, 2 + fh * 4, Graphics.TOP | Graphics.LEFT);
-        g.drawString("M~:" + (avgModelWork < 0 ? "-" : String.valueOf(avgModelWork)) + " ms",
-                3, 2 + fh * 5, Graphics.TOP | Graphics.LEFT);
+        int fh=font.getHeight(), rows=2+(devAngle?1:0)+(devStatus?1:0)+(devTiming?1:0)+(devGeometry?2:0)+(devModel?1:0);
+        int h=fh*rows+4; g.setColor(0x101410);g.fillRect(0,0,scrW,h);g.setColor(0x9A7B38);g.drawLine(0,h-1,scrW,h-1);g.setFont(font);
+        int y=2;g.setColor(0x7FE0FF);g.drawString("X:"+(world.playerBody.x>>16)+" Z:"+(world.playerBody.z>>16),3,y,Graphics.TOP|Graphics.LEFT);y+=fh;
+        g.setColor(0x98B890);g.drawString("FPS:"+fpsDisplay,3,y,Graphics.TOP|Graphics.LEFT);y+=fh;
+        if(devAngle){int a=world.playerBody.rotation%MathUtils.FULL_CIRCLE;if(a<0)a+=MathUtils.FULL_CIRCLE;g.drawString("A:"+(int)((long)a*360/MathUtils.FULL_CIRCLE),3,y,Graphics.TOP|Graphics.LEFT);y+=fh;}
+        if(devStatus){g.drawString("LIMBS:"+world.limbsSevered+" "+SHADE_TAGS[world.polyRenderer.shadingMode&3]+(appliedFastProfile?" FAST":" FULL")+(PortalRenderer.flatSurfaces?" SF":""),3,y,Graphics.TOP|Graphics.LEFT);y+=fh;}
+        if(devTiming){g.drawString("L:"+avgLogic+" R:"+avgRender+" B:"+avgBlit+" P:"+avgPaintWait+" ms",3,y,Graphics.TOP|Graphics.LEFT);y+=fh;}
+        if(devGeometry){g.drawString("LEAF:"+avgLeaves+" WALL:"+avgWalls+" MODEL:"+avgModels,3,y,Graphics.TOP|Graphics.LEFT);y+=fh;g.drawString("V:"+avgVertex+" G:"+avgGeometry+" E:"+avgEntities+" Q~:"+avgScan,3,y,Graphics.TOP|Graphics.LEFT);y+=fh;}
+        if(devModel){g.drawString("M~:"+(avgModelWork<0?"-":String.valueOf(avgModelWork))+" ms",3,y,Graphics.TOP|Graphics.LEFT);}
         return h;
     }
 
@@ -972,7 +1005,7 @@ public final class ChasmCanvas extends Canvas implements Runnable {
 
     private void drawPauseOverlay(Graphics g) {
         int boxW = scrW - 32;
-        int boxH = 32 + PAUSE_ITEMS * 19 + 8;
+        int boxH = 32 + (PAUSE_ITEMS + (world.devMode ? 1 : 0)) * 19 + 8;
         int boxX = 16;
         int boxY = (viewH - boxH) >> 1;
 
@@ -990,6 +1023,7 @@ public final class ChasmCanvas extends Canvas implements Runnable {
             Localization.tr(TextTable.get("PAUSE_RESUME", "RESUME MISSION")),
             Localization.tr(TextTable.get("PAUSE_OPTIONS", "OPTIONS")),
             Localization.tr(TextTable.get("PAUSE_DEVMODE_PREFIX", "DEV MODE: ")) + (world.devMode ? Localization.tr(TextTable.get("ON_OFF_ON", "ON")) : Localization.tr(TextTable.get("ON_OFF_OFF", "OFF"))),
+            Localization.tr("DEVELOPER OPTIONS"),
             Localization.tr(TextTable.get("PAUSE_SKIP", "SKIP TO NEXT LEVEL")),
             Localization.tr(TextTable.get("PAUSE_MAINMENU", "MAIN MENU")),
             Localization.tr(TextTable.get("PAUSE_QUIT", "QUIT TO PHONE"))
@@ -997,7 +1031,8 @@ public final class ChasmCanvas extends Canvas implements Runnable {
 
         int y = boxY + 32;
         for (int i = 0; i < opts.length; i++) {
-            if (i == pauseCursor) {
+            if (i == 3 && !world.devMode) continue;
+            if ((world.devMode ? i : (i > 3 ? i-1 : i)) == pauseCursor) {
                 g.setColor(0x3A2C14);
                 g.fillRect(boxX + 8, y - 2, boxW - 16, 18);
                 g.setColor(0xFFE066);
@@ -1126,7 +1161,7 @@ public final class ChasmCanvas extends Canvas implements Runnable {
         // short landscape screens.
         g.setColor(0x9A9A88);
         String[] tips = { "TIP: aim at the enemy and fire;", "sever arms & head for bonus kills.",
-            "Clear every enemy, then press *.", "Pause > DEV MODE: god mode, position,", "FPS and LIMBS shown at the top." };
+            "Clear every enemy, then press *.", "Pause > DEV MODE: god mode, position,", "FPS and coordinates shown at the top." };
         int tipY = y + 6, footerY = scrH - 24;
         for (int i = 0; i < tips.length && tipY + plain.getHeight() < footerY; i++, tipY += plain.getHeight() + 3)
             g.drawString(fitText(Localization.tr(tips[i]), plain, scrW - 28), 14, tipY, Graphics.TOP | Graphics.LEFT);
@@ -1190,19 +1225,34 @@ public final class ChasmCanvas extends Canvas implements Runnable {
 
         if (screenState == SCREEN_MAIN_MENU) {
             if (keyCode == KEY_NUM2 || action == UP) {
-                menuCursor = (menuCursor + 4) % 5;
+                menuCursor = (menuCursor + 3) % 4;
             } else if (keyCode == KEY_NUM8 || action == DOWN) {
-                menuCursor = (menuCursor + 1) % 5;
-            } else if (menuCursor == 1 && (keyCode == KEY_NUM4 || action == LEFT || keyCode == KEY_NUM6 || action == RIGHT)) {
-                int direction = (keyCode == KEY_NUM4 || action == LEFT) ? -1 : 1;
-                selectedStartLevel = (selectedStartLevel + direction + GameWorld.NUM_LEVELS) % GameWorld.NUM_LEVELS;
-                world.loadLevel(selectedStartLevel);
-                if (midlet != null) midlet.saveSettings();
+                menuCursor = (menuCursor + 1) % 4;
             } else if (keyCode == KEY_NUM5 || action == FIRE || keyCode == KEY_SOFT_LEFT1) {
                 handleMainMenuSelect();
             } else if (keyCode == KEY_SOFT_RIGHT1 || keyCode == KEY_SE_BACK) {
                 // Back does nothing on main menu
             }
+            return;
+        }
+
+        if (screenState == SCREEN_PLAY_MENU) {
+            if(keyCode==KEY_NUM2 || action==UP || keyCode==KEY_NUM8 || action==DOWN) playCursor=1-playCursor;
+            else if(playCursor==0 && (keyCode==KEY_NUM4 || action==LEFT || keyCode==KEY_NUM6 || action==RIGHT)) {
+                int direction=(keyCode==KEY_NUM4 || action==LEFT)?-1:1;
+                selectedStartLevel=(selectedStartLevel+direction+GameWorld.NUM_LEVELS)%GameWorld.NUM_LEVELS;
+                if(midlet!=null)midlet.saveSettings();
+            } else if(keyCode==KEY_NUM5 || action==FIRE || keyCode==KEY_SOFT_LEFT1) {
+                if(playCursor==1){world.resetInventory();world.loadLevel(selectedStartLevel);screenState=SCREEN_BRIEFING;if(sound!=null)sound.playMusic(musicTrackForLevel(selectedStartLevel));}
+            } else if(keyCode==KEY_NUM9 || keyCode==KEY_SOFT_RIGHT1 || keyCode==KEY_SE_BACK) screenState=SCREEN_MAIN_MENU;
+            return;
+        }
+        if (screenState == SCREEN_DEV_OPTIONS) {
+            if(keyCode==KEY_NUM2 || action==UP)devCursor=(devCursor+4)%5;
+            else if(keyCode==KEY_NUM8 || action==DOWN)devCursor=(devCursor+1)%5;
+            else if(keyCode==KEY_NUM5 || action==FIRE || keyCode==KEY_NUM4 || action==LEFT || keyCode==KEY_NUM6 || action==RIGHT || keyCode==KEY_SOFT_LEFT1){
+                switch(devCursor){case 0:devAngle=!devAngle;break;case 1:devStatus=!devStatus;break;case 2:devTiming=!devTiming;break;case 3:devGeometry=!devGeometry;break;case 4:devModel=!devModel;break;}
+            } else if(keyCode==KEY_NUM9 || keyCode==KEY_SOFT_RIGHT1 || keyCode==KEY_SE_BACK)screenState=SCREEN_PAUSED;
             return;
         }
 
@@ -1243,9 +1293,9 @@ public final class ChasmCanvas extends Canvas implements Runnable {
 
         if (screenState == SCREEN_PAUSED) {
             if (keyCode == KEY_NUM2 || action == UP) {
-                pauseCursor = (pauseCursor + PAUSE_ITEMS - 1) % PAUSE_ITEMS;
+                pauseCursor = (pauseCursor + PAUSE_ITEMS + (world.devMode ? 1 : 0) - 1) % (PAUSE_ITEMS + (world.devMode ? 1 : 0));
             } else if (keyCode == KEY_NUM8 || action == DOWN) {
-                pauseCursor = (pauseCursor + 1) % PAUSE_ITEMS;
+                pauseCursor = (pauseCursor + 1) % (PAUSE_ITEMS + (world.devMode ? 1 : 0));
             } else if (keyCode == KEY_NUM5 || action == FIRE || keyCode == KEY_SOFT_LEFT1) {
                 handlePauseSelect();
             } else if (keyCode == KEY_NUM9 || keyCode == KEY_SOFT_RIGHT1 || keyCode == KEY_SE_BACK) {
@@ -1316,26 +1366,11 @@ public final class ChasmCanvas extends Canvas implements Runnable {
     }
 
     private void handleMainMenuSelect() {
-        switch (menuCursor) {
-            case 0:
-                world.resetInventory();
-                world.loadLevel(selectedStartLevel);
-                screenState = SCREEN_BRIEFING;
-                if (sound != null) sound.playMusic(musicTrackForLevel(selectedStartLevel));
-                break;
-            case 1: // Change map with left/right (4/6).
-                break;
-            case 2:
-                optionsReturnScreen = SCREEN_MAIN_MENU;
-                optionsCursor = 0;
-                screenState = SCREEN_OPTIONS;
-                break;
-            case 3:
-                screenState = SCREEN_CONTROLS;
-                break;
-            case 4:
-                if (midlet != null) midlet.exitGame();
-                break;
+        switch(menuCursor){
+            case 0: playCursor=0;screenState=SCREEN_PLAY_MENU;break;
+            case 1: optionsReturnScreen=SCREEN_MAIN_MENU;optionsCursor=0;screenState=SCREEN_OPTIONS;break;
+            case 2: screenState=SCREEN_CONTROLS;break;
+            case 3: if(midlet!=null)midlet.exitGame();break;
         }
     }
 
@@ -1382,7 +1417,8 @@ public final class ChasmCanvas extends Canvas implements Runnable {
     }
 
     private void handlePauseSelect() {
-        switch (pauseCursor) {
+        int selection = !world.devMode && pauseCursor >= 3 ? pauseCursor+1 : pauseCursor;
+        switch (selection) {
             case 0:
                 screenState = SCREEN_PLAYING;
                 break;
@@ -1396,14 +1432,17 @@ public final class ChasmCanvas extends Canvas implements Runnable {
                 world.devMode = !world.devMode;
                 break;
             case 3:
+                devCursor=0;screenState=SCREEN_DEV_OPTIONS;
+                break;
+            case 4:
                 world.levelCompleted = true;
                 screenState = SCREEN_PLAYING;
                 break;
-            case 4:
+            case 5:
                 screenState = SCREEN_MAIN_MENU;
                 if (sound != null) sound.playMusic(0);
                 break;
-            case 5:
+            case 6:
                 if (midlet != null) midlet.exitGame();
                 break;
         }

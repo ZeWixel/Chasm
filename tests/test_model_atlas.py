@@ -30,14 +30,23 @@ for height in (255,256,257,258,799):
     tex=result[10:10+32*h]
     assert tex==bytes(src[10+(y*2)*64+x*2] for y in range(h) for x in range(32))
     tri=10+32*h
-    assert result[tri+20:tri+23]==bytes((0,15,31))
-    assert struct.unpack_from('>3H',result,tri+23)==(0,127,128)
+    assert result[tri+20:tri+23]==bytes((0,31,63))
+    assert struct.unpack_from('>3H',result,tri+23)==(0,255,256)
     subtri=tri+29+18+1+8
-    assert result[subtri+20:subtri+23]==bytes((0,15,31))
-    assert struct.unpack_from('>3H',result,subtri+23)==(0,127,128)
+    assert result[subtri+20:subtri+23]==bytes((0,31,63))
+    assert struct.unpack_from('>3H',result,subtri+23)==(0,255,256)
+
+
+# Covered 2x2 blocks do not become holes due to a transparent first sample;
+# entirely transparent blocks stay transparent. This prevents pale seams while
+# preserving deliberately empty texture space.
+src=bytearray(struct.pack('>H',1)+mesh(258)+bytes([0]))
+src[10:14]=bytes([0,42,0,0]);src[10+64:10+68]=bytes([42,0,0,0])
+r=reduce_pack(bytes(src))
+assert r[10]==42 and r[11]==0
 
 # Sizes of the original 64-wide archive-derived and authored atlases.
-heights=[912,799,360,376,851,934,757,989,912,1001,891,377,876,461,53,205,439,26,252,563,646,79,508,325,53,205,347,112,112,340,249,404,1019,66,53,75,128,1013,66,390,404,0,64,128,244,230]
+heights=[912,799,360,376,851,934,757,989,912,1001,891,377,876,461,53,205,439,26,252,563,646,79,508,325,53,205,347,112,112,340,249,404,1019,66,53,75,128,1013,66,390,404,0,64,215,244,230]
 pack=(root/'res/models.bin').read_bytes();assert reduce_pack(pack)==pack
 pos=2
 for i,old_h in enumerate(heights):

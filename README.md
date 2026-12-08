@@ -113,6 +113,10 @@ pixel-art sprites; blood uses the sector portal clipping window.
 
 ## Editable resources in the JAR
 
+The main menu's **PLAY** entry opens mission selection. Left/right selects a
+mission and the static preview switches by episode; select **START MISSION**
+to begin. The four previews are pre-rendered from this port's own levels using `tools/EpisodePreviewBake.java`.
+
 Weapon frames, muzzle flashes, blood, HUD and model atlases are directly loaded
 from editable PNG files. The JAR also contains editable mesh/animation JSON and
 campaign source JSON; binary models and levels are still compiled runtime data and
@@ -122,8 +126,8 @@ repacking instructions and the mesh JSON converter. Model PNG edits show in
 **TEXTURE** shading mode; colours above the 254-entry palette are quantized.
 Model atlases originally larger than 256 pixels on their longest side are
 halved in both dimensions (odd heights round up); atlases 256 pixels or smaller
-are unchanged. Their UVs and shared detached-limb textures are adjusted at
-asset-build time; the PNG and binary fallback use the same dimensions.
+are unchanged. Their UVs retain source precision and are scaled at texel
+sampling time, including detached limbs; the PNG and binary fallback use the same dimensions.
 Replacing images and reinstalling the JAR is supported, but phone memory and
 performance of this larger resource package have not been tested on a device.
 
@@ -283,13 +287,13 @@ still uses absolute paths (`ROOT_DIR = /home/user/Chasm`,
 Models are packed in a fixed order: 0–10 monsters, 11–16 weapons in hand, 17–26
 pickups, 27–29 red/green/gold keys, 30–35 props/projectiles, 36 cargo crate,
 37 Sarcophagus, 38 fan switch, 39 fan, 40 boss statue, 41 Phantom light disc
-42 Time Judge heart, 43 authored low-poly temperate tree, 44 original TABLE1,
+42 Time Judge heart, 43 original VASE.3O, 44 original TABLE1,
 and 45 original PALM.3O. Phantom switch/light and heart sidecar prop ids are
-41/42/43 and resolve to mesh ids 38/41/42 respectively; tree/table/palm props
-44/45/46 resolve to meshes 43/44/45. The medieval tree and its bark/foliage
-atlas are authored approximations, not original assets. The palm and its skin
+41/42/43 and resolve to mesh ids 38/41/42 respectively; vase/table/palm props
+44/45/46 resolve to meshes 43/44/45. Vases replace the authored trees in the
+medieval outdoor areas. The palm and its skin
 are extracted from `CSM.BIN`; four palms stand in the Egyptian M05 outdoor
-areas (M06–M08 have no sky cells in this campaign). Both trees use their
+areas (M06–M08 have no sky cells in this campaign). Vases and palms use their
 textures even in vertex-colour shading mode. The source palm is retained in
 `found-models/PALM.3O`; `tools/build_assets.py` reads it from the archive.
 Old `procs*.bin` files are not loaded or used by the custom maps.
@@ -359,7 +363,9 @@ new level loads. Collected keys are shown as coloured chips in the HUD.
 
 - **Bottom strip, two rows:** HP / armour / ammo with icons from the original `NSTAT.CEL` art (`WICONS.CEL` for the ammo icon), then the name of the weapon in hand and the enemies still alive. The rifle shows `INF` ammo. The strip is sized from the device font (`16 px icons + font height + 2`) so the second row is not clipped.
 - **MUSIC** and **SOUND FX** (pause menu, items 4 and 5): switch background music and sound effects on or off separately. Choices are saved. Turning SOUND FX off also skips the sound-effect work on each shot, which helps on slower phones.
-- **DEV MODE** (pause menu, third item): toggles god mode and a debug overlay across the top of the 3D view with the player's X/Z position, facing angle, FPS, dismembered-limb count (`LIMBS`) and the shading tag. FPS and LIMBS are shown only in this mode. The setting persists across levels.
+- **DEV MODE** (pause menu): enables god mode and a compact FPS/X/Z overlay.
+  An additional **DEVELOPER OPTIONS** pause entry appears while enabled; it
+  independently enables angle, status, timings, geometry counters and model timings.
 - Icons are editable PNGs in `res/open/graphics/hud`; the source asset compiler
   uses `res/hud_icons.bin` only as an intermediate to regenerate them.
 
@@ -424,7 +430,7 @@ The **OPTIONS** menu contains two independent controls (also available from Paus
 - **FLAT FLOORS: ON** replaces textured floors and ceilings with a representative
   lit colour. It works in either profile; walls and the sky remain textured.
 
-For profiling, turn on **DEV MODE** in the pause menu (it also enables god mode).
+For profiling, turn on **DEV MODE** in the pause menu (it also enables god mode), then enable the desired counters in **DEVELOPER OPTIONS**.
 While playing, the overlay updates about once per second with averages per sampled
 frame. `L` = game logic, `R` = complete 3D world/models/effects, `B` = viewport
 `drawRGB`, `P` = time waiting for the Canvas repaint (which includes painting),
