@@ -165,6 +165,19 @@ for name, slots in (('materials', (1,2,4,5)), ('egypt', (1,2,3)), ('medieval', (
     # Catch duplicated wall art even if copied under a new filename.
     wall_data = {(root/'res'/p.lstrip('/')).read_bytes() for p in walls}
     assert not any((root/'res'/p.lstrip('/')).read_bytes() in wall_data for p in floors), (name, 'wall art copied to flat')
+# PYR12 is the original blue frieze and hieroglyph panel in the reference.
+egypt_manifest = (root/'res/textures/custom/campaign/egypt.c3m').read_text()
+assert 'wall.4=/textures/custom/campaign/egypt4.bmp' in egypt_manifest
+import tempfile, zipfile
+from png_to_bmp4 import read_png, to_indexed_15, write_bmp4
+with tempfile.TemporaryDirectory() as directory, zipfile.ZipFile(root/'tex.zip') as z:
+    png = Path(directory)/'mural.png'; bmp = Path(directory)/'mural.bmp'
+    png.write_bytes(z.read('PYR12   .png'))
+    width,height,pixels = read_png(png)
+    colors,indices = to_indexed_15(pixels)
+    write_bmp4(str(bmp),width,height,colors,indices)
+    assert bmp.read_bytes() == (root/'res/textures/custom/campaign/egypt4.bmp').read_bytes(), 'mural differs from original PYR12'
+
 # Guard the future episode against inheriting MAP.01's wooden flats, and
 # keep the lava target separate from the mutable runtime animation frames.
 future = (root/'res/textures/custom/campaign/future.c3m').read_text()

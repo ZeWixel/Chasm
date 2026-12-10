@@ -13,6 +13,15 @@ public final class ReferenceMaterialsTest {
             byte[][] data=a.pixelData; a.pixelData=null;
             require(b.pixelData==data,"animation target objects not independent"); a.pixelData=data;
         }
+        CustomMaterialSet egypt=CustomMaterialSet.load("/textures/custom/campaign/egypt.c3m");
+        BMPLoader mural=BMPLoader.loadBMP("/textures/custom/campaign/egypt4.bmp");
+        Texture egyptWall=egypt.getWallTexture(4);
+        require(egyptWall.width==mural.width && egyptWall.height==mural.height, "Egyptian mural dimensions");
+        for(int x=0;x<mural.width;x++) for(int y=0;y<mural.height;y++) {
+            int b=egyptWall.pixelData[x>>1][y]&255;
+            int pix=(x&1)==0 ? b>>4 : b&15;
+            require(pix==(mural.indices[y*mural.width+x]&15),"Egyptian mural bitmap binding");
+        }
         GameWorld w=new GameWorld(); int aligned=0;
         for(int level=0;level<16;level++) {
             w.loadLevel(level);

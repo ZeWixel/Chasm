@@ -45,9 +45,9 @@ public final class SphinxTest {
         check(Arrays.equals(a,z),"dormant guardian visibly rendered"); w.monState[b]=GameWorld.MSTATE_DORMANT;
         check(hp(w,p)==360,"statue health");
         for(int i=0;i<7;i++) shoot(w);
-        check(hp(w,p)==192 && w.monState[b]==GameWorld.MSTATE_DORMANT,"early release or rifle miss");
+        check(hp(w,p)==185 && w.monState[b]==GameWorld.MSTATE_DORMANT,"early release or rifle miss");
         shoot(w);
-        check(hp(w,p)==168 && w.monState[b]!=GameWorld.MSTATE_DORMANT && w.isCrackedStatue(p),"guardian not released");
+        check(hp(w,p)==160 && w.monState[b]!=GameWorld.MSTATE_DORMANT && w.isCrackedStatue(p),"guardian not released");
         w.interactOrNextLevel(); check(!w.levelCompleted,"exited with boss alive");
         for(int i=0;i<50 && w.propActive[p] && !w.gameOver;i++) shoot(w);
         check(!w.gameOver,"player died during scripted rifle fight, mode="+behavior);
@@ -97,7 +97,7 @@ public final class SphinxTest {
             w.playerBody.x=c(side==0?15:19); w.playerBody.z=c(12);
             w.playerBody.rotation=MathUtils.QUARTER_CIRCLE*(side==0?1:3);
             for(int i=0;i<8;i++) shoot(w);
-            check(hp(w,p)==168 && w.monState[b]!=GameWorld.MSTATE_DORMANT, "statue cannot be shot from side "+side);
+            check(hp(w,p)==160 && w.monState[b]!=GameWorld.MSTATE_DORMANT, "statue cannot be shot from side "+side);
         }
     }
     static void weapons(int weapon) throws Exception {
@@ -111,7 +111,7 @@ public final class SphinxTest {
         GameWorld w=setup();int p=statue(w), m=0;
         w.monState[m]=GameWorld.MSTATE_IDLE; w.monX[m]=c(19);w.monZ[m]=c(12);w.monSector[m]=w.getSectorAtPoint(w.monX[m],w.monZ[m]);
         int enemyHP=w.monHP[m];
-        check(w.fireWeapon(),"fire");check(hp(w,p)==336 && w.monHP[m]==enemyHP,"near statue did not block monster behind it");
+        check(w.fireWeapon(),"fire");check(hp(w,p)==335 && w.monHP[m]==enemyHP,"near statue did not block monster behind it");
         w=setup(); p=statue(w); m=0;
         w.monState[m]=GameWorld.MSTATE_IDLE; w.monX[m]=c(16);w.monZ[m]=c(12);w.monSector[m]=w.getSectorAtPoint(w.monX[m],w.monZ[m]);
         enemyHP=w.monHP[m];check(w.fireWeapon(),"fire at near monster");

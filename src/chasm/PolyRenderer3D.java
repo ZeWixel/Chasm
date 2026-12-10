@@ -50,6 +50,7 @@ public final class PolyRenderer3D {
 
     private final Model3D[] models;
     private static final Model3D PLATFORM_MODEL = MovingPlatforms.model();
+    private static final Model3D TURRET_STAND_MODEL = TurretStand.model();
 
     // Reusable per-model vertex transformation buffers (max 256 vertices)
     private final int[] vx = new int[256];
@@ -318,10 +319,21 @@ public final class PolyRenderer3D {
                 if (model != null) {
                     int tint = world.monPainTimer[idx] > 0 ? 0x6A1408 : 0;
                     boolean wasTrans = transparentTexHoles;
+                    int previousShading = shadingMode;
                     transparentTexHoles = true; // PNG с alpha — в игре тоже прозрачность (0/255)
+                    if (mType == 3) {
+                        // Original turret head is shallow and sits on a separate,
+                        // fixed pedestal. Keep the reference atlas visible in all modes.
+                        shadingMode = SHADE_TEXTURE;
+                        renderWorldModel(TURRET_STAND_MODEL,
+                            world.monX[idx], floorHFixed, world.monZ[idx], 0,
+                            0, 0, 0, 0xff, 65536,
+                            cameraX, camWorldH, cameraZ, sinAngle, cosAngle,
+                            shadeFactor, 0, true, screenBuffer);
+                    }
                     renderWorldModel(
                         model,
-                        world.monX[idx], floorHFixed, world.monZ[idx],
+                        world.monX[idx], floorHFixed + (mType == 3 ? TurretStand.HEIGHT : 0), world.monZ[idx],
                         world.monAngle[idx],
                         world.monFrameA[idx], world.monFrameB[idx], world.monInterp[idx],
                         world.monPartMask[idx],
@@ -330,6 +342,7 @@ public final class PolyRenderer3D {
                         shadeFactor, tint, true, screenBuffer
                     );
                     transparentTexHoles = wasTrans;
+                    shadingMode = previousShading;
                     if (world.monPainTimer[idx] > 0) {
                         int rx = world.monX[idx] - cameraX;
                         int rz = world.monZ[idx] - cameraZ;

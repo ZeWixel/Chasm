@@ -230,8 +230,11 @@ public final class GameWorld {
     }
     public static final int[] WEAPON_COOLDOWN  = { 5, 11, 3, 9, 8, 14 };
     /** Grenader projectile damage; a player bolt with this damage explodes on impact. */
-    public static final int GRENADE_DAMAGE = 85;
-    public static final int[] WEAPON_DAMAGE    = { 24, 52, 18, 42, 48, GRENADE_DAMAGE };
+    public static final int GRENADE_DAMAGE = 100;
+    // CHASM.INF [ROCKETS] Pwr and [WEAPONS] RCount. Hitscan uses
+    // a single forgiving keypad-aimed ray: 4x16 shotgun pellets and 2x5
+    // Volcano bullets are aggregated rather than simulating spread.
+    public static final int[] WEAPON_DAMAGE    = { 25, 16 * 4, 5 * 2, 30, 40, GRENADE_DAMAGE };
     // Slot 0 is the rifle: unlimited, so it never consumes ammo.
     public static final int[] WEAPON_AMMO_COST = { 0, 2, 1, 1, 1, 2 };
     // Ammo added to each owned weapon by an ammo pack (BAG.3O), CHASM.INF DAm.
@@ -865,7 +868,7 @@ public final class GameWorld {
         blastFxZ[slot] = cz;
         blastFxLeft[slot] = BLAST_FX_LIFE;
     }
-    private void triggerGrenadeBlast(int cx, int cz) {
+    private void triggerGrenadeBlast(int cx, int cz, int directMon, int directProp) {
         SoundManager.playSfx(SoundManager.SFX_ROCKET);
         spawnBlastFx(cx, cz);
         for (int k = 0; k < 4; k++) spawnProjectile(false, PROJ_GIB, cx, 8 << 16, cz, nextRand() & 0xFFFF, 0);
@@ -875,7 +878,7 @@ public final class GameWorld {
             if (!isBarrel(q)) continue;
             int d = blastDistance(cx, cz, propX[q], propZ[q]);
             if (d >= BARREL_BLAST_RADIUS) continue;
-            propHP[q] -= blastDamage(d);
+            propHP[q] -= q == directProp ? GRENADE_DAMAGE : grenadeBlastDamage(d);
             if (propHP[q] <= 0) { propActive[q] = false; blastQueue[tail++] = q; }
         }
         while (head < tail) {
@@ -903,11 +906,19 @@ public final class GameWorld {
         for (int m = 0; m < monCount; m++) {
             if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
             int d = blastDistance(cx, cz, monX[m], monZ[m]);
-            if (d < BARREL_BLAST_RADIUS) { int dmg = blastDamage(d); if (dmg > 0) damageMonster(m, dmg); }
+            if (d < BARREL_BLAST_RADIUS) { int dmg = m == directMon ? GRENADE_DAMAGE : grenadeBlastDamage(d); if (dmg > 0) damageMonster(m, dmg); }
         }
-        damageBossPropsInBlast(cx, cz);
+        for (int p = 0; p < propCount; p++) if (isShootableProp(p) && !isBarrel(p)) {
+            int d = blastDistance(cx, cz, propX[p], propZ[p]);
+            if (d < BARREL_BLAST_RADIUS) damageShootableProp(p, p == directProp ? GRENADE_DAMAGE : grenadeBlastDamage(d));
+        }
         int pd = blastDistance(cx, cz, playerBody.x, playerBody.z);
-        if (pd < BARREL_BLAST_RADIUS) { blastFlashTimer = BLAST_FLASH_TICKS; int dmg = blastDamage(pd); if (dmg > 0) damagePlayer(dmg); }
+        if (pd < BARREL_BLAST_RADIUS) { blastFlashTimer = BLAST_FLASH_TICKS; int dmg = grenadeBlastDamage(pd); if (dmg > 0) damagePlayer(dmg); }
+    }
+    // Splash keeps this port's existing linear falloff; CHASM.INF supplies
+    // the 100-point projectile power, not this approximation of its radius.
+    private static int grenadeBlastDamage(int distance) {
+        return (GRENADE_DAMAGE * (BARREL_BLAST_RADIUS - distance) + (BARREL_BLAST_RADIUS >> 1)) / BARREL_BLAST_RADIUS;
     }
     private void updateBlastFx() {
         if (blastFlashTimer > 0) blastFlashTimer--;
@@ -1385,19 +1396,19 @@ public final class GameWorld {
         int mask = monPartMask[m];
 
         // Check Stage 1 Dismemberment: Sever Right Arm + Weapon at <= 72% HP
-        if (monType[m] != 12 && hp <= (maxHP * 72) / 100 && (mask & Model3D.MASK_RIGHT_HAND) != 0) {
+        if (monType[m] != 12 && monType[m] != 3 && hp <= (maxHP * 72) / 100 && (mask & Model3D.MASK_RIGHT_HAND) != 0) {
             dismemberMonsterPart(m, Model3D.SUBMODEL_RIGHT_HAND);
         }
 
         // Check Stage 2 Dismemberment: Sever Left Arm at <= 38% HP
-        if (monType[m] != 12 && hp <= (maxHP * 38) / 100 && (mask & Model3D.MASK_LEFT_HAND) != 0) {
+        if (monType[m] != 12 && monType[m] != 3 && hp <= (maxHP * 38) / 100 && (mask & Model3D.MASK_LEFT_HAND) != 0) {
             dismemberMonsterPart(m, Model3D.SUBMODEL_LEFT_HAND);
         }
 
         if (hp <= 0) {
             monHP[m] = 0;
             // Sever Head on overkill or BladeGun/Super Shotgun/Grenader finisher
-            if (monType[m] != 12 && (monPartMask[m] & Model3D.MASK_HEAD) != 0
+            if (monType[m] != 12 && monType[m] != 3 && (monPartMask[m] & Model3D.MASK_HEAD) != 0
                     && (damage >= 35 || curWeapon == 1 || curWeapon == 4 || curWeapon == 5)) {
                 dismemberMonsterPart(m, Model3D.SUBMODEL_HEAD);
             }
@@ -1856,7 +1867,7 @@ public final class GameWorld {
                 if (isGrenade) {
                     int cx = projX[i], cz = projZ[i];
                     projActive[i] = false;
-                    triggerGrenadeBlast(cx, cz);
+                    triggerGrenadeBlast(cx, cz, -1, -1);
                 } else {
                     projActive[i] = false;
                 }
@@ -1872,16 +1883,16 @@ public final class GameWorld {
 
             if (projFromPlayer[i]) {
                 if (isGrenade) {
-                    boolean hit = false;
+                    int directMon = -1, directProp = -1;
                     for (int m = 0; m < monCount; m++) {
                         if (monState[m] == MSTATE_INACTIVE || monState[m] == MSTATE_DEAD || monState[m] == MSTATE_DORMANT) continue;
-                        if (Math.abs(nx - monX[m]) < hitRadius && Math.abs(nz - monZ[m]) < hitRadius) { hit = true; break; }
+                        if (Math.abs(nx - monX[m]) < hitRadius && Math.abs(nz - monZ[m]) < hitRadius) { directMon = m; break; }
                     }
-                    if (!hit) for (int p = 0; p < propCount; p++) if (isShootableProp(p) && Math.abs(nx - propX[p]) < hitRadius && Math.abs(nz - propZ[p]) < hitRadius) { hit = true; break; }
-                    if (hit) {
+                    if (directMon < 0) for (int p = 0; p < propCount; p++) if (isShootableProp(p) && Math.abs(nx - propX[p]) < hitRadius && Math.abs(nz - propZ[p]) < hitRadius) { directProp = p; break; }
+                    if (directMon >= 0 || directProp >= 0) {
                         int cx = nx, cz = nz;
                         projActive[i] = false;
-                        triggerGrenadeBlast(cx, cz);
+                        triggerGrenadeBlast(cx, cz, directMon, directProp);
                         continue;
                     }
                 } else {

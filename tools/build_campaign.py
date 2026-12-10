@@ -254,7 +254,7 @@ def build_materials():
                                        + 'wall.47=/textures/custom/campaign/door.bmp\n')
     # Egyptian stone textures from the same shipped texture archive. Keep the
     # normal door/fence mappings and all renderer material IDs intact.
-    egypt_files = ['PYR1.png', 'PYR2.png', 'P_STON1.png', 'P_FAR1  .png']
+    egypt_files = ['PYR1.png', 'PYR2.png', 'P_STON1.png', 'P_FAR1  .png', 'PYR12   .png']
     with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
         for i, name in enumerate(egypt_files):
             with tempfile.NamedTemporaryFile(suffix='.png') as temp:
@@ -287,7 +287,7 @@ def build_materials():
         if line.startswith('wall.'):
             num=int(line.split('=')[0][5:])
             if 1 <= num <= 25:
-                egypt[i]='wall.%d=/textures/custom/campaign/egypt%d.bmp' % (num, num % 4)
+                egypt[i]='wall.%d=/textures/custom/campaign/egypt%d.bmp' % (num, 4 if num == 4 else num % 4)
         elif line.startswith('flat.'):
             num=int(line.split('=')[0][5:])
             if 1 <= num <= 6:
