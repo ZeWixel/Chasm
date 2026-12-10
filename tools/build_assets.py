@@ -891,7 +891,8 @@ def build_models_pack():
     # Keep small atlases intact; pack larger ones at half width and height.
     # Parent and limb UVs retain full precision; the renderer scales sampling.
     from model_atlas import reduce_pack
-    out = reduce_pack(out)
+    # First-person sprites need the full original weapon atlas detail.
+    out = reduce_pack(out, preserve_ids=range(11,17))
     models_path = os.path.join(RES_DIR, "models.bin")
     with open(models_path, "wb") as f:
         f.write(out)

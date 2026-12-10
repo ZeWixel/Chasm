@@ -4,6 +4,18 @@
 > Ресурсы пересобраны из `CSM.BIN` (`python3 tools/build_assets.py`), т.к. в `CSM.BIN` есть
 > `CHASM.INF` с настоящими `[3D_OBJECTS]`/`[WEAPONS]`.
 
+## Weapon sprite texture restoration
+
+- The earlier model-atlas reduction halved four weapon textures before the sprites
+  were baked; this was a visible, unnecessary quality loss. Restored all six
+  weapon atlases from the original CSM.BIN (64 pixels wide), preserved the other
+  models, and re-baked both sprite sizes. Texture and geometry resources remain
+  editable. The fast viewport still uses 120×144 sprites; this is a separate
+  display-resolution limitation, not texture atlas downsampling.
+- Full source dimensions and hashes are regression-tested; the build pipeline
+  now exempts the six weapon models from atlas reduction. The offline restore
+  helper documents the source and permits reproducible asset recovery.
+
 ## First-person weapon sprite animation
 
 - User has no feature phone at present and asked to pause optimisation, then replace

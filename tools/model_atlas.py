@@ -10,12 +10,12 @@ import struct
 HALF_WIDTH_FLAG = 0x8000
 
 
-def reduce_pack(data):
+def reduce_pack(data, preserve_ids=()):
     count, = struct.unpack_from('>H', data, 0)
     out = bytearray(data[:2])
     pos = 2
 
-    def mesh(pos):
+    def mesh(pos, preserve=False):
         vc, tc, fc, raw_h = struct.unpack_from('>HHHH', data, pos)
         pos += 8
         h = raw_h & 0x7fff
@@ -28,7 +28,7 @@ def reduce_pack(data):
         frames = data[pos:pos + 6 * vc * fc]; pos += 6 * vc * fc
         if len(triangles) != 29 * tc or len(frames) != 6 * vc * fc:
             raise ValueError('truncated mesh')
-        reduce = h > 256 and not already_half
+        reduce = h > 256 and not already_half and not preserve
         if reduce:
             new_h = (h + 1) // 2
             # Keep fully transparent blocks transparent. For partially covered
@@ -44,8 +44,8 @@ def reduce_pack(data):
         result=struct.pack('>HHHH',vc,tc,fc,raw_h)+tex+triangles+frames
         return pos, result, reduce
 
-    for _ in range(count):
-        pos, record, _ = mesh(pos)
+    for model_id in range(count):
+        pos, record, _ = mesh(pos, model_id in preserve_ids)
         out.extend(record)
         subcount=data[pos]; pos+=1; out.append(subcount)
         for _ in range(subcount):

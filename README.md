@@ -124,9 +124,9 @@ must be rebuilt after geometry edits. Existing wall/floor textures are 4-bit BMP
 and audio is WAV/MIDI. See `open/README.txt` inside the JAR for paths, limits,
 repacking instructions and the mesh JSON converter. Model PNG edits show in
 **TEXTURE** shading mode; colours above the 254-entry palette are quantized.
-Model atlases originally larger than 256 pixels on their longest side are
-halved in both dimensions (odd heights round up); atlases 256 pixels or smaller
-are unchanged. Their UVs retain source precision and are scaled at texel
+Non-weapon model atlases originally taller than 256 pixels are halved in
+both dimensions (odd heights round up); weapon atlases retain their original
+64-pixel width and full height, as do smaller atlases. Their UVs retain source precision and are scaled at texel
 sampling time, including detached limbs; the PNG and binary fallback use the same dimensions.
 Replacing images and reinstalling the JAR is supported, but phone memory and
 performance of this larger resource package have not been tested on a device.
@@ -373,8 +373,8 @@ new level loads. Collected keys are shown as coloured chips in the HUD.
 
 All six weapons in hand use pre-rendered, transparent sprites at both internal
 resolutions (240×288 and 120×144); world pickups and enemies remain 3D. The
-sprites are baked from the existing weapon models and shot animation in textured
-mode, so their appearance is independent of the model shading setting. Walking bob
+sprites are baked from the original full-resolution weapon atlases and existing
+weapon models and shot animation in textured mode, so their appearance is independent of the model shading setting. Walking bob
 and muzzle-flash frames are retained. After firing, the existing cooldown drives
 shot/recoil frames and a short visual lowering/return for reload recovery. There is
 no separate magazine, reload button or reload sound: ammunition, firing rate and

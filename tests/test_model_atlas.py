@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Large model textures are halved once; small textures remain untouched."""
 import struct
+import hashlib
 from pathlib import Path
 import sys
 root=Path(__file__).resolve().parents[1]
@@ -21,6 +22,7 @@ for height in (255,256,257,258,799):
     parent=mesh(height);sub=mesh(0,True)
     src=struct.pack('>H',1)+parent+bytes([1])+sub
     result=reduce_pack(src)
+    assert reduce_pack(src, preserve_ids=(0,))==src
     assert reduce_pack(result)==result
     if height<=256:
         assert result==src
@@ -47,12 +49,22 @@ assert r[10]==42 and r[11]==0
 
 # Sizes of the original 64-wide archive-derived and authored atlases.
 heights=[912,799,360,376,851,934,757,989,912,1001,891,377,876,461,53,205,439,26,252,563,646,79,508,325,53,205,347,112,112,340,249,404,1019,66,53,75,128,1013,66,390,404,0,64,215,244,230]
-pack=(root/'res/models.bin').read_bytes();assert reduce_pack(pack)==pack
+pack=(root/'res/models.bin').read_bytes();assert reduce_pack(pack, preserve_ids=range(11,17))==pack
+weapon_hashes = (
+    '770c73e155ea8db67c50d44cfddfe653a1394caa0cee28eb041c85f632fb4fe5',
+    '498441cb15b59fac881106d19a33f49b0b86dd00bf1988ddbfb67e3a570cb3d1',
+    'bdd8b174eb04a63214ac53c38770a671c62347636570905fbdfd6bdedafcc498',
+    'd42bf6f91c34d25db710af2bc360ab6d7a7a302db7156be82d3b77cd3a7194a3',
+    '770b55ef5dc5538ea446b322486404940fcabd12100ce1e5dc74d44b0f47643e',
+    '6629df775837df9b69ee48b92b5173eb992a8b519c359b20cd007edfc0baba40',
+)
 pos=2
 for i,old_h in enumerate(heights):
     vc,tc,fc,raw_h=struct.unpack_from('>4H',pack,pos);pos+=8
     width=32 if raw_h&0x8000 else 64;h=raw_h&0x7fff
-    assert (width,h)==((32,(old_h+1)//2) if old_h>256 else (64,old_h)),(i,width,h,old_h)
+    assert (width,h)==((32,(old_h+1)//2) if old_h>256 and not 11<=i<=16 else (64,old_h)),(i,width,h,old_h)
+    if 11 <= i <= 16:
+        assert hashlib.sha256(pack[pos:pos+width*h]).hexdigest()==weapon_hashes[i-11], ('original weapon atlas changed',i)
     if h:
         png=root/'res/open/textures/models'/('model_%02d.png'%i)
         w,ph,_=read_png(str(png));assert (w,ph)==(width,h),(i,w,ph,width,h)
