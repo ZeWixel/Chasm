@@ -621,14 +621,15 @@ def compile_level(index, level):
         elif theme == 'future':
             floor_tex = (1,4,5)[(i+index) % 3]
         else:
-            # The original MAP.01 flat atlas also contains vertical wood and
-            # brick images (slots 3 and 6), so do not use them as floor art.
-            floor_tex = (1,2,4,5)[(i+index) % 4]
+            # MAP.01's slot 1 is a dark industrial tread and slot 2 is
+            # rough paved ground. Never assign its wood (4) or sand (5) to
+            # industrial rooms or courtyards based on arbitrary sector IDs.
+            floor_tex = 2 if sky else 1
         # All treads in a flight share the same material/light, so the visible
         # bands are actual changes in height, not unrelated texture patches.
         macro = ((x0+x1)//(2*SUBDIVISIONS), (y0+y1)//(2*SUBDIVISIONS)) if kind in door_types else (x0//SUBDIVISIONS, y0//SUBDIVISIONS)
-        if macro in stairs and theme not in ('egypt', 'medieval'):
-            choices = (1,4,5) if theme == 'future' else (1,2,4,5)
+        if macro in stairs and theme == 'future':
+            choices = (1,4,5)
             floor_tex = choices[(macro[0]+macro[1]+index) % len(choices)]
         light = (12 + ((macro[0]+macro[1]+index) % 3) if macro in stairs else 12 + (i%3)) << 4
         ceiling_tex = 51 if sky else 5 if theme == 'medieval' and region in (20,21) else 2
