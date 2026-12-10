@@ -4,6 +4,16 @@
 > Ресурсы пересобраны из `CSM.BIN` (`python3 tools/build_assets.py`), т.к. в `CSM.BIN` есть
 > `CHASM.INF` с настоящими `[3D_OBJECTS]`/`[WEAPONS]`.
 
+## Remove unused first-person weapon assets from the JAR
+
+- Keep weapon PNG frames intact; strip first-person model slots 11–16 and their
+  PNG atlases from the runtime pack and editable JSON during staging, preserving
+  all other model IDs and world weapon pickups. The full-resolution sources stay
+  in the repository solely for offline sprite regeneration; the baker loads
+  those source assets rather than the stripped runtime archive.
+- Verify stripped records, JSON round trip, non-weapon byte identity, packaged
+  sprite bytes and separate runtime/offline rendering in regression tests.
+
 ## Weapon sprite texture restoration
 
 - The earlier model-atlas reduction halved four weapon textures before the sprites

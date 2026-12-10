@@ -32,7 +32,13 @@ public final class WeaponSpritesTest {
     }
 
     public static void main(String[] args) throws Exception {
+        boolean source = args.length>0 && args[0].equals("source");
         GameWorld world = new GameWorld();
+        for(int i=11;i<=16;i++) {
+            Model3D model=world.polyRenderer.getModel(i);
+            if(model==null || (source ? model.vCount==0 || model.texData==null : model.vCount!=0 || model.texData!=null))
+                throw new AssertionError("wrong weapon model resources for " + (source?"offline source":"packaged game") + " id="+i);
+        }
         WeaponSprites sprites = new WeaponSprites();
         int cases = 0, distinctAnimations = 0;
         int[] backgrounds = { 0x87654321, 0x11223344 };
@@ -66,7 +72,7 @@ public final class WeaponSpritesTest {
                     }
                     // Idle and first firing frame have no reload dip: compare their
                     // visible pixels against the original textured 3D renderer.
-                    if (frame <= 1) {
+                    if (source && frame <= 1) {
                         Model3D model = world.polyRenderer.getModel(GameWorld.WEAPON_MODEL_IDS[slot]);
                         int[] original = new int[zero.length];
                         world.polyRenderer.renderViewWeapon(model, frame == 0 ? 0 : 1, frame == 0 ? 0 : 2,
@@ -112,7 +118,7 @@ public final class WeaponSpritesTest {
         int[] switchedIdle = new int[shot.length];
         world.render3DView(switchedIdle);
         if (!Arrays.equals(switched, switchedIdle)) throw new AssertionError("old weapon animation leaked after switch");
-        System.out.println("Weapon sprites: " + cases + " transparent/clipped compositions; " + distinctAnimations + " animated weapon/resolution pairs; source renders match");
+        System.out.println("Weapon sprites: " + cases + " transparent/clipped compositions; " + distinctAnimations + " animated weapon/resolution pairs; " + (source?"source renders match":"runtime pack has no weapon models"));
     }
 
     private static int[] newFilled(int length, int color) {

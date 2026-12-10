@@ -37,6 +37,12 @@ for t in EncounterPlacementTest SoundPromptTest LanguageDifficultyTest MenuNavig
         status=1
     fi
 done
+# Run the sprite/source comparison separately with source assets preceding the
+# JAR; the normal run above verifies the stripped, actual runtime pack.
+echo "=== WeaponSpritesTest (offline source) ==="
+if ! "${JDK_HOME}/bin/java" -cp "${OUT_DIR}:res:releases/ChasmTheRift.jar:${BOOT_CP}" chasm.WeaponSpritesTest source; then
+    status=1
+fi
 if [ "${status}" -ne 0 ]; then
     echo "=== TESTS FAILED ==="
     exit "${status}"

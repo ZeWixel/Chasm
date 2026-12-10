@@ -119,7 +119,10 @@ to begin. The four previews are pre-rendered from this port's own levels using `
 
 Weapon frames, muzzle flashes, blood, HUD and model atlases are directly loaded
 from editable PNG files. The JAR also contains editable mesh/animation JSON and
-campaign source JSON; binary models and levels are still compiled runtime data and
+campaign source JSON; first-person weapon meshes and their atlases are excluded
+from the shipped JAR (IDs 11–16 are empty placeholders). The source repository
+retains those inputs solely for offline sprite regeneration. Binary models and
+levels are still compiled runtime data and
 must be rebuilt after geometry edits. Existing wall/floor textures are 4-bit BMP,
 and audio is WAV/MIDI. See `open/README.txt` inside the JAR for paths, limits,
 repacking instructions and the mesh JSON converter. Model PNG edits show in
@@ -388,7 +391,8 @@ after restarting the game.
 To regenerate after editing weapon models/animation or `WEAPON_COOLDOWN`, install
 Pillow for Python and run `tools/bake_weapon_sprites.sh /path/to/python`, then
 `./build.sh`. The bake uses the offline `PolyRenderer3D.renderViewWeapon` method;
-the in-game first-person path no longer invokes it. Phone appearance, memory use
+the in-game first-person path no longer invokes it. The bake uses source `res/`
+models and textures, not the stripped runtime JAR. Phone appearance, memory use
 and performance have not yet been verified on an actual device.
 
 ## Polygonal 3D render modes

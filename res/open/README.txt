@@ -18,8 +18,10 @@ open/graphics/effects/ blood.png, flash.png, energy.png, transparent PNGs.
 open/graphics/hud/     hp, armor, ammo (16x16 PNG).
 open/graphics/ui/      logo, menu tile and HUD strip (sizes in the names).
 briefing/              Portrait PNGs from screenshots; see SOURCES.txt.
-open/textures/models/  Editable PNG texture atlases for monsters, weapons,
+open/textures/models/  Editable PNG texture atlases for monsters, world
                        pickups and props. model_NN corresponds to model id NN.
+                       First-person weapon models and atlases are not in the
+                       game; only their baked weapon_sprites PNGs are shipped.
                        Keep the PNG's dimensions: atlases originally taller
                        than 256 pixels are 32-wide and half as tall; smaller
                        atlases remain 64-wide and unchanged. Transparent
@@ -43,8 +45,10 @@ open/palette.txt       RGB values of the legacy 256-colour fallback palette;
                        rebuild the binary after editing with:
                          python3 open/tools/palette_txt.py import open/palette.txt pal.bin
                        PNGs have their own colours and are unaffected.
-open/models/models.json  Editable full 3D mesh, animation frames, UVs and
-                       detached submodels, indexed by id. models.bin is the
+open/models/models.json  Editable runtime 3D mesh, animation frames, UVs and
+                       detached submodels, indexed by id. IDs 11..16 are empty
+                       placeholders for unshipped first-person weapon meshes.
+                       models.bin is the
                        runtime-compiled model pack; editing JSON alone does not
                        affect the game. To rebuild it after unpacking the JAR:
                          python3 open/tools/models_json.py import open/models/models.json models.bin

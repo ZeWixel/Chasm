@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """Check the packaged campaign dependency closure and compact weapon frame set."""
+import json
+import subprocess
+import tempfile
 import posixpath
 import struct
 import zipfile
@@ -42,6 +45,35 @@ with zipfile.ZipFile(jar) as z:
     assert len({z.read('episodes/episode%d.png' % n) for n in range(1,5)}) == 4
     assert 'chasm/ViewportScaler.class' not in names
     assert b'javax/microedition/lcdui/game/GameCanvas' not in z.read('chasm/ChasmCanvas.class')
+    # Runtime records 11..16 are empty, but later IDs and all world models
+    # remain byte-for-byte unchanged. JSON must not hide a second copy.
+    def records(data):
+        n=struct.unpack_from('>H',data)[0]; pos=2; result=[]
+        def mesh_end(p):
+            vc,tc,fc,h=struct.unpack_from('>HHHH',data,p)
+            width=32 if h&0x8000 else 64
+            return p+8+width*(h&0x7fff)+29*tc+6*vc*fc
+        for i in range(n):
+            start=pos;pos=mesh_end(pos);subs=data[pos];pos+=1
+            for _ in range(subs):pos=mesh_end(pos)
+            result.append(data[start:pos])
+        assert pos==len(data)
+        return result
+    source=records((root/'res/models.bin').read_bytes())
+    runtime=records(z.read('models.bin'))
+    assert len(source)==len(runtime)
+    assert all(runtime[i]==bytes(9) for i in range(11,17))
+    assert all(runtime[i]==source[i] for i in range(len(source)) if i not in range(11,17))
+    for i in range(11,17):
+        assert 'open/textures/models/model_%02d.png' % i not in names
+    doc=json.loads(z.read('open/models/models.json'))
+    for i in range(11,17):
+        m=doc['models'][i]
+        assert m['vertex_count']==0 and not m['frames'] and not m['triangles'] and not m['fallback_indices_base64'] and not m['submodels']
+    with tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp);(path/'models.json').write_bytes(z.read('open/models/models.json'))
+        subprocess.run(['python3', str(root/'res/open/tools/models_json.py'), 'import', str(path/'models.json'),str(path/'models.bin')],check=True)
+        assert (path/'models.bin').read_bytes()==z.read('models.bin')
     durations = [5, 11, 3, 9, 8, 14]
     expected = set()
     for size in range(2):
@@ -52,6 +84,7 @@ with zipfile.ZipFile(jar) as z:
                 for flash in range(2): expected.add('weapon_sprites/%d/%d_%d_%d.png' % (size,slot,frame,flash))
     actual = {n for n in names if n.startswith('weapon_sprites/') and n.endswith('.png')}
     assert len(expected) == 132 and actual == expected, (actual - expected, expected - actual)
+    assert all(z.read(n)==(root/'res'/n).read_bytes() for n in expected), 'packaged sprites differ from source'
     lines = z.read('weapon_sprites/offsets.txt').decode('ascii').splitlines()
     offsets = set()
     for line in lines:
