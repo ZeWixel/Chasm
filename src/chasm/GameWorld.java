@@ -1022,9 +1022,10 @@ public final class GameWorld {
         int wBobX = (MathUtils.fastCos(walkBobPhase) * 6) >> 16;
         int wBobY = Math.abs((MathUtils.fastSin(walkBobPhase) * 5) >> 16);
         boolean animatingThisWeapon = weaponAnimationSlot == curWeapon;
+        int weaponLight = curSecData != null ? curSecData.getLightLevel() : 8;
         weaponSprites.draw(curWeapon, WEAPON_COOLDOWN[curWeapon],
                 animatingThisWeapon ? weaponAnimTick : 0,
-                animatingThisWeapon && muzzleFlashTimer > 0,
+                weaponLight,
                 wBobX, wBobY, PortalRenderer.screenBuffer);
         if (animatingThisWeapon && muzzleFlashTimer > 0)
             ImpactSprites.muzzle(curWeapon, wBobX, wBobY, PortalRenderer.screenBuffer);

@@ -15,9 +15,9 @@ public final class CanvasDisplayTest {
         PortalRenderer.setFastResolution(fast);
         int bw=PortalRenderer.VIEWPORT_WIDTH, bh=PortalRenderer.VIEWPORT_HEIGHT;
         WeaponSprites sprites=new WeaponSprites();
-        int[] original=new int[bw*bh]; sprites.draw(0,5,0,false,0,0,original);
+        int[] original=new int[bw*bh]; sprites.draw(0,5,0,8,0,0,original);
         PortalRenderer.setViewport(w,h,fast);
-        int[] actual=new int[w*h]; sprites.draw(0,5,0,false,0,0,actual);
+        int[] actual=new int[w*h]; sprites.draw(0,5,0,8,0,0,actual);
         int dx=(w-bw)/2, dy=h-bh, visible=0;
         for(int y=0;y<h;y++) for(int x=0;x<w;x++) {
             int sx=x-dx, sy=y-dy;
@@ -27,7 +27,7 @@ public final class CanvasDisplayTest {
         }
         check(visible>10,"weapon invisible at " + w + "x" + h);
         for (int slot=0;slot<6;slot++) {
-            int[] weapon=new int[w*h]; sprites.draw(slot,GameWorld.WEAPON_COOLDOWN[slot],0,false,0,0,weapon);
+            int[] weapon=new int[w*h]; sprites.draw(slot,GameWorld.WEAPON_COOLDOWN[slot],0,8,0,0,weapon);
             int count=0;for(int v:weapon)if(v!=0)count++;
             check(count>10,"weapon " + slot + " invisible at " + w + "x" + h);
             int[] muzzle=new int[w*h]; ImpactSprites.muzzle(slot,0,0,muzzle);

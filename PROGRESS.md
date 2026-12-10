@@ -31,7 +31,7 @@
 - User has no feature phone at present and asked to pause optimisation, then replace
   first-person weapon models with pre-rendered shot/reload animation.
 - Baked all six weapons from their existing textured 3D meshes and animation at both
-  240×288 and 120×144, including flash/no-flash and every existing cooldown tick.
+  240×288 and 120×144 for every existing cooldown tick.
   Offline projection preserves original RGB/alpha; only the first-person path changes.
   `WeaponSprites` loads a single indexed frame on demand and clips its transparent
   pixels into the world buffer. World pickups and monsters remain 3D.
@@ -375,3 +375,5 @@ unzip -l releases/ChasmTheRift.jar | grep -E "level|models.bin|open/"
 - Кастом-стены 32px — вернуть `scaleBmpHeight32To64` из `6951998`.
 - Полный порт: добыть retail `MAP.02-04,07-16` + `FLOORS` (отсутствуют в CSM.BIN/EDITDAT.zip), доделать `shoot`/`light`/`playani`/`waitout`/`death`, CEL→BMP4 с альфой для заборов, звуки `LEVEL*/SOUND/*.WAV`.
 
+
+- Sector lighting is baked from authored `lights` in `tools/campaign/levels.json`: daylight, lava glow, door lamps and room lights create contrast. Weapon sprites use the same palette exposure curve, so they darken in dark sectors and brighten under muzzle flash.

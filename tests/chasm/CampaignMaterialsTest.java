@@ -18,8 +18,16 @@ public final class CampaignMaterialsTest {
             w.loadLevel(level);
             String material = level < 4 ? "materials" : level < 8 ? "egypt" : level < 12 ? "medieval" : "future";
             CustomMaterialSet set = CustomMaterialSet.load("/textures/custom/campaign/" + material + ".c3m");
+            int minLight = 16, maxLight = 0;
             for (int i=0; i<w.sectors.length; i++) {
                 SectorData s = w.sectors[i];
+                int light = s.getLightLevel();
+                if (light < minLight) minLight = light;
+                if (light > maxLight) maxLight = light;
+                int fs = s.ceilingTextureId & 255;
+                int cs = s.floorTextureId & 255;
+                if (cs == 51) require(light >= 12, "sky sector too dark level " + (level+1));
+                if (fs == 39) require(light >= 12, "lava sector too dark level " + (level+1));
                 // Legacy renderer field names are inverted: ceilingTexture is the physical floor.
                 int floorSlot = s.ceilingTextureId & 255;
                 int ceilingSlot = s.floorTextureId & 255;
@@ -32,6 +40,7 @@ public final class CampaignMaterialsTest {
                 if (ceilingSlot == 51) require(s.floorTexture == null, "sky ceiling has a texture");
                 else require((ceilingSlot == 2 || (level>=8 && level<12 && ceilingSlot==5)) && s.floorTexture != null && Arrays.equals(s.floorTexture.pixelData, set.getFlatTexture(ceilingSlot).pixelData), "incorrect ceiling binding");
             }
+            require(maxLight - minLight >= 3, "sector lighting has no contrast level " + (level+1));
             if (level == 0) {
                 floor(w,3,14,2); // exterior near the starting position
                 floor(w,3,6,1);  // roofed industrial room

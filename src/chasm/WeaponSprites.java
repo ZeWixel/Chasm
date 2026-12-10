@@ -6,10 +6,10 @@ import javax.microedition.lcdui.Image;
 /** Editable transparent PNG weapon frames with a small text offset table. */
 public final class WeaponSprites {
     private static final int FRAMES = 32;
-    private static final int ENTRIES = 2 * 6 * FRAMES * 2;
+    private static final int ENTRIES = 2 * 6 * FRAMES;
     private final int[] offsetsX = new int[ENTRIES], offsetsY = new int[ENTRIES];
     private boolean offsetsLoaded;
-    private int cachedSlot = -1, cachedFrame = -1, cachedFlash = -1, cachedSize = -1;
+    private int cachedSlot = -1, cachedFrame = -1, cachedSize = -1;
     private int x, y, width, height;
     private int[] pixels;
 
@@ -22,13 +22,13 @@ public final class WeaponSprites {
         int sampled = ((phase - 1) / 2) * 2 + 1;
         return duration % 2 == 0 && sampled == duration - 1 ? duration : sampled;
     }
-    private static int key(int size, int slot, int frame, int flash) {
-        return (((size * 6 + slot) * FRAMES + frame) * 2 + flash);
+    private static int key(int size, int slot, int frame) {
+        return ((size * 6 + slot) * FRAMES + frame);
     }
     private void parseOffsetLine(String line) {
         line = line.trim();
         if (line.length() == 0 || line.charAt(0) == '#') return;
-        int[] vals = new int[6]; int pos = 0;
+        int[] vals = new int[5]; int pos = 0;
         try {
             for (int i = 0; i < vals.length; i++) {
                 while (pos < line.length() && line.charAt(pos) == ' ') pos++;
@@ -36,10 +36,10 @@ public final class WeaponSprites {
                 while (pos < line.length() && line.charAt(pos) != ' ') pos++;
                 vals[i] = Integer.parseInt(line.substring(start, pos));
             }
-            if (vals[0] < 0 || vals[0] > 1 || vals[1] < 0 || vals[1] >= 6 || vals[2] < 0 || vals[2] >= FRAMES || vals[3] < 0 || vals[3] > 1
-                    || vals[4] < -512 || vals[4] > 512 || vals[5] < -512 || vals[5] > 512) return;
-            int k = key(vals[0], vals[1], vals[2], vals[3]);
-            offsetsX[k] = vals[4]; offsetsY[k] = vals[5];
+            if (vals[0] < 0 || vals[0] > 1 || vals[1] < 0 || vals[1] >= 6 || vals[2] < 0 || vals[2] >= FRAMES
+                    || vals[3] < -512 || vals[3] > 512 || vals[4] < -512 || vals[4] > 512) return;
+            int k = key(vals[0], vals[1], vals[2]);
+            offsetsX[k] = vals[3]; offsetsY[k] = vals[4];
         } catch (Exception ignored) {}
     }
     private void loadOffsets() {
@@ -59,16 +59,16 @@ public final class WeaponSprites {
         } catch (Exception ignored) {
         } finally { if (in != null) try { in.close(); } catch (Exception ignored) {} }
     }
-    private boolean load(int size, int slot, int frame, int flash) {
-        if (size == cachedSize && slot == cachedSlot && frame == cachedFrame && flash == cachedFlash) return pixels != null;
-        cachedSize = size; cachedSlot = slot; cachedFrame = frame; cachedFlash = flash;
+    private boolean load(int size, int slot, int frame) {
+        if (size == cachedSize && slot == cachedSlot && frame == cachedFrame) return pixels != null;
+        cachedSize = size; cachedSlot = slot; cachedFrame = frame;
         pixels = null;
         if (frame < 0 || frame >= FRAMES) return false;
-        loadOffsets(); int k = key(size, slot, frame, flash);
+        loadOffsets(); int k = key(size, slot, frame);
         if (offsetsX[k] == Integer.MIN_VALUE) return false;
         InputStream in = null;
         try {
-            in = WeaponSprites.class.getResourceAsStream("/weapon_sprites/" + size + "/" + slot + "_" + frame + "_" + flash + ".png");
+            in = WeaponSprites.class.getResourceAsStream("/weapon_sprites/" + size + "/" + slot + "_" + frame + ".png");
             if (in == null) return false;
             Image image = Image.createImage(in);
             int w = image.getWidth(), h = image.getHeight();
@@ -94,10 +94,10 @@ public final class WeaponSprites {
         int b = ((src & 255) * a + (dst & 255) * inv + 127) / 255;
         return 0xff000000 | r << 16 | g << 8 | b;
     }
-    void draw(int slot, int duration, int animTick, boolean flash, int bobX, int bobY, int[] target) {
+    void draw(int slot, int duration, int animTick, int lightLevel, int bobX, int bobY, int[] target) {
         if (slot < 0 || slot >= 6 || target == null) return;
         int size = PortalRenderer.fastSpriteResolution ? 1 : 0;
-        if (!load(size, slot, frameFor(duration, animTick), flash ? 1 : 0)) return;
+        if (!load(size, slot, frameFor(duration, animTick))) return;
         int viewW = PortalRenderer.VIEWPORT_WIDTH, viewH = PortalRenderer.VIEWPORT_HEIGHT;
         if (target.length < viewW * viewH) return;
         // Sprites are baked at fixed dimensions: anchor them to the centre
@@ -110,7 +110,7 @@ public final class WeaponSprites {
         int endY = top + height > viewH ? viewH - top : height;
         for (int py = startY; py < endY; py++) {
             int src = py * width + startX, dst = (top + py) * viewW + left + startX;
-            for (int px = startX; px < endX; px++, src++, dst++) target[dst] = blend(pixels[src], target[dst]);
+            for (int px = startX; px < endX; px++, src++, dst++) target[dst] = blend(Texture.shadeArgb(pixels[src], lightLevel), target[dst]);
         }
     }
 }

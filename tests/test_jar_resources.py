@@ -81,20 +81,20 @@ with zipfile.ZipFile(jar) as z:
             frames = list(range(1, duration + 1, 2))
             if duration % 2 == 0: frames[-1] = duration
             for frame in [0] + frames:
-                for flash in range(2): expected.add('weapon_sprites/%d/%d_%d_%d.png' % (size,slot,frame,flash))
+                expected.add('weapon_sprites/%d/%d_%d.png' % (size,slot,frame))
     actual = {n for n in names if n.startswith('weapon_sprites/') and n.endswith('.png')}
-    assert len(expected) == 132 and actual == expected, (actual - expected, expected - actual)
+    assert len(expected) == 66 and actual == expected, (actual - expected, expected - actual)
     assert all(z.read(n)==(root/'res'/n).read_bytes() for n in expected), 'packaged sprites differ from source'
     lines = z.read('weapon_sprites/offsets.txt').decode('ascii').splitlines()
     offsets = set()
     for line in lines:
         if not line.strip() or line.startswith('#'): continue
-        size,slot,frame,flash,x,y = map(int,line.split())
-        name = 'weapon_sprites/%d/%d_%d_%d.png' % (size,slot,frame,flash)
+        size,slot,frame,x,y = map(int,line.split())
+        name = 'weapon_sprites/%d/%d_%d.png' % (size,slot,frame)
         assert name not in offsets
         offsets.add(name)
     assert offsets == expected
     size = jar.stat().st_size
     jad = (root / 'releases/ChasmTheRift.jad').read_text()
     assert 'MIDlet-Jar-Size: %d\n' % size in jad
-print('JAR: 16 campaign dependency closures, 132 weapon PNGs, offsets and JAD size OK')
+print('JAR: 16 campaign dependency closures, 66 weapon PNGs, offsets and JAD size OK')

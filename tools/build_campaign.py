@@ -192,6 +192,12 @@ def validate(level):
     assert sum(m[0] == 11 for m in level["monsters"]) <= 1
     assert sum(m[0] == 12 for m in level['monsters']) <= 1
     assert sum(p[0] == 40 for p in props) == sum(m[0] == 12 for m in level['monsters']), 'statue and guardian must be paired'
+    lights = level.get('lights', [])
+    assert len(lights) <= 64, 'too many light sources'
+    assert len({(x,y) for x,y,i,r in lights}) == len(lights), 'duplicate light source'
+    for x,y,intensity,radius in lights:
+        assert (x,y) in cells, 'light source outside level'
+        assert 0 <= intensity <= 15 and 1 <= radius <= 8, 'invalid light source'
     phantom_count = sum(m[0] == 13 for m in level['monsters'])
     assert phantom_count <= 1
     assert sum(p[0] == 41 for p in props) == 3 * phantom_count, 'phantom needs three switches'
@@ -631,7 +637,34 @@ def compile_level(index, level):
         if macro in stairs and theme == 'future':
             choices = (1,4,5)
             floor_tex = choices[(macro[0]+macro[1]+index) % len(choices)]
-        light = (12 + ((macro[0]+macro[1]+index) % 3) if macro in stairs else 12 + (i%3)) << 4
+        # Sector light: daylight/lava ambience plus falloff from authored
+        # light sources. Stair treads share the light of their macro cell.
+        if kind == 'L':
+            light_level = 13
+        elif sky:
+            light_level = 13 if theme == 'future' else 14
+        else:
+            light_level = {'egypt': 7, 'medieval': 6, 'future': 7}.get(theme, 6)
+        if macro in stairs:
+            light_cx, light_cy = macro[0] + 0.5, macro[1] + 0.5
+        else:
+            light_cx = ((x0 + x1) / 2) / SUBDIVISIONS
+            light_cy = ((y0 + y1) / 2) / SUBDIVISIONS
+        for lx, ly, intensity, radius in level.get('lights', []):
+            dx = light_cx - (lx + 0.5)
+            dy = light_cy - (ly + 0.5)
+            dist = (dx * dx + dy * dy) ** 0.5
+            if dist <= radius:
+                candidate = intensity - int(dist * 2)
+                if candidate > light_level:
+                    light_level = candidate
+        if kind == 'L':
+            light_level = max(light_level, 12)
+        elif sky:
+            light_level = max(light_level, 12)
+        else:
+            light_level = max(4, min(15, light_level))
+        light = light_level << 4
         ceiling_tex = 51 if sky else 5 if theme == 'medieval' and region in (20,21) else 2
         sectors.append(dict(floor=h, ceil=ceiling, ceil_tex=ceiling_tex,
                             floor_tex=floor_tex,

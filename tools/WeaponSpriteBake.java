@@ -46,15 +46,13 @@ public final class WeaponSpriteBake {
                         if (frameB >= model.fCount) frameB = 0;
                         interp = scaled & 255;
                     }
-                    for (int flash = 0; flash < 2; flash++) {
-                        int[] pixels = new int[rasterWidth * rasterHeight];
-                        renderer.renderViewWeapon(model, frameA, frameB, interp, padX, padY, flash != 0, pixels);
-                        BufferedImage image = new BufferedImage(rasterWidth, rasterHeight, BufferedImage.TYPE_INT_ARGB);
-                        image.setRGB(0, 0, rasterWidth, rasterHeight, pixels, 0, rasterWidth);
-                        File file = new File(args[0], fast + "/" + slot + "_" + frame + "_" + flash + ".png");
-                        file.getParentFile().mkdirs();
-                        ImageIO.write(image, "png", file);
-                    }
+                    int[] pixels = new int[rasterWidth * rasterHeight];
+                    renderer.renderViewWeapon(model, frameA, frameB, interp, padX, padY, false, pixels);
+                    BufferedImage image = new BufferedImage(rasterWidth, rasterHeight, BufferedImage.TYPE_INT_ARGB);
+                    image.setRGB(0, 0, rasterWidth, rasterHeight, pixels, 0, rasterWidth);
+                    File file = new File(args[0], fast + "/" + slot + "_" + frame + ".png");
+                    file.getParentFile().mkdirs();
+                    ImageIO.write(image, "png", file);
                 }
             }
         }

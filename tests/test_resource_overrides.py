@@ -20,7 +20,7 @@ def png(w,h,kind):
             else:row.extend((0,255,0,255))
         rows.append(row)
     return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(b''.join(rows)))+chunk(b'IEND',b'')
-changes={'weapon_sprites/0/0_0_0.png':'weapon','open/graphics/effects/blood.png':'blood',
+changes={'weapon_sprites/0/0_0.png':'weapon','open/graphics/effects/blood.png':'blood',
          'open/graphics/hud/armor.png':'hud','open/textures/models/model_00.png':'model'}
 with tempfile.TemporaryDirectory(prefix='chasm-png-edit-') as temp:
     patched=Path(temp)/'patched.jar'

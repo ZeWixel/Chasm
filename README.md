@@ -378,13 +378,13 @@ All six weapons in hand use pre-rendered, transparent sprites at both internal
 resolutions (240×288 and 120×144); world pickups and enemies remain 3D. The
 sprites are baked from the original full-resolution weapon atlases and existing
 weapon models and shot animation in textured mode, so their appearance is independent of the model shading setting. Walking bob
-and muzzle-flash frames are retained. After firing, the existing cooldown drives
+and muzzle-flash effects are applied at runtime. After firing, the existing cooldown drives
 shot/recoil frames and a short visual lowering/return for reload recovery. There is
 no separate magazine, reload button or reload sound: ammunition, firing rate and
 switching rules have not changed. The animation and timings are still frame-based.
 
 Sprites are editable RGBA PNGs loaded on demand; only the current decoded frame is
-cached. `res/weapon_sprites/` contains both resolutions, flash variants and a text
+cached. `res/weapon_sprites/` contains both resolutions and a text
 offset table. Roughly half the shot frames are retained and held for two ticks;
 firing and cooldown timing are unchanged. Edits to a PNG inside the JAR are used
 after restarting the game.

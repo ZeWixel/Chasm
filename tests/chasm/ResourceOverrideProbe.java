@@ -15,7 +15,7 @@ public final class ResourceOverrideProbe {
         int width=PortalRenderer.VIEWPORT_WIDTH, height=PortalRenderer.VIEWPORT_HEIGHT;
         int[] pixels=new int[width*height];
         for(int i=0;i<pixels.length;i++) pixels[i]=0xff000000;
-        new WeaponSprites().draw(0, GameWorld.WEAPON_COOLDOWN[0], 0, false, 0, 0, pixels);
+        new WeaponSprites().draw(0, GameWorld.WEAPON_COOLDOWN[0], 0, 8, 0, 0, pixels);
         boolean found=false; for(int i=0;i<pixels.length;i++) if(pixels[i]==0xff800000){found=true;break;}
         check(found, "edited semi-transparent weapon PNG not blended");
         Sector.resetClipArrays();

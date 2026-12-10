@@ -151,6 +151,22 @@ except AssertionError as exc:
     assert 'time judge must have one heart' in str(exc)
 else:
     raise AssertionError('final encounter without heart accepted')
+# Authored light sources must be inside the level and create real contrast:
+# indoor ambience is dark, while sky and lava sectors stay bright.
+for index, level in enumerate(levels, 1):
+    lights = level.get('lights', [])
+    assert lights, ('missing light sources', index)
+    assert all(0 <= i <= 15 and 1 <= r <= 8 for x,y,i,r in lights), ('bad light source', index)
+    cells, spawn, exit_ = validate(level)
+    rows = level['rows']
+    def is_sky(x,y):
+        c = rows[y][x]
+        return c in 'OQ' or (c=='S' and level.get('sky_start', False)) or (c=='E' and level.get('sky_exit', False))
+    indoor = [p for p in cells if not is_sky(*p)]
+    if indoor:
+        assert any(rows[y][x] in 'DGRY' or (x,y) in {(lx,ly) for lx,ly,i,r in lights} for x,y in indoor), ('no indoor light', index)
+    if any(c == 'L' for row in rows for c in row):
+        assert any(rows[y][x] == 'L' for x,y,i,r in lights), ('lava without glow', index)
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
 for name, slots in (('materials', (1,2)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4,5)), ('future', (1,2,4,5))):

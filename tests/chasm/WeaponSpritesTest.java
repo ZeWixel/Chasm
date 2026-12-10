@@ -5,7 +5,7 @@ import java.util.Arrays;
 
 /** Exercise every shipped sprite and compare compositing with an independent decoder. */
 public final class WeaponSpritesTest {
-    private static int[] decode(int size, int slot, int frame, int flash, int bobX, int bobY, int background) throws Exception {
+    private static int[] decode(int size, int slot, int frame, int light, int bobX, int bobY, int background) throws Exception {
         java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(
                 WeaponSpritesTest.class.getResourceAsStream("/weapon_sprites/offsets.txt"), "UTF-8"));
         int x0 = Integer.MIN_VALUE, y0 = 0;
@@ -13,20 +13,20 @@ public final class WeaponSpritesTest {
         while ((line = reader.readLine()) != null) {
             if (line.startsWith("#") || line.trim().length() == 0) continue;
             String[] f = line.trim().split(" +");
-            if (Integer.parseInt(f[0])==size && Integer.parseInt(f[1])==slot && Integer.parseInt(f[2])==frame && Integer.parseInt(f[3])==flash) {
-                x0=Integer.parseInt(f[4]); y0=Integer.parseInt(f[5]); break;
+            if (Integer.parseInt(f[0])==size && Integer.parseInt(f[1])==slot && Integer.parseInt(f[2])==frame) {
+                x0=Integer.parseInt(f[3]); y0=Integer.parseInt(f[4]); break;
             }
         }
         reader.close(); if (x0==Integer.MIN_VALUE) throw new AssertionError("missing offset");
         java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(WeaponSpritesTest.class.getResourceAsStream(
-                "/weapon_sprites/" + size + "/" + slot + "_" + frame + "_" + flash + ".png"));
+                "/weapon_sprites/" + size + "/" + slot + "_" + frame + ".png"));
         int width=image.getWidth(),height=image.getHeight();
         int vw = PortalRenderer.VIEWPORT_WIDTH, vh = PortalRenderer.VIEWPORT_HEIGHT;
         int[] out = new int[vw * vh]; Arrays.fill(out, background);
         int dx = x0 + bobX * vw / 240, dy = y0 + bobY * vh / 288;
         for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
             int c=image.getRGB(x,y); int sx=dx+x, sy=dy+y;
-            if ((c >>> 24)!=0 && sx>=0 && sx<vw && sy>=0 && sy<vh) out[sy*vw+sx]=WeaponSprites.blend(c,out[sy*vw+sx]);
+            if ((c >>> 24)!=0 && sx>=0 && sx<vw && sy>=0 && sy<vh) out[sy*vw+sx]=WeaponSprites.blend(Texture.shadeArgb(c,light),out[sy*vw+sx]);
         }
         return out;
     }
@@ -50,34 +50,32 @@ public final class WeaponSpritesTest {
                 int duration = GameWorld.WEAPON_COOLDOWN[slot];
                 int[] idle = null;
                 boolean changes = false;
-                for (int frame = 0; frame <= duration; frame++) for (int flash = 0; flash < 2; flash++) {
+                for (int frame = 0; frame <= duration; frame++) {
                     int tick = frame == 0 ? 0 : duration - frame + 1;
                     int sampled = frame == 0 ? 0 : 1 + ((frame - 1) / 2) * 2;
                     if (duration % 2 == 0 && sampled == duration - 1) sampled = duration;
                     if (WeaponSprites.frameFor(duration, tick) != sampled) throw new AssertionError("frame mapping");
                     for (int i = 0; i < 2; i++) {
                         int[] actual = new int[PortalRenderer.SCREEN_BUFFER_SIZE]; Arrays.fill(actual, backgrounds[i]);
-                        sprites.draw(slot, duration, tick, flash != 0, bx[i], by[i], actual);
-                        int[] expected = decode(size, slot, sampled, flash, bx[i], by[i], backgrounds[i]);
+                        sprites.draw(slot, duration, tick, 8, bx[i], by[i], actual);
+                        int[] expected = decode(size, slot, sampled, 8, bx[i], by[i], backgrounds[i]);
                         if (!Arrays.equals(actual, expected)) throw new AssertionError("sprite composition " + size + "/" + slot + "/" + frame);
                         if (frame == 0 && Arrays.equals(actual, newFilled(actual.length, backgrounds[i])))
                             throw new AssertionError("empty idle sprite " + size + "/" + slot);
                         cases++;
                     }
                     int[] zero = new int[PortalRenderer.SCREEN_BUFFER_SIZE];
-                    sprites.draw(slot, duration, tick, flash != 0, 0, 0, zero);
-                    if (flash == 0) {
-                        if (frame == 0) idle = zero;
-                        else if (!Arrays.equals(idle, zero)) changes = true;
-                    }
+                    sprites.draw(slot, duration, tick, 8, 0, 0, zero);
+                    if (frame == 0) idle = zero;
+                    else if (!Arrays.equals(idle, zero)) changes = true;
                     // Idle and first firing frame have no reload dip: compare their
                     // visible pixels against the original textured 3D renderer.
                     if (source && frame <= 1) {
                         Model3D model = world.polyRenderer.getModel(GameWorld.WEAPON_MODEL_IDS[slot]);
                         int[] original = new int[zero.length];
                         world.polyRenderer.renderViewWeapon(model, frame == 0 ? 0 : 1, frame == 0 ? 0 : 2,
-                                0, 0, 0, flash != 0, original);
-                        if (!Arrays.equals(zero, original)) throw new AssertionError("baked image differs from source " + size + "/" + slot + "/" + frame + "/" + flash);
+                                0, 0, 0, false, original);
+                        if (!Arrays.equals(zero, original)) throw new AssertionError("baked image differs from source " + size + "/" + slot + "/" + frame);
                     }
                 }
                 if (!changes) throw new AssertionError("animation unchanged for weapon " + slot);
@@ -88,7 +86,7 @@ public final class WeaponSpritesTest {
             throw new AssertionError("frame bounds");
         // No stale sprite may be displayed when a resource is missing.
         int[] blank = new int[PortalRenderer.SCREEN_BUFFER_SIZE];
-        sprites.draw(0, 100, 1, false, 0, 0, blank);
+        sprites.draw(0, 100, 1, 8, 0, 0, blank);
         if (!Arrays.equals(blank, new int[blank.length])) throw new AssertionError("missing frame reused stale sprite");
         PortalRenderer.setFastResolution(false);
         world.loadLevel(0);
@@ -118,6 +116,16 @@ public final class WeaponSpritesTest {
         int[] switchedIdle = new int[shot.length];
         world.render3DView(switchedIdle);
         if (!Arrays.equals(switched, switchedIdle)) throw new AssertionError("old weapon animation leaked after switch");
+        int[] dark = new int[PortalRenderer.SCREEN_BUFFER_SIZE];
+        int[] bright = new int[PortalRenderer.SCREEN_BUFFER_SIZE];
+        sprites.draw(0, 0, 0, 3, 0, 0, dark);
+        sprites.draw(0, 0, 0, 15, 0, 0, bright);
+        long darkSum = 0, brightSum = 0;
+        for (int i = 0; i < dark.length; i++) {
+            darkSum += ((dark[i] >> 16) & 255) + ((dark[i] >> 8) & 255) + (dark[i] & 255);
+            brightSum += ((bright[i] >> 16) & 255) + ((bright[i] >> 8) & 255) + (bright[i] & 255);
+        }
+        if (!(darkSum < brightSum)) throw new AssertionError("sector light does not darken weapon sprite");
         System.out.println("Weapon sprites: " + cases + " transparent/clipped compositions; " + distinctAnimations + " animated weapon/resolution pairs; " + (source?"source renders match":"runtime pack has no weapon models"));
     }
 
