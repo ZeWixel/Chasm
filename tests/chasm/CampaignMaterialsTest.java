@@ -40,7 +40,14 @@ public final class CampaignMaterialsTest {
                 if (ceilingSlot == 51) require(s.floorTexture == null, "sky ceiling has a texture");
                 else require((ceilingSlot == 2 || (level>=8 && level<12 && ceilingSlot==5)) && s.floorTexture != null && Arrays.equals(s.floorTexture.pixelData, set.getFlatTexture(ceilingSlot).pixelData), "incorrect ceiling binding");
             }
-            require(maxLight - minLight >= 3, "sector lighting has no contrast level " + (level+1));
+            if (level < 4) {
+                // The industrial episode is intentionally evenly and brightly lit:
+                // don't let the room-light regression return as a dark-sector band.
+                require(minLight >= 14 && maxLight >= 15,
+                        "first-episode rooms are not brightly lit level " + (level+1));
+            } else {
+                require(maxLight - minLight >= 3, "sector lighting has no contrast level " + (level+1));
+            }
             if (level == 0) {
                 floor(w,3,14,2); // exterior near the starting position
                 floor(w,3,6,1);  // roofed industrial room

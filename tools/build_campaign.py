@@ -644,7 +644,12 @@ def compile_level(index, level):
         elif sky:
             light_level = 13 if theme == 'future' else 14
         else:
-            light_level = {'egypt': 8, 'medieval': 8, 'future': 8}.get(theme, 8)
+            if index <= 4:
+                # The industrial episode's enclosed rooms need strong, broad
+                # ambient illumination to counter depth attenuation in the renderer.
+                light_level = 13
+            else:
+                light_level = {'egypt': 8, 'medieval': 8, 'future': 8}.get(theme, 8)
         if macro in stairs:
             light_cx, light_cy = macro[0] + 0.5, macro[1] + 0.5
         else:
@@ -655,7 +660,7 @@ def compile_level(index, level):
             dy = light_cy - (ly + 0.5)
             dist = (dx * dx + dy * dy) ** 0.5
             if dist <= radius:
-                candidate = intensity - int(dist)
+                candidate = intensity - int(dist / 2) if index <= 4 else intensity - int(dist)
                 if candidate > light_level:
                     light_level = candidate
         if kind == 'L':
@@ -663,7 +668,8 @@ def compile_level(index, level):
         elif sky:
             light_level = max(light_level, 12)
         else:
-            light_level = max(6, min(15, light_level))
+            minimum_light = 9 if index <= 4 else 6
+            light_level = max(minimum_light, min(15, light_level))
         light = light_level << 4
         ceiling_tex = 51 if sky else 5 if theme == 'medieval' and region in (20,21) else 2
         sectors.append(dict(floor=h, ceil=ceiling, ceil_tex=ceiling_tex,
