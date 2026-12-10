@@ -36,6 +36,7 @@ with zipfile.ZipFile(jar) as z:
     included = {n for n in names if n.startswith('textures/custom/') and n.endswith(('.bmp','.c3m'))}
     assert included == textures | manifest_paths, included - textures - manifest_paths
     assert not any(n.startswith('levels/procs') or n in ('ui.bin','hud_icons.bin') for n in names)
+    assert z.read('platform.bmp') == (root/'res/platform.bmp').read_bytes()
     assert {'open/models/models.json', 'open/levels/levels.json', 'open/palette.txt'} <= names
     assert {'episodes/episode%d.png' % n for n in range(1,5)} <= names
     assert len({z.read('episodes/episode%d.png' % n) for n in range(1,5)}) == 4

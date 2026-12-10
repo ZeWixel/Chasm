@@ -76,15 +76,16 @@ final class MovingPlatforms {
         m.triGroup=new byte[n];m.triFlags=new byte[n];m.triNX=new byte[n];m.triNY=new byte[n];m.triNZ=new byte[n];
         m.triFlatRGB=new int[n];m.triVertRGB0=new int[n];m.triVertRGB1=new int[n];m.triVertRGB2=new int[n];
         m.triU=new byte[n*3];m.triV=new short[n*3];
-        // Compact metal plating with a high-contrast hazard rim, so the ferry
-        // can be distinguished from the lava even in the mobile viewport.
-        m.texW=64;m.texH=64;m.texData=new byte[64*64];m.texPalette=new int[256];
-        m.texPalette[1]=0xff777771;m.texPalette[2]=0xff555852;m.texPalette[3]=0xffc5a64b;
-        m.texPalette[4]=0xff292d2e;m.texPalette[5]=0xff99988b;
-        for(int y=0;y<64;y++)for(int x=0;x<64;x++) {
-            int c=(x<5 || y<5 || x>=59 || y>=59) ? (((x+y)/6 & 1)==0?3:4)
-                    : ((x%16==0 || y%16==0)?2:((x%16==2 && y%16==2)?5:1));
-            m.texData[y*64+x]=(byte)c;
+        // Original F_0090 metal plate, converted to the indexed J2ME format.
+        // Outside the material manifests because the deck is a polygon model.
+        try {
+            BMPLoader bmp=BMPLoader.loadBMP("/platform.bmp");
+            if(bmp.width!=64 || bmp.height!=64) throw new java.io.IOException("platform texture size");
+            m.texW=bmp.width;m.texH=bmp.height;m.texData=bmp.indices;m.texPalette=bmp.palette;
+        } catch(Exception e) {
+            // A missing optional asset must not prevent the renderer loading.
+            m.texW=64;m.texH=64;m.texData=new byte[4096];m.texPalette=new int[]{0,0xff777771};
+            for(int i=0;i<m.texData.length;i++)m.texData[i]=1;
         }
         for(int t=0;t<n;t++) {
             m.triV0[t]=(byte)triangles[t*3];m.triV1[t]=(byte)triangles[t*3+1];m.triV2[t]=(byte)triangles[t*3+2];

@@ -269,7 +269,10 @@ def build_materials():
                   'egypt_stone': 'F_0150.png', 'medieval_ground': 'F_0151.png',
                   'medieval_ceiling': 'F_0215.png', 'medieval_wood_ceiling': 'F_0221.png',
                   'medieval_wood': 'F_0002.png',
-                  'medieval_stone': 'F_0045.png'}
+                  'medieval_stone': 'F_0045.png',
+                  'future_floor': 'F_0195.png', 'future_ceiling': 'F_0163.png',
+                  'future_metal': 'F_0206.png', 'future_grate': 'F_0164.png',
+                  'platform': 'F_0090.png'}
     with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
         for output, name in flat_files.items():
             with tempfile.NamedTemporaryFile(suffix='.png') as temp:
@@ -277,7 +280,8 @@ def build_materials():
                 w,h,pixels = read_png(temp.name)
             rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
             colors, indices = to_indexed_15(rgba)
-            write_bmp4(str(outdir/(output+'.bmp')),64,64,colors,indices)
+            target = ROOT/'res/platform.bmp' if output == 'platform' else outdir/(output+'.bmp')
+            write_bmp4(str(target),64,64,colors,indices)
     egypt = (outdir/'materials.c3m').read_text().splitlines()
     for i,line in enumerate(egypt):
         if line.startswith('wall.'):
@@ -288,17 +292,22 @@ def build_materials():
             num=int(line.split('=')[0][5:])
             if 1 <= num <= 6:
                 egypt[i]='flat.%d=/textures/custom/campaign/%s.bmp' % (num, {1:'egypt_floor', 2:'egypt_ceiling'}.get(num, 'egypt_stone'))
-    # Static molten rock texture, baked offline for low-memory J2ME.
-    # The hazards themselves are sector-based, not dependent on this texture.
-    import math
-    colors = [(0,0,0)] + [(min(255, 48+14*i), min(230, 5+8*i), max(0, i-5)) for i in range(15)]
-    indices = []
-    for y in range(64):
-        for x in range(64):
-            v = math.sin(x*.28 + math.sin(y*.19)*2) + math.sin(y*.26 + math.cos(x*.16)*2)
-            indices.append(max(1,min(15,8+int(v*3))))
-    write_bmp4(str(outdir/'lava.bmp'),64,64,colors,indices)
-    egypt.append('flat.39=/textures/custom/campaign/lava.bmp')
+    # Original cracked lava, with four cyclic scroll frames. Keep the animation
+    # target separate from its frames: the runtime mutates the target sprite.
+    with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
+        with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+            temp.write(zf.read('F_0231.png')); temp.flush()
+            w,h,pixels = read_png(temp.name)
+    rgba = [pixels[(y*h//64)*w + x*w//64] for y in range(64) for x in range(64)]
+    colors, indices = to_indexed_15(rgba)
+    for frame, (dx,dy) in enumerate(((0,0), (4,2), (6,0), (4,-2))):
+        shifted = [indices[((y+dy)%64)*64 + (x+dx)%64]
+                   for y in range(64) for x in range(64)]
+        write_bmp4(str(outdir/('lava%d.bmp' % frame)),64,64,colors,shifted)
+    lava_lines = ['flat.39=/textures/custom/campaign/lava0.bmp'] + [
+        'flat.%d=/textures/custom/campaign/lava%d.bmp' % (40+i, i) for i in range(4)]
+    lava_lines.append('anim.flat.39=40,41,42,43')
+    egypt.extend(lava_lines)
     (outdir/'egypt.c3m').write_text('\n'.join(egypt)+'\n')
     # Medieval city masonry, timber, bookshelves and an iron gate from tex.zip.
     medieval_files = ['CASTLE01.png', 'HOME128.png', 'GROUND1.png',
@@ -355,11 +364,11 @@ def build_materials():
             num = int(line.split('=')[0][5:])
             if 1 <= num <= 6:
                 medieval[i] = 'flat.%d=/textures/custom/campaign/%s.bmp' % (num, {1:'medieval_ground', 2:'medieval_ceiling', 3:'medieval_wood', 5:'medieval_wood_ceiling'}.get(num, 'medieval_stone'))
-    medieval.append('flat.39=/textures/custom/campaign/lava.bmp')
+    medieval.extend(lava_lines)
     (outdir/'medieval.c3m').write_text('\n'.join(medieval)+'\n')
 
     # Fourth episode: industrial/alien walls from the shipped texture archive.
-    # Reuse the separately authored physical industrial flats, never wall art.
+    # Original horizontal industrial/alien surfaces, not inherited MAP.01 wood.
     future_files = ['ALI_01  .png', 'ALI_02  .png', 'ALIENG01.png', 'BTECH01 .png', '07_ALI_0.png']
     with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
         for i, name in enumerate(future_files):
@@ -375,7 +384,12 @@ def build_materials():
             num = int(line.split('=')[0][5:])
             if 1 <= num <= 25:
                 future[i] = 'wall.%d=/textures/custom/campaign/future%d.bmp' % (num, num % len(future_files))
-    future.append('flat.39=/textures/custom/campaign/lava.bmp')
+        elif line.startswith('flat.'):
+            num = int(line.split('=')[0][5:])
+            if 1 <= num <= 6:
+                texture = {1:'future_floor', 2:'future_ceiling', 4:'future_metal', 5:'future_grate'}.get(num, 'future_floor')
+                future[i] = 'flat.%d=/textures/custom/campaign/%s.bmp' % (num, texture)
+    future.extend(lava_lines)
     (outdir/'future.c3m').write_text('\n'.join(future)+'\n')
 
 
@@ -506,14 +520,18 @@ def compile_level(index, level):
         rects.append((x0,y0,x1,y1,sky,height,ceiling,kind))
 
     # A ferry is rendered as one sector entity. Its whole swept footprint must
-    # therefore remain inside one lava sector, including its 32-unit sides.
+    # therefore remain inside one lava sector. Stops are shifted 16 units
+    # toward the banks; the 32-unit deck ends exactly at each bank edge.
     for x0,y0,x1,y1 in level.get('moving_platforms', []):
         dx=(x1>x0)-(x1<x0); dy=(y1>y0)-(y1<y0)
         length=(abs(x1-x0)+abs(y1-y0))*SUBDIVISIONS
         sx=x0*SUBDIVISIONS+SUBDIVISIONS//2
         sy=y0*SUBDIVISIONS+SUBDIVISIONS//2
-        swept = {owners.get((sx+dx*t-dy*c, sy+dy*t+dx*c))
-                 for t in range(-4,length+5) for c in range(-4,5)}
+        ex,ey=sx+dx*length,sy+dy*length
+        hx,hy=(6,4) if dx else (4,6)
+        swept = {owners.get((x,y))
+                 for x in range(min(sx,ex)-hx,max(sx,ex)+hx)
+                 for y in range(min(sy,ey)-hy,max(sy,ey)+hy)}
         assert len(swept)==1 and None not in swept, 'ferry footprint must stay in one lava sector'
         assert rects[next(iter(swept))][7]=='L', 'ferry sector is not lava'
 
@@ -600,6 +618,8 @@ def compile_level(index, level):
             region = next((t for ax,ay,bx,by,t in level.get('wall_regions', [])
                            if ax <= x0//SUBDIVISIONS <= bx and ay <= y0//SUBDIVISIONS <= by), None)
             floor_tex = 3 if region in (20,21) else 1 if sky else 4
+        elif theme == 'future':
+            floor_tex = (1,4,5)[(i+index) % 3]
         else:
             # The original MAP.01 flat atlas also contains vertical wood and
             # brick images (slots 3 and 6), so do not use them as floor art.
@@ -608,7 +628,8 @@ def compile_level(index, level):
         # bands are actual changes in height, not unrelated texture patches.
         macro = ((x0+x1)//(2*SUBDIVISIONS), (y0+y1)//(2*SUBDIVISIONS)) if kind in door_types else (x0//SUBDIVISIONS, y0//SUBDIVISIONS)
         if macro in stairs and theme not in ('egypt', 'medieval'):
-            floor_tex = (1,2,4,5)[(macro[0]+macro[1]+index) % 4]
+            choices = (1,4,5) if theme == 'future' else (1,2,4,5)
+            floor_tex = choices[(macro[0]+macro[1]+index) % len(choices)]
         light = (12 + ((macro[0]+macro[1]+index) % 3) if macro in stairs else 12 + (i%3)) << 4
         ceiling_tex = 51 if sky else 5 if theme == 'medieval' and region in (20,21) else 2
         sectors.append(dict(floor=h, ceil=ceiling, ceil_tex=ceiling_tex,
@@ -671,8 +692,9 @@ def encode_platforms(level):
     tracks = level.get('moving_platforms', [])
     data = bytearray(struct.pack('>B', len(tracks)))
     for x0,y0,x1,y1 in tracks:
-        data += struct.pack('>hhhh', (x0-7)*SCALE+SCALE//2, (y0-7)*SCALE+SCALE//2,
-                            (x1-7)*SCALE+SCALE//2, (y1-7)*SCALE+SCALE//2)
+        dx=(x1>x0)-(x1<x0); dy=(y1>y0)-(y1<y0)
+        data += struct.pack('>hhhh', (x0-7)*SCALE+SCALE//2-16*dx, (y0-7)*SCALE+SCALE//2-16*dy,
+                            (x1-7)*SCALE+SCALE//2+16*dx, (y1-7)*SCALE+SCALE//2+16*dy)
     return bytes(data)
 
 

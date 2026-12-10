@@ -165,6 +165,16 @@ for name, slots in (('materials', (1,2,4,5)), ('egypt', (1,2,3)), ('medieval', (
     # Catch duplicated wall art even if copied under a new filename.
     wall_data = {(root/'res'/p.lstrip('/')).read_bytes() for p in walls}
     assert not any((root/'res'/p.lstrip('/')).read_bytes() in wall_data for p in floors), (name, 'wall art copied to flat')
+# Guard the future episode against inheriting MAP.01's wooden flats, and
+# keep the lava target separate from the mutable runtime animation frames.
+future = (root/'res/textures/custom/campaign/future.c3m').read_text()
+for n, name in ((1,'future_floor'), (2,'future_ceiling'), (4,'future_metal'), (5,'future_grate')):
+    assert 'flat.%d=/textures/custom/campaign/%s.bmp' % (n,name) in future
+for name in ('egypt','medieval','future'):
+    text = (root/'res/textures/custom/campaign'/(name+'.c3m')).read_text()
+    assert 'anim.flat.39=40,41,42,43' in text
+    assert all(('flat.%d=/textures/custom/campaign/lava%d.bmp' % (40+i,i)) in text for i in range(4))
+assert len({(root/'res/textures/custom/campaign'/('lava%d.bmp'%i)).read_bytes() for i in range(4)}) == 4
 with open('/tmp/chasm_campaign_paths.txt', 'w') as out:
     out.write(str(len(levels))+'\n')
     for level in levels:

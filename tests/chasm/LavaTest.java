@@ -11,6 +11,22 @@ public final class LavaTest {
         SectorData lava=w.getSectorDataAtPoint(w.playerBody.x,w.playerBody.z);
         check(lava!=null && lava.getSectorType()==104,"lava sector missing");
         check(lava.ceilingTexture!=null,"lava floor material missing");
+        // Frames must affect the sector's live sprite and reset after reload.
+        byte[] initial = lava.ceilingTexture.pixelData.clone();
+        w.playerBody.x=c(9);w.playerBody.z=c(14);w.playerBody.rotation=0;
+        for(int i=0;i<w.itemCount;i++)w.itemActive[i]=false;
+        int[] before=new int[PortalRenderer.SCREEN_BUFFER_SIZE];w.render3DView(before);
+        for(int i=0;i<6;i++) w.advanceTextureAnimations();
+        int[] after=new int[PortalRenderer.SCREEN_BUFFER_SIZE];w.render3DView(after);
+        int changed=0;for(int i=0;i<before.length;i++)if(before[i]!=after[i])changed++;
+        check(changed>15,"lava animation not visible in renderer: "+changed);
+        check(!java.util.Arrays.equals(initial,lava.ceilingTexture.pixelData),"lava animation did not advance");
+        for(int i=0;i<18;i++) w.advanceTextureAnimations();
+        check(java.util.Arrays.equals(initial,lava.ceilingTexture.pixelData),"lava animation did not loop");
+        w.loadLevel(6); lava=w.getSectorDataAtPoint(c(8),c(12));
+        check(java.util.Arrays.equals(initial,lava.ceilingTexture.pixelData),"lava animation did not reset");
+        for(int i=0;i<w.monCount;i++) w.monState[i]=GameWorld.MSTATE_INACTIVE;
+        w.playerBody.x=c(8); w.playerBody.z=c(12);
         w.health=100; w.armor=0; w.levelTick=0; w.jumpOffset=0;
         for(int i=0;i<16;i++) w.updateTick();
         check(w.health==84,"lava contact should damage on ticks 8 and 16, hp="+w.health);

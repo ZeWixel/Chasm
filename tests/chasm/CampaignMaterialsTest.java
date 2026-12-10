@@ -26,6 +26,7 @@ public final class CampaignMaterialsTest {
                 require(level < 4 || level >= 12 ? floorSlot==1 || floorSlot==2 || floorSlot==4 || floorSlot==5 || (level>=12 && floorSlot==39)
                         : level < 8 ? floorSlot==1 || floorSlot==3 || floorSlot==39
                         : floorSlot==1 || floorSlot==3 || floorSlot==4, "invalid floor slot level " + (level+1));
+                if (level>=12) require(floorSlot!=2, "future ceiling lights used as floor");
                 require(s.ceilingTexture != null && Arrays.equals(s.ceilingTexture.pixelData, set.getFlatTexture(floorSlot).pixelData), "incorrect floor binding");
                 if (ceilingSlot == 51) require(s.floorTexture == null, "sky ceiling has a texture");
                 else require((ceilingSlot == 2 || (level>=8 && level<12 && ceilingSlot==5)) && s.floorTexture != null && Arrays.equals(s.floorTexture.pixelData, set.getFlatTexture(ceilingSlot).pixelData), "incorrect ceiling binding");
