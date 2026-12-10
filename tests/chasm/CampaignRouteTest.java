@@ -38,6 +38,11 @@ public final class CampaignRouteTest {
             boolean jumped = false;
             for(int p=1;p<len;p++) {
                 int tx=coord(route[p][0]), tz=coord(route[p][1]);
+                if (Math.abs(route[p][0]-route[p-1][0])+Math.abs(route[p][1]-route[p-1][1])>1) {
+                    MovingPlatformTest.cross(w,route[p-1][0],route[p-1][1],route[p][0],route[p][1]);
+                    jumped=true;
+                    continue;
+                }
                 boolean high = route[p][2] > route[p-1][2]+16;
                 if (high) {
                     // Bump the ledge repeatedly without jumping: it must stay blocking.

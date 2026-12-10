@@ -49,6 +49,7 @@ public final class PolyRenderer3D {
     public void setTransparentHoles(boolean v) { transparentTexHoles = v; }
 
     private final Model3D[] models;
+    private static final Model3D PLATFORM_MODEL = MovingPlatforms.model();
 
     // Reusable per-model vertex transformation buffers (max 256 vertices)
     private final int[] vx = new int[256];
@@ -386,13 +387,13 @@ public final class PolyRenderer3D {
                 }
             } else if (type == ENT_PROP) {
                 int propId = world.propModelId[idx];
-                Model3D model = getModel(propId == GameWorld.PHANTOM_SWITCH_MODEL ? 38 : propId == GameWorld.PHANTOM_LIGHT_MODEL ? 41 : propId == GameWorld.JUDGE_HEART_MODEL ? 42 : propId == GameWorld.VASE_MODEL ? 43 : propId == GameWorld.MEDIEVAL_TABLE_MODEL ? 44 : propId == GameWorld.PALM_MODEL ? 45 : propId);
+                Model3D model = propId == MovingPlatforms.MODEL ? PLATFORM_MODEL : getModel(propId == GameWorld.PHANTOM_SWITCH_MODEL ? 38 : propId == GameWorld.PHANTOM_LIGHT_MODEL ? 41 : propId == GameWorld.JUDGE_HEART_MODEL ? 42 : propId == GameWorld.VASE_MODEL ? 43 : propId == GameWorld.MEDIEVAL_TABLE_MODEL ? 44 : propId == GameWorld.PALM_MODEL ? 45 : propId);
                 if (model != null && (propId != GameWorld.PHANTOM_LIGHT_MODEL || world.phantomLightOn)
                         && (propId != GameWorld.JUDGE_HEART_MODEL || world.judgeStunTicks > 0)) {
                     boolean wasTrans = transparentTexHoles;
                     int previousShading = shadingMode;
                     // Keep decorative vase and palm textures visible in all shading modes.
-                    if (propId == GameWorld.VASE_MODEL || propId == GameWorld.PALM_MODEL) shadingMode = SHADE_TEXTURE;
+                    if (propId == GameWorld.VASE_MODEL || propId == GameWorld.PALM_MODEL || propId == MovingPlatforms.MODEL) shadingMode = SHADE_TEXTURE;
                     transparentTexHoles = model.texData != null;
                     renderWorldModel(
                         model,
@@ -402,7 +403,7 @@ public final class PolyRenderer3D {
                         propId == GameWorld.JUDGE_HEART_MODEL ? (world.levelTick >> 2) & 3 : world.propModelId[idx] == GameWorld.FAN_MODEL && world.fanOn ? (world.levelTick >> 1) & 7 : 0,
                         0,
                         0xFF,
-                        MODEL_TO_WORLD_FP,
+                        propId == MovingPlatforms.MODEL ? 65536 : MODEL_TO_WORLD_FP,
                         cameraX, camWorldH, cameraZ, sinAngle, cosAngle,
                         propId == GameWorld.PHANTOM_LIGHT_MODEL ? 256 : shadeFactor,
                         world.isCrackedStatue(idx) ? 0x482010 :

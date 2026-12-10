@@ -64,9 +64,13 @@ public final class TimeJudgeTest {
     static void fromSpawn()throws Exception {
         GameWorld w=new GameWorld();w.loadLevel(15);w.devMode=true;w.playerBody.rotation=0;
         int b=boss(w),h=heart(w);for(int i=0;i<w.monCount;i++)if(i!=b)w.monState[i]=GameWorld.MSTATE_DEAD;
-        FutureMissionTest.walk(w,3,15,false);FutureMissionTest.walk(w,11,15,false);FutureMissionTest.walk(w,11,8,false);FutureMissionTest.walk(w,11,5,true);
+        FutureMissionTest.walk(w,3,15,false);FutureMissionTest.walk(w,11,15,false);FutureMissionTest.walk(w,11,8,false);
+        FutureMissionTest.walk(w,9,8,false);FutureMissionTest.walk(w,9,7,true);
+        MovingPlatformTest.cross(w,9,7,3,7);FutureMissionTest.walk(w,2,7,false);
         check(w.hasGreenKey,"final level key missing");
-        FutureMissionTest.walk(w,11,8,false);FutureMissionTest.walk(w,11,14,false);FutureMissionTest.walk(w,19,14,false);
+        FutureMissionTest.walk(w,3,7,false);MovingPlatformTest.cross(w,3,7,9,7);
+        FutureMissionTest.walk(w,9,8,false);FutureMissionTest.walk(w,11,8,false);
+        FutureMissionTest.walk(w,11,14,false);FutureMissionTest.walk(w,19,14,false);
         for(int i=0;i<60 && w.judgeStunTicks==0;i++){aim(w,w.monX[b],w.monZ[b]);fire(w);}
         check(w.judgeStunTicks>0,"unable to stun boss from arena entrance");
         w.playerBody.rotation=0;FutureMissionTest.walk(w,24,14,false);FutureMissionTest.walk(w,24,11,false);

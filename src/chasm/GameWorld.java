@@ -54,11 +54,11 @@ public final class GameWorld {
         {"MISSION 9: CITY OF DANDER", "Jump to the temple key.", "Cross the covered passage and", "unlock the city gate."},
         {"MISSION 10: THE FORTRESS", "Explore the fortress courtyard.", "Jump to the gold key, then", "unlock the keep and clear it."},
         {"MISSION 11: SUBTERRANEAN", "Explore the ancient passages.", "Jump up to retrieve the key,", "then unlock the lower vault."},
-        {"MISSION 12: PHANTOM KEEP", "Find the gold key and bridge.", "Activate three switches, then", "lure the phantom into light."},
-        {"MISSION 13: WEIRD DIMENSION", "Find the green access card.", "Jump to the card, unlock the", "rift yard and clear it."},
-        {"MISSION 14: FORSAKEN IN TIME", "Recover the green card above.", "Use it to find the red card,", "then open the final chamber."},
-        {"MISSION 15: ABREAST", "Find both access cards.", "Cross the storage halls and", "clear the upper sector."},
-        {"MISSION 16: BEYOND REALITY", "Find the green access card.", "Stun the Time Judge, then", "destroy its exposed heart."}
+        {"MISSION 12: PHANTOM KEEP", "Climb the upper archive for", "the gold key. In the courtyard,", "lure the phantom into light."},
+        {"MISSION 13: WEIRD DIMENSION", "Ride the moving platform over", "lava to the green card vault.", "Unlock the rift chamber."},
+        {"MISSION 14: FORSAKEN IN TIME", "Cross the lava to the upper", "green-card vault. Use it to", "reach the red-card chamber."},
+        {"MISSION 15: ABREAST", "Find the green access card.", "Cross the lava to the red card", "then clear the upper sector."},
+        {"MISSION 16: BEYOND REALITY", "Ride across lava for the card.", "Stun the Time Judge, then", "destroy its exposed heart."}
     };
 
     /** One-based mission numbers are UI labels; resource indexes stay zero-based. */
@@ -242,6 +242,7 @@ public final class GameWorld {
     public final PhysicsBody playerBody = new PhysicsBody(0, 0, 0, 0);
     public final PolyRenderer3D polyRenderer;
     RoofRenderer roofRenderer;
+    MovingPlatforms movingPlatforms;
     private final WeaponSprites weaponSprites = new WeaponSprites();
     private int weaponAnimationSlot = -1;
 
@@ -564,6 +565,7 @@ public final class GameWorld {
         String entPath = "/levels/entities" + (levelIndex + 1) + ".bin";
         loadEntitiesSidecar(entPath);
         roofRenderer = RoofRenderer.load(levelIndex + 1, this);
+        movingPlatforms = MovingPlatforms.load(levelIndex + 1, this);
 
         setMessage(levelDisplayName(levelIndex), 45);
     }
@@ -741,7 +743,7 @@ public final class GameWorld {
 
     // ==================== Barrel helpers (restored from 055acab, door-free) ====================
     private boolean isSolidProp(int p) {
-        return propActive[p] && propModelId[p] != FAN_SWITCH_MODEL && propModelId[p] != FAN_MODEL
+        return propActive[p] && propModelId[p] != MovingPlatforms.MODEL && propModelId[p] != FAN_SWITCH_MODEL && propModelId[p] != FAN_MODEL
                 && propModelId[p] != PHANTOM_SWITCH_MODEL && propModelId[p] != PHANTOM_LIGHT_MODEL
                 && propModelId[p] != JUDGE_HEART_MODEL;
     }
@@ -1679,13 +1681,15 @@ public final class GameWorld {
 
     /** '0' key: jump. */
     public void triggerJump() {
-        if (jumpOffset == 0 && jumpVel == 0) {
+        if (jumpVel == 0 && (jumpOffset == 0 || (movingPlatforms != null
+                && jumpOffset == MovingPlatforms.TOP && movingPlatforms.supports(this)))) {
             jumpVel = 4 << 16;
         }
     }
 
     private void updateJump() {
         if (jumpOffset == 0 && jumpVel == 0) return;
+        int previousOffset = jumpOffset;
         jumpOffset += jumpVel;
         jumpVel -= 1 << 14; // gravity 0.25 units/tick^2
         SectorData sector = getSectorDataAtPoint(playerBody.x, playerBody.z);
@@ -1696,6 +1700,11 @@ public final class GameWorld {
                 jumpOffset = headroom;
                 if (jumpVel > 0) jumpVel = 0;
             }
+        }
+        if (movingPlatforms != null && jumpVel <= 0 && previousOffset >= MovingPlatforms.TOP
+                && jumpOffset <= MovingPlatforms.TOP && movingPlatforms.supports(this)) {
+            jumpOffset = MovingPlatforms.TOP;
+            jumpVel = 0;
         }
         if (jumpOffset <= 0) {
             jumpOffset = 0;
@@ -1750,6 +1759,7 @@ public final class GameWorld {
 
     public void updateTick() {
         levelTick++;
+        if (!gameOver && movingPlatforms != null) movingPlatforms.tick(this);
         updateJump();
         // Type 104 is authored molten floor. Damage only on contact; jumping
         // across it and standing on the raised bridge are safe.

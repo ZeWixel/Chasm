@@ -65,9 +65,9 @@ public final class PhantomTest {
     static void playFromSpawn(){
         GameWorld w=new GameWorld();w.loadLevel(11);w.devMode=true;w.playerBody.rotation=0;
         int b=boss(w);for(int i=0;i<w.monCount;i++)if(i!=b)w.damageMonster(i,10000);
-        walk(w,3,15,false);walk(w,11,15,false);walk(w,11,8,false);walk(w,11,6,true);
+        walk(w,3,15,false);walk(w,11,15,false);walk(w,11,8,false);walk(w,11,6,true);walk(w,11,2,false);
         check(w.hasGoldKey,"walking did not collect the key");
-        walk(w,11,8,false);walk(w,11,15,false);walk(w,19,15,false);
+        walk(w,11,6,false);walk(w,11,8,false);walk(w,11,15,false);walk(w,19,15,false);
         walk(w,19,10,false);w.interactOrNextLevel();check(w.phantomSwitchCount==1,"first switch inaccessible");
         walk(w,24,10,false);w.interactOrNextLevel();check(w.phantomSwitchCount==2,"second switch inaccessible");
         walk(w,24,17,false);w.interactOrNextLevel();check(w.phantomLightOn,"third switch inaccessible");

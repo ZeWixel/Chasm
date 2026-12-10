@@ -39,7 +39,26 @@ public final class StairFlightTest {
         }
         require(Math.abs(w.playerBody.x-lowX)<=(3<<16) && Math.abs(w.playerBody.z-lowZ)<=(3<<16),"could not descend"+where);
     }
+    private static void upperRoom(int level,int x,int stairY) {
+        GameWorld w=new GameWorld();w.loadLevel(level-1);w.playerBody.rotation=0;
+        for(int i=0;i<w.monCount;i++)w.monState[i]=GameWorld.MSTATE_INACTIVE;
+        for(int i=0;i<w.propCount;i++)w.propActive[i]=false;
+        for(int i=0;i<w.itemCount;i++)w.itemActive[i]=false;
+        int low=cell(stairY+1),high=cell(stairY-1),px=cell(x);
+        w.playerBody.x=px;w.playerBody.z=low;
+        require(w.getSectorDataAtPoint(px,low).floorHeight==24 && w.getSectorDataAtPoint(px,high).floorHeight==48,"upper landings missing level "+level);
+        int[] offsets={36,12,-12,-36}, heights={30,36,36,42};
+        for(int i=0;i<4;i++) require(w.getSectorDataAtPoint(px,cell(stairY)+(offsets[i]<<16)).floorHeight==heights[i],"upper staircase tread "+i+" level "+level);
+        for(int i=0;i<100 && w.playerBody.z>high;i++) {
+            w.movePlayer(-(3<<16),0,0);w.updateTick();
+            require(w.jumpOffset==0 && w.jumpVel==0,"upper staircase required jump level "+level);
+        }
+        require(Math.abs(w.playerBody.z-high)<=(3<<16),"cannot climb to upper room level "+level);
+        for(int i=0;i<100 && w.playerBody.z<low;i++){w.movePlayer(3<<16,0,0);w.updateTick();}
+        require(Math.abs(w.playerBody.z-low)<=(3<<16),"cannot descend from upper room level "+level);
+    }
     public static void main(String[] args) {
+        upperRoom(12,11,4);upperRoom(14,4,3);upperRoom(15,25,3);upperRoom(16,11,3);
         test(3,10,9,-1,0,GameWorld.ITEM_KEY_GREEN);
         test(4,14,13,-1,0,GameWorld.ITEM_KEY_GREEN);
         test(7,9,10,0,1,-1);

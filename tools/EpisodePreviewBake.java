@@ -3,7 +3,7 @@ import java.awt.image.BufferedImage;import javax.imageio.ImageIO;import java.io.
 public final class EpisodePreviewBake {
  static int c(int n){return ((n-7)*96+48)<<16;}
  public static void main(String[]a)throws Exception {
-  int[][] scenes={{0,2,14,6,11},{4,4,5,3,4},{8,10,11,9,10},{12,21,16,24,11}};
+  int[][] scenes={{0,2,14,6,11},{4,4,5,3,4},{8,10,11,9,10},{12,4,8,8,8}};
   for(int j=0;j<4;j++){
    GameWorld w=new GameWorld();w.loadLevel(scenes[j][0]);for(int i=0;i<w.monCount;i++)w.monState[i]=GameWorld.MSTATE_INACTIVE;
    for(int i=0;i<w.itemCount;i++)w.itemActive[i]=false;

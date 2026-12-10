@@ -38,9 +38,20 @@ def validate(level):
     rows = level['rows']
     assert rows and all(len(row) == len(rows[0]) for row in rows)
     assert all(c in '#.POSEDGRYQLC' for row in rows for c in row)
-    assert not any('L' in row for row in rows) or level.get('theme') == 'egypt', 'lava needs the Egyptian material set'
     cells = {(x, y): (PLATFORM if c in 'PQ' else 0)
              for y, row in enumerate(rows) for x, c in enumerate(row) if c != '#'}
+    overrides = level.get('height_overrides', [])
+    assert len(overrides) == len({(x,y) for x,y,h in overrides}), 'duplicate floor override'
+    for x,y,h in overrides:
+        assert (x,y) in cells and rows[y][x] not in 'DGRYL' and h in (0,24,48), 'invalid floor override'
+        cells[x,y] = h
+    flights = level.get('stair_flights', [])
+    assert len(flights) == len({(x,y) for x,y,dx,dy,base in flights}), 'duplicate staircase'
+    for x,y,dx,dy,base in flights:
+        assert (x,y) in cells and rows[y][x] == '.' and abs(dx)+abs(dy)==1 and base in (0,24), 'invalid staircase'
+        assert cells.get((x-dx,y-dy)) == base and cells.get((x+dx,y+dy)) == base+24, 'stairs need matching landings'
+        assert (x-dy,y+dx) not in cells and (x+dy,y-dx) not in cells, 'stairs need side walls'
+        cells[x,y] = base+12
     steps = level.get('door_steps', [])
     assert len(steps) == len({tuple(p) for p in steps}), 'duplicate door step'
     for x,y in steps:
@@ -137,6 +148,18 @@ def validate(level):
             assert rows[y][x] not in 'DGRY', 'pickup or monster inside door'
     assert len(level['monsters']) <= 24
     props = level.get('props', [])
+    tracks = level.get('moving_platforms', [])
+    assert len(tracks) <= 4 and len(props) + len(tracks) <= 24, 'too many props or platforms'
+    for x0,y0,x1,y1 in tracks:
+        assert (x0 == x1) != (y0 == y1), 'platform track must be straight'
+        dx = (x1>x0)-(x1<x0); dy = (y1>y0)-(y1<y0)
+        length = abs(x1-x0)+abs(y1-y0)
+        assert length >= 2, 'platform track too short'
+        for n in range(length+1):
+            x,y=x0+dx*n,y0+dy*n
+            for p in ((x,y),(x-dy,y+dx),(x+dy,y-dx)):
+                assert p in cells and rows[p[1]][p[0]] == 'L', 'platform track needs a three-cell-wide lava channel'
+        assert cells.get((x0-dx,y0-dy)) == 24 and cells.get((x1+dx,y1+dy)) == 24, 'platform track needs raised banks'
     assert len(props) <= 24
     for prop in props:
         assert len(prop) in (5,6)
@@ -332,6 +355,7 @@ def build_materials():
             num = int(line.split('=')[0][5:])
             if 1 <= num <= 6:
                 medieval[i] = 'flat.%d=/textures/custom/campaign/%s.bmp' % (num, {1:'medieval_ground', 2:'medieval_ceiling', 3:'medieval_wood', 5:'medieval_wood_ceiling'}.get(num, 'medieval_stone'))
+    medieval.append('flat.39=/textures/custom/campaign/lava.bmp')
     (outdir/'medieval.c3m').write_text('\n'.join(medieval)+'\n')
 
     # Fourth episode: industrial/alien walls from the shipped texture archive.
@@ -351,6 +375,7 @@ def build_materials():
             num = int(line.split('=')[0][5:])
             if 1 <= num <= 25:
                 future[i] = 'wall.%d=/textures/custom/campaign/future%d.bmp' % (num, num % len(future_files))
+    future.append('flat.39=/textures/custom/campaign/lava.bmp')
     (outdir/'future.c3m').write_text('\n'.join(future)+'\n')
 
 
@@ -417,7 +442,9 @@ def compile_level(index, level):
         high = [(dx,dy) for dx,dy in ((-1,0),(1,0),(0,-1),(0,1))
                 if cells.get((x+dx,y+dy)) == PLATFORM]
         assert len(high) == 1
-        stairs[x,y] = high[0]
+        stairs[x,y] = (high[0][0],high[0][1],0,True)
+    for x,y,dx,dy,base in level.get('stair_flights', []):
+        stairs[x,y] = (dx,dy,base,False)
     window_points = {}
     for x,y,side in level.get('facade_windows', []):
         label = (x, y, side)
@@ -449,13 +476,13 @@ def compile_level(index, level):
         sky = is_sky(level, x, y)
         height = cells[x,y]
         if (x,y) in stairs:
-            dx,dy = stairs[x,y]
+            dx,dy,base,is_door = stairs[x,y]
             offset = (mx - x*SUBDIVISIONS) if dx else (my - y*SUBDIVISIONS)
             if dx < 0 or dy < 0: offset = SUBDIVISIONS - 1 - offset
             tread = offset // 3
             # Four 24-unit treads; middle two share one 48-unit gate.
-            height = (6,12,12,18)[tread]
-            kind = kind if tread in (1,2) else '.'
+            height = base + (6,12,12,18)[tread]
+            kind = kind if is_door and tread in (1,2) else '.'
             group = (x,y,'stair', 1 if tread in (1,2) else tread)
         else:
             group = (x,y) if kind in 'DGRY' or (x,y) in isolated else ('lava' if kind == 'L' else None)
@@ -477,6 +504,18 @@ def compile_level(index, level):
             for x in range(x0,x1):
                 unassigned.remove((x,y)); owners[x,y] = sid
         rects.append((x0,y0,x1,y1,sky,height,ceiling,kind))
+
+    # A ferry is rendered as one sector entity. Its whole swept footprint must
+    # therefore remain inside one lava sector, including its 32-unit sides.
+    for x0,y0,x1,y1 in level.get('moving_platforms', []):
+        dx=(x1>x0)-(x1<x0); dy=(y1>y0)-(y1<y0)
+        length=(abs(x1-x0)+abs(y1-y0))*SUBDIVISIONS
+        sx=x0*SUBDIVISIONS+SUBDIVISIONS//2
+        sy=y0*SUBDIVISIONS+SUBDIVISIONS//2
+        swept = {owners.get((sx+dx*t-dy*c, sy+dy*t+dx*c))
+                 for t in range(-4,length+5) for c in range(-4,5)}
+        assert len(swept)==1 and None not in swept, 'ferry footprint must stay in one lava sector'
+        assert rects[next(iter(swept))][7]=='L', 'ferry sector is not lava'
 
     verts, vmap, surfaces, walls = [], {}, [], []
     def vertex(x,y):
@@ -599,6 +638,7 @@ def compile_level(index, level):
     c3d2_core.dump_c3b(lvl, '/textures/custom/campaign/' + materials, str(path), None)
     write_entities(index, level)
     write_roofs(index, level)
+    (ROOT / ('res/levels/platforms%d.bin' % index)).write_bytes(encode_platforms(level))
     print('level %d: %s, %d cells, %d sectors, %d walls; jump required' %
           (index,level['name'],len(cells),len(rects),len(walls)))
 
@@ -624,6 +664,15 @@ def encode_entities(level):
         a,b = center((x,y))
         half = 17 if kind == 30 else 20 if kind == 40 else 14 if kind in (31,32,36,45) else 9 if kind == 44 else 7 if kind == 46 else 0  # machinery is non-solid
         data += struct.pack('>BhhBhh',kind,a+ox,b+oz,angle,half,half)
+    return bytes(data)
+
+
+def encode_platforms(level):
+    tracks = level.get('moving_platforms', [])
+    data = bytearray(struct.pack('>B', len(tracks)))
+    for x0,y0,x1,y1 in tracks:
+        data += struct.pack('>hhhh', (x0-7)*SCALE+SCALE//2, (y0-7)*SCALE+SCALE//2,
+                            (x1-7)*SCALE+SCALE//2, (y1-7)*SCALE+SCALE//2)
     return bytes(data)
 
 
@@ -653,9 +702,11 @@ def build_all_levels():
 if __name__ == '__main__':
     if sys.argv[1:] == ['--entities-only']:
         for index, level in enumerate(load_maps(), 1):
+            validate(level)
             write_entities(index, level)
             write_roofs(index, level)
-        print('Built entity sidecars for all campaign levels')
+            (ROOT / ('res/levels/platforms%d.bin' % index)).write_bytes(encode_platforms(level))
+        print('Built entity, roof and platform sidecars for all campaign levels')
     elif len(sys.argv) == 1:
         build_all_levels()
     else:

@@ -5,11 +5,41 @@ from pathlib import Path
 import sys
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'tools'))
-from build_campaign import load_maps, validate, encode_entities, encode_roofs
+from build_campaign import load_maps, validate, encode_entities, encode_roofs, encode_platforms
 levels = load_maps()
 for index, level in enumerate(levels, 1):
     assert encode_entities(level) == (root / ('res/levels/entities%d.bin' % index)).read_bytes(), ('stale entity sidecar', index)
     assert encode_roofs(level) == (root / ('res/levels/roofs%d.bin' % index)).read_bytes(), ('stale roof sidecar', index)
+    assert encode_platforms(level) == (root / ('res/levels/platforms%d.bin' % index)).read_bytes(), ('stale platform sidecar', index)
+# These layouts deliberately have distinct footprints; missions 13–16 put
+# an access card across a lava channel with a moving ferry.
+a = {(x,y) for y,row in enumerate(levels[11]['rows']) for x,c in enumerate(row) if c != '#'}
+b = {(x,y) for y,row in enumerate(levels[12]['rows']) for x,c in enumerate(row) if c != '#'}
+assert len(a ^ b) > 100, 'missions 12 and 13 have become too similar'
+for index in range(12,16):
+    level = levels[index]
+    cells, spawn, _ = validate(level)
+    required_key = 27 if index == 14 else 28
+    target = next((x,y) for kind,x,y in level['items'] if kind == required_key)
+    # Even with every door unlocked, no dry-land route reaches that key.
+    seen, queue = {spawn}, deque([spawn])
+    while queue:
+        x,y=queue.popleft()
+        for p in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+            if p in cells and p not in seen and level['rows'][p[1]][p[0]] != 'L':
+                seen.add(p); queue.append(p)
+    assert target not in seen, ('card bypasses ferry', index+1)
+    assert len(level.get('moving_platforms', [])) >= 1
+for index in (11,13,14,15):
+    assert levels[index].get('stair_flights') and any(h==48 for x,y,h in levels[index]['height_overrides'])
+broken = dict(levels[12]); broken['moving_platforms'] = [[4,8,8,9]]
+try: validate(broken)
+except AssertionError: pass
+else: raise AssertionError('diagonal ferry accepted')
+broken = dict(levels[11]); broken['stair_flights'] = [[11,4,0,-1,0]]
+try: validate(broken)
+except AssertionError: pass
+else: raise AssertionError('staircase without matching landings accepted')
 # The spawn/exit marker itself must not accidentally introduce a covered tile
 # into an otherwise outdoor yard. These mutations reproduced the floating roofs.
 for index, flag in ((0, 'sky_start'), (1, 'sky_start'), (8, 'sky_exit')):
@@ -146,14 +176,21 @@ with open('/tmp/chasm_campaign_paths.txt', 'w') as out:
         for x,y,axis in level.get('fences',[]):
             a,b = ((x-1,y),(x,y)) if axis=='v' else ((x,y-1),(x,y))
             fences.add(frozenset((a,b)))
+        ferries = {}
+        for x0,y0,x1,y1 in level.get('moving_platforms', []):
+            dx=(x1>x0)-(x1<x0); dy=(y1>y0)-(y1<y0)
+            a,b=(x0-dx,y0-dy),(x1+dx,y1+dy)
+            ferries[a]=b; ferries[b]=a
         def route_to(initial, dest):
             parents, q = {initial:None}, deque([initial])
             found = None
             while q:
                 state = q.popleft(); (x,y),mask = state
                 if (x,y) == dest: found=state; break
-                for p in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
-                    # The scripted route must not require intentional lava damage.
+                neighbours = [(x-1,y),(x+1,y),(x,y-1),(x,y+1)]
+                if (x,y) in ferries: neighbours.append(ferries[x,y])
+                for p in neighbours:
+                    # Ferry edges connect the safe banks without intentional lava damage.
                     if p not in cells or rows[p[1]][p[0]] == 'L' or abs(cells[p]-cells[x,y])>24 or frozenset(((x,y),p)) in fences: continue
                     if required.get(rows[p[1]][p[0]],0) & ~mask: continue
                     nxt = (p,mask | keys.get(p,0))
