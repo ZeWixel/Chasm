@@ -73,7 +73,8 @@ public final class DoorTest {
         wideEdge(11,11,12,0,1,42,-1);
         wideEdge(11,11,12,0,1,-42,-1);
         lockedDoor(0,1,0,15,10,GameWorld.ITEM_KEY_GREEN);
-        lockedDoor(1,0,1,16,7,GameWorld.ITEM_KEY_RED);
+        lockedDoor(1,1,0,10,12,GameWorld.ITEM_KEY_GREEN);
+        lockedDoor(1,1,0,21,14,GameWorld.ITEM_KEY_RED);
         lockedDoor(2,1,0,9,9,GameWorld.ITEM_KEY_GREEN);
         // The city gate is a real gold door after a level-floor covered passage.
         GameWorld city = new GameWorld(); city.loadLevel(8);

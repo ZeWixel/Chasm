@@ -68,8 +68,8 @@ public final class CampaignMaterialsTest {
                 ceiling(w,18,18,14); // service tunnel
             }
             if (level == 1) {
-                floor(w,3,2,2);  // exterior military base
-                floor(w,3,8,1);  // roofed military base
+                floor(w,3,13,2); // outdoor entry apron
+                floor(w,8,12,1); // guard post before the green-key gate
             }
             if (level == 8) {
                 floor(w,12,12,1); // cobbled street

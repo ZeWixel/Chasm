@@ -188,6 +188,19 @@ assert len(wall_slots) >= 10 and {21,23,30} <= wall_slots, 'MAP.01 room and lamp
 assert len({r[4] for r in power['floor_regions']}) >= 6, 'MAP.01 floors are too uniform'
 assert len({r[4] for r in power['ceiling_regions']}) >= 4, 'MAP.01 ceilings are too uniform'
 assert len(power['lights']) >= 10 and len(power['props']) >= 6, 'MAP.01 needs room lighting and industrial props'
+# M02 follows the minimap's long north/south base spine, western entry wing,
+# upper control ring, open east motor yard, and lower loading/cold-storage wing.
+military = levels[1]
+assert len(military['rows']) == 19 and all(len(row) == 28 for row in military['rows'])
+military_cells = sum(c != '#' for row in military['rows'] for c in row)
+assert 210 <= military_cells <= 256, ('M02 cell budget', military_cells)
+assert military['rows'][13][3] == 'S' and military['rows'][14][25] == 'E'
+assert military['rows'][12][11] == 'G' and military['rows'][14][22] == 'R'
+assert military['rows'][12].count('P') >= 4, 'M02 raised loading bay must require a jump'
+assert (28,8,12) in [tuple(item) for item in military['items']]
+assert (27,20,14) in [tuple(item) for item in military['items']]
+assert len(military['fences']) >= 2 and len(military['wall_regions']) >= 8
+assert len(military['lights']) >= 12, 'M02 needs distinct yard, control, and warehouse light pools'
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
 for name, slots in (('materials', (1,2)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4,5)), ('future', (1,2,4,5))):
