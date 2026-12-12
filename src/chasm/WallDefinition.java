@@ -93,6 +93,9 @@ public final class WallDefinition {
         return (wallFlags & FLAG_TRANSPARENT) != 0;
     }
 
+    /** Type 50 is a masked, sight-permeable but physically solid fence portal. */
+    public final boolean isMaskedFence() { return (wallType & 0xFF) == 50; }
+
     public final boolean isDoor() {
         return (wallFlags & FLAG_DOOR) != 0;
     }
