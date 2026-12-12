@@ -11,6 +11,11 @@ public final class CampaignMaterialsTest {
         require(s != null && (s.ceilingTextureId & 255) == expected,
                 "wrong physical floor at " + x + "," + y);
     }
+    private static void ceiling(GameWorld w, int x, int y, int expected) {
+        SectorData s = w.getSectorDataAtPoint(c(x), c(y));
+        require(s != null && (s.floorTextureId & 255) == expected,
+                "wrong physical ceiling at " + x + "," + y);
+    }
     public static void main(String[] args) throws Exception {
         GameWorld w = new GameWorld();
         for (int level=0; level<GameWorld.NUM_LEVELS; level++) {
@@ -31,14 +36,15 @@ public final class CampaignMaterialsTest {
                 // Legacy renderer field names are inverted: ceilingTexture is the physical floor.
                 int floorSlot = s.ceilingTextureId & 255;
                 int ceilingSlot = s.floorTextureId & 255;
-                require(level < 4 ? floorSlot==(ceilingSlot==51 ? 2 : 1)
+                require(level == 0 ? floorSlot==1 || floorSlot==2 || floorSlot==6 || floorSlot==10 || floorSlot==17 || floorSlot==18 || floorSlot==19 || floorSlot==21
+                        : level < 4 ? floorSlot==(ceilingSlot==51 ? 2 : 1)
                         : level >= 12 ? floorSlot==1 || floorSlot==4 || floorSlot==5 || floorSlot==39
                         : level < 8 ? floorSlot==1 || floorSlot==3 || floorSlot==39
                         : floorSlot==1 || floorSlot==3 || floorSlot==4, "wrong floor for setting level " + (level+1) + " sector " + i);
                 if (level>=12) require(floorSlot!=2, "future ceiling lights used as floor");
                 require(s.ceilingTexture != null && Arrays.equals(s.ceilingTexture.pixelData, set.getFlatTexture(floorSlot).pixelData), "incorrect floor binding");
                 if (ceilingSlot == 51) require(s.floorTexture == null, "sky ceiling has a texture");
-                else require((ceilingSlot == 2 || (level>=8 && level<12 && ceilingSlot==5)) && s.floorTexture != null && Arrays.equals(s.floorTexture.pixelData, set.getFlatTexture(ceilingSlot).pixelData), "incorrect ceiling binding");
+                else require((ceilingSlot == 2 || (level == 0 && (ceilingSlot==7 || ceilingSlot==14 || ceilingSlot==23 || ceilingSlot==29)) || (level>=8 && level<12 && ceilingSlot==5)) && s.floorTexture != null && Arrays.equals(s.floorTexture.pixelData, set.getFlatTexture(ceilingSlot).pixelData), "incorrect ceiling binding");
             }
             if (level < 4) {
                 // The industrial episode is intentionally evenly and brightly lit:
@@ -49,9 +55,16 @@ public final class CampaignMaterialsTest {
                 require(maxLight - minLight >= 3, "sector lighting has no contrast level " + (level+1));
             }
             if (level == 0) {
-                floor(w,3,14,2); // exterior near the starting position
-                floor(w,3,6,1);  // roofed industrial room
-                floor(w,12,12,1); // indoor corridor
+                floor(w,3,14,2); // rain-soaked service apron
+                floor(w,4,4,6);  // brick office wing
+                floor(w,9,4,10); // control room
+                floor(w,18,10,19); // lit side machinery room
+                floor(w,10,18,21); // power chamber
+                ceiling(w,9,4,7);   // control-room panels
+                ceiling(w,18,4,23); // turbine lamps
+                ceiling(w,18,10,29); // side-room luminaire
+                ceiling(w,10,18,23); // power chamber lights
+                ceiling(w,18,18,14); // service tunnel
             }
             if (level == 1) {
                 floor(w,3,2,2);  // exterior military base

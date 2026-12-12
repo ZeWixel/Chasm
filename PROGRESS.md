@@ -377,3 +377,4 @@ unzip -l releases/ChasmTheRift.jar | grep -E "level|models.bin|open/"
 
 
 - Sector lighting is baked from authored `lights` in `tools/campaign/levels.json`: daylight, lava glow, door lamps and room lights create contrast. Weapon sprites use the same palette exposure curve, so they darken in dark sectors and brighten under muzzle flash.
+- MAP.01 was reshaped from the user's mini-map reference into a 245-cell branched power station: fenced outdoor generator court, distinct brick/control/turbine/service rooms, locked connectors and a mandatory raised catwalk. Added region-specific wall/floor/ceiling slots (including lit wall panels), 12 room/court lights and industrial props while retaining the 256-cell limit.

@@ -167,6 +167,19 @@ for index, level in enumerate(levels, 1):
         assert any(rows[y][x] in 'DGRY' or (x,y) in {(lx,ly) for lx,ly,i,r in lights} for x,y in indoor), ('no indoor light', index)
     if any(c == 'L' for row in rows for c in row):
         assert any(rows[y][x] == 'L' for x,y,i,r in lights), ('lava without glow', index)
+# MAP.01 follows the screenshot minimap's branched service corridors, outdoor
+# generator court and separate control/turbine rooms while staying under 256 cells.
+power = levels[0]
+power_cells = sum(c != '#' for row in power['rows'] for c in row)
+assert 220 <= power_cells <= 256, ('MAP.01 cell budget', power_cells)
+assert sum(c in 'DGRY' for row in power['rows'] for c in row) >= 8, 'MAP.01 needs multiple gated room links'
+assert sum(c == 'P' for row in power['rows'] for c in row) >= 3, 'MAP.01 turbine catwalk must require a jump'
+assert len(power.get('fences', [])) >= 12, 'MAP.01 generator court lost its fence'
+wall_slots = {r[4] for r in power['wall_regions']}
+assert len(wall_slots) >= 10 and {21,23,30} <= wall_slots, 'MAP.01 room and lamp wall textures missing'
+assert len({r[4] for r in power['floor_regions']}) >= 6, 'MAP.01 floors are too uniform'
+assert len({r[4] for r in power['ceiling_regions']}) >= 4, 'MAP.01 ceilings are too uniform'
+assert len(power['lights']) >= 10 and len(power['props']) >= 6, 'MAP.01 needs room lighting and industrial props'
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
 for name, slots in (('materials', (1,2)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4,5)), ('future', (1,2,4,5))):

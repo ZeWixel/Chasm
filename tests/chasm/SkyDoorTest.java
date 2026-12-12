@@ -20,9 +20,9 @@ public final class SkyDoorTest {
                 for(int i=0;i<w.monCount;i++) w.monState[i]=GameWorld.MSTATE_INACTIVE;
                 for(int i=0;i<w.itemCount;i++) w.itemActive[i]=false;
                 for(int i=0;i<w.propCount;i++) w.propActive[i]=false;
-                w.playerBody.x=c(3); w.playerBody.z=c(11);
+                w.playerBody.x=c(7); w.playerBody.z=c(12);
                 w.playerBody.rotation=MathUtils.HALF_CIRCLE;
-                SectorData door=w.getSectorDataAtPoint(c(3),c(9));
+                SectorData door=w.getSectorDataAtPoint(c(6),c(10));
                 require(GameWorld.isDoorSector(door), "expected exterior door");
                 door.ceilingHeight=(short)h;
                 Sprite[] saved=new Sprite[w.sectors.length];

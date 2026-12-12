@@ -34,7 +34,8 @@ public final class ReferenceMaterialsTest {
                 int expected=a.x!=b.x ? ((a.x>>16)*(b.x>a.x?1:-1)) & 127
                                         : ((a.y>>16)*(b.y>a.y?1:-1)) & 127;
                 require((surf.textureOffsetX & 65535)==expected,"wall texture phase level "+(level+1));
-                if(level<4) require(tex==1 || tex==10,"random industrial panel");
+                if(level==0) require(tex==1 || tex==6 || tex==9 || tex==10 || tex==21 || tex==23 || tex==28 || tex==30 || tex==32 || tex==34 || tex==36 || tex==42,"random MAP.01 room panel");
+                else if(level<4) require(tex==1 || tex==10,"random industrial panel");
                 else if(level<8) require(tex==1 || tex==4,"random Egyptian mural");
                 else if(level<12) require(tex==1 || tex==2 || tex>=20 && tex<=22,"random medieval wall");
                 else require(tex==5,"random future wall");

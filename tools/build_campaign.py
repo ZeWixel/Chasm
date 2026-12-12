@@ -87,12 +87,20 @@ def validate(level):
             if c not in 'DGRY': continue
             solid = lambda p: p not in cells
             assert (solid((x-1,y)) and solid((x+1,y))) or (solid((x,y-1)) and solid((x,y+1))), 'door missing supporting jambs'
-    # Room-specific texture overrides are reserved for the medieval palette.
+    # Region materials let hand-authored maps use distinct room/corridor art.
     for x0,y0,x1,y1,tex in level.get('wall_regions', []):
-        assert level.get('theme') == 'medieval'
         assert 0 <= x0 <= x1 < len(rows[0]) and 0 <= y0 <= y1 < len(rows)
-        assert 20 <= tex <= 22
+        if level.get('theme') == 'medieval':
+            assert 20 <= tex <= 22
+        else:
+            assert 1 <= tex <= 45
         assert any((x,y) in cells for y in range(y0,y1+1) for x in range(x0,x1+1))
+    for field in ('floor_regions', 'ceiling_regions'):
+        for x0,y0,x1,y1,tex in level.get(field, []):
+            assert 0 <= x0 <= x1 < len(rows[0]) and 0 <= y0 <= y1 < len(rows)
+            assert 1 <= tex <= 38
+            assert any((x,y) in cells and not is_sky(level,x,y)
+                       for y in range(y0,y1+1) for x in range(x0,x1+1))
     # Decorative shutters lie on a solid street-facing house wall. They are
     # opaque texture panels, not portals or changes to the collision mesh.
     windows = level.get('facade_windows', [])
@@ -201,10 +209,11 @@ def validate(level):
     phantom_count = sum(m[0] == 13 for m in level['monsters'])
     assert phantom_count <= 1
     assert sum(p[0] == 41 for p in props) == 3 * phantom_count, 'phantom needs three switches'
-    assert sum(p[0] == 42 for p in props) == phantom_count, 'phantom needs one light marker'
+    assert sum(p[0] == 42 for p in props) >= phantom_count, 'phantom needs one light marker'
     if phantom_count:
-        light = next(p for p in props if p[0] == 42)
-        assert is_sky(level, light[1], light[2]), 'phantom light must be open to sky'
+        sky_lights = [p for p in props if p[0] == 42 and is_sky(level,p[1],p[2])]
+        assert sky_lights, 'phantom light must be open to sky'
+        light = sky_lights[0]
         assert len({(p[1],p[2]) for p in props if p[0] == 41}) == 3, 'switches must be distinct'
     judge_count = sum(m[0] == 14 for m in level['monsters'])
     assert judge_count <= 1
@@ -489,6 +498,11 @@ def compile_level(index, level):
                 fence_points.add(frozenset(((x*SUBDIVISIONS+i,y*SUBDIVISIONS),
                                              (x*SUBDIVISIONS+i+1,y*SUBDIVISIONS))))
             isolated.update(((x,y-1),(x,y)))
+    def material_region(field, x, y):
+        for rx0,ry0,rx1,ry1,slot in level.get(field, []):
+            if rx0 <= x <= rx1 and ry0 <= y <= ry1:
+                return slot
+        return None
     def zone(mx,my):
         x,y = extras.get((mx,my), (mx//SUBDIVISIONS,my//SUBDIVISIONS))
         c = rows[y][x]
@@ -506,6 +520,11 @@ def compile_level(index, level):
             group = (x,y,'stair', 1 if tread in (1,2) else tread)
         else:
             group = (x,y) if kind in 'DGRY' or (x,y) in isolated else ('lava' if kind == 'L' else None)
+            if group is None and any(level.get(field) for field in
+                                      ('wall_regions','floor_regions','ceiling_regions')):
+                group = ('material', material_region('wall_regions',x,y),
+                         material_region('floor_regions',x,y) if not sky else None,
+                         material_region('ceiling_regions',x,y) if not sky else None)
         return (height, sky, group, OUTDOOR_CEILING if sky else INDOOR_CEILING, kind)
     rects, owners = [], {}
     for x0,y0 in sorted(microcells, key=lambda p:(p[1],p[0])):
@@ -631,6 +650,11 @@ def compile_level(index, level):
             # rough paved ground. Never assign its wood (4) or sand (5) to
             # industrial rooms or courtyards based on arbitrary sector IDs.
             floor_tex = 2 if sky else 1
+        if not sky and kind != 'L':
+            for rx0,ry0,rx1,ry1,slot in level.get('floor_regions', []):
+                if rx0 <= x0//SUBDIVISIONS <= rx1 and ry0 <= y0//SUBDIVISIONS <= ry1:
+                    floor_tex = slot
+                    break
         # All treads in a flight share the same material/light, so the visible
         # bands are actual changes in height, not unrelated texture patches.
         macro = ((x0+x1)//(2*SUBDIVISIONS), (y0+y1)//(2*SUBDIVISIONS)) if kind in door_types else (x0//SUBDIVISIONS, y0//SUBDIVISIONS)
@@ -647,7 +671,7 @@ def compile_level(index, level):
             if index <= 4:
                 # The industrial episode's enclosed rooms need strong, broad
                 # ambient illumination to counter depth attenuation in the renderer.
-                light_level = 13
+                light_level = 14
             else:
                 light_level = {'egypt': 8, 'medieval': 8, 'future': 8}.get(theme, 8)
         if macro in stairs:
@@ -672,6 +696,12 @@ def compile_level(index, level):
             light_level = max(minimum_light, min(15, light_level))
         light = light_level << 4
         ceiling_tex = 51 if sky else 5 if theme == 'medieval' and region in (20,21) else 2
+        if not sky:
+            cell_x, cell_y = x0//SUBDIVISIONS, y0//SUBDIVISIONS
+            for rx0,ry0,rx1,ry1,slot in level.get('ceiling_regions', []):
+                if rx0 <= cell_x <= rx1 and ry0 <= cell_y <= ry1:
+                    ceiling_tex = slot
+                    break
         sectors.append(dict(floor=h, ceil=ceiling, ceil_tex=ceiling_tex,
                             floor_tex=floor_tex,
                             light_packed=light,

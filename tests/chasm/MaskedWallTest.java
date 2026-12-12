@@ -25,11 +25,11 @@ public final class MaskedWallTest {
         }
         require(fences>0,"no masked fences in level");
         for(int i=0;i<w.monCount;i++) w.monState[i]=GameWorld.MSTATE_INACTIVE;
-        w.playerBody.x=c(4); w.playerBody.z=c(10); w.playerBody.rotation=MathUtils.QUARTER_CIRCLE;
-        require(w.hasLineOfSight(c(4),c(10),c(5),c(10)), "fence should allow sight/shots");
+        w.playerBody.x=c(9); w.playerBody.z=c(12); w.playerBody.rotation=MathUtils.QUARTER_CIRCLE;
+        require(w.hasLineOfSight(c(9),c(12),c(10),c(12)), "fence should allow sight/shots");
         for(int i=0;i<20;i++) w.movePlayer(6<<16,0,0);
-        require(w.playerBody.x < ((5-7)*96 << 16), "player crossed solid fence");
-        w.playerBody.x=c(4); w.playerBody.z=c(10);
+        require(w.playerBody.x < ((10-7)*96 << 16), "player crossed solid fence");
+        w.playerBody.x=c(9); w.playerBody.z=c(12);
         int[] background=render(w,false), withFence=render(w,true);
         int changed=0, retained=0;
         for(int y=40;y<200;y++) for(int x=40;x<200;x++) {
@@ -54,7 +54,7 @@ public final class MaskedWallTest {
         require(covered>10, "near model did not overlap fence");
         require(mistakes==0, "fence incorrectly covered near model: " + mistakes + "/" + covered);
         // An enemy behind the fence should be covered by bars but visible in holes.
-        w.monX[0]=c(5); w.monZ[0]=c(10);
+        w.monX[0]=c(10); w.monZ[0]=c(12);
         w.monSector[0]=w.getSectorAtPoint(w.monX[0],w.monZ[0]);
         int[] farNoFence=render(w,false), farFence=render(w,true);
         int farBars=0, farHoles=0;
