@@ -2,6 +2,7 @@ package chasm;
 
 import java.io.DataInputStream;
 import java.io.InputStream;
+import javax.microedition.lcdui.Image;
 
 /**
  * 3D Polygonal Mesh + Keyframe Vertex Animation + Dismemberment Submodels
@@ -58,13 +59,16 @@ public final class Model3D {
     public int[] triVertRGB1;
     public int[] triVertRGB2;
 
-    // Texture Mapping: per-triangle corner UVs (texel U 0..63, texel V 0..texH-1), 3 entries per triangle
+    // Texture Mapping: per-triangle UVs in texels of the actual atlas.
     public byte[] triU;
     public short[] triV;
 
-    // Texture atlas for texture mapping: 64 texels wide, 8-bit palette indices (index 0/255 = holes)
+    // Texture atlas: 32 or 64 texels wide, 8-bit palette indices (index 0/255 = holes)
     public byte[] texData;
     public int texH;
+    public int texW;
+    /** Optional palette loaded from the editable PNG atlas. */
+    public int[] texPalette;
 
     // Keyframe vertex positions: frameVerts[frame][v * 3 + 0..2] in 1/2048 tile units
     public short[][] frameVerts;
@@ -97,10 +101,12 @@ public final class Model3D {
         m.triV = new short[tc * 3];
 
         // Texture atlas (texH = 0 for detached limbs, which reuse the parent's atlas)
-        int th = dis.readUnsignedShort();
+        int header = dis.readUnsignedShort();
+        int th = header & 0x7fff;
         m.texH = th;
+        m.texW = (header & 0x8000) != 0 ? 32 : 64;
         if (th > 0) {
-            m.texData = new byte[th * 64];
+            m.texData = new byte[th * m.texW];
             dis.readFully(m.texData);
         }
 
@@ -145,6 +151,68 @@ public final class Model3D {
         return m;
     }
 
+    // Decode each atlas only once across worlds and share the compact indexed data.
+    private static final byte[][] OPEN_ATLAS = new byte[256][];
+    private static final int[][] OPEN_PALETTE = new int[256][];
+    private static final boolean[] OPEN_ATTEMPTED = new boolean[256];
+    /** Load editable atlas; retain baked data if missing/invalid, quantize excess colours. */
+    private static void loadPngAtlas(Model3D model, int id) {
+        if (model.texData == null || model.texH <= 0 || id < 0 || id >= OPEN_ATLAS.length) return;
+        if (OPEN_ATTEMPTED[id]) {
+            if (OPEN_ATLAS[id] != null && OPEN_ATLAS[id].length == model.texData.length) {
+                model.texData = OPEN_ATLAS[id]; model.texPalette = OPEN_PALETTE[id];
+            }
+            return;
+        }
+        OPEN_ATTEMPTED[id] = true;
+        InputStream in = null;
+        try {
+            String name = (id < 10 ? "0" : "") + id;
+            in = Model3D.class.getResourceAsStream("/open/textures/models/model_" + name + ".png");
+            if (in == null) return;
+            Image img = Image.createImage(in);
+            if (img.getWidth() != model.texW || img.getHeight() != model.texH) return;
+            int[] row = new int[model.texW], palette = new int[256], keys = new int[512], values = new int[512];
+            int[] approximate = new int[4096];
+            byte[] data = new byte[model.texData.length]; int colors = 0;
+            for (int y = 0; y < model.texH; y++) {
+                img.getRGB(row, 0, model.texW, 0, y, model.texW, 1);
+                for (int x = 0; x < model.texW; x++) {
+                    int argb = row[x];
+                    if ((argb >>> 24) < 128) { data[y * model.texW + x] = 0; continue; }
+                    int color = argb & 0xffffff;
+                    int h = ((color * 31) ^ (color >>> 10)) & 511;
+                    while (values[h] != 0 && keys[h] != color) h = (h + 1) & 511;
+                    int index = values[h];
+                    if (index == 0 && colors < 254) {
+                        values[h] = index = ++colors; keys[h] = color; palette[colors] = color;
+                    } else if (index == 0) {
+                        // Cache nearest palette entries by 12-bit RGB to cap work and
+                        // memory when an edited PNG contains thousands of colours.
+                        int bucket = ((color >> 12) & 0xf00) | ((color >> 8) & 0xf0) | ((color >> 4) & 15);
+                        index = approximate[bucket];
+                        if (index == 0) {
+                            int best = Integer.MAX_VALUE;
+                            for (int j = 1; j <= colors; j++) {
+                                int c = palette[j], dr = ((color >> 16) & 255) - ((c >> 16) & 255);
+                                int dg = ((color >> 8) & 255) - ((c >> 8) & 255), db = (color & 255) - (c & 255);
+                                int distance = dr * dr + dg * dg + db * db;
+                                if (distance < best) { best = distance; index = j; }
+                            }
+                            approximate[bucket] = index;
+                        }
+                    }
+                    data[y * model.texW + x] = (byte)index;
+                }
+            }
+            OPEN_ATLAS[id] = data; OPEN_PALETTE[id] = palette;
+            model.texData = data; model.texPalette = palette;
+        } catch (Exception ignored) {
+        } catch (OutOfMemoryError ignored) {
+            // The compact built-in atlas remains usable on memory-limited phones.
+        } finally { if (in != null) try { in.close(); } catch (Exception ignored) {} }
+    }
+
     public static Model3D[] loadAllModels(String resourcePath) {
         try {
             InputStream is = Model3D.class.getResourceAsStream(resourcePath);
@@ -155,6 +223,7 @@ public final class Model3D {
 
             for (int i = 0; i < count; i++) {
                 Model3D m = readMesh(dis);
+                if ("/models.bin".equals(resourcePath)) loadPngAtlas(m, i);
                 int subCount = dis.readUnsignedByte();
                 if (subCount > 0) {
                     m.submodels = new Model3D[subCount];
@@ -163,6 +232,8 @@ public final class Model3D {
                         // Detached limbs are cut from the same .CAR, so they share its texture atlas.
                         sub.texData = m.texData;
                         sub.texH = m.texH;
+                        sub.texW = m.texW;
+                        sub.texPalette = m.texPalette;
                         m.submodels[s] = sub;
                     }
                 }

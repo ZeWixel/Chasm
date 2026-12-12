@@ -14,31 +14,31 @@ public class PortalRenderer {
 // ==================== Screen Resolution Constants ====================
 
     /** Screen width in pixels */
-    public static final int VIEWPORT_WIDTH = 240;
+    public static int VIEWPORT_WIDTH = 240;
 
     /** Screen height in pixels */
-    public static final int VIEWPORT_HEIGHT = 288;
+    public static int VIEWPORT_HEIGHT = 288;
 
     /** Half of screen width (horizontal center) */
-    public static final int HALF_VIEWPORT_WIDTH = VIEWPORT_WIDTH / 2;
+    public static int HALF_VIEWPORT_WIDTH = VIEWPORT_WIDTH / 2;
 
     /** Half of screen height (vertical center) */
-    public static final int HALF_VIEWPORT_HEIGHT = VIEWPORT_HEIGHT / 2;
+    public static int HALF_VIEWPORT_HEIGHT = VIEWPORT_HEIGHT / 2;
 
     /** Maximum valid X coordinate */
-    public static final int MAX_VIEWPORT_X = VIEWPORT_WIDTH - 1;
+    public static int MAX_VIEWPORT_X = VIEWPORT_WIDTH - 1;
 
     /** Maximum valid Y coordinate */
-    public static final int MAX_VIEWPORT_Y = VIEWPORT_HEIGHT - 1;
+    public static int MAX_VIEWPORT_Y = VIEWPORT_HEIGHT - 1;
 
     /** Total number of pixels in screen buffer */
-    public static final int SCREEN_BUFFER_SIZE = VIEWPORT_WIDTH * VIEWPORT_HEIGHT;
+    public static int SCREEN_BUFFER_SIZE = VIEWPORT_WIDTH * VIEWPORT_HEIGHT;
 
     /** Half screen width in fixed-point 16.16 format */
-    public static final int HALF_VIEWPORT_WIDTH_FP = HALF_VIEWPORT_WIDTH << 16;
+    public static int HALF_VIEWPORT_WIDTH_FP = HALF_VIEWPORT_WIDTH << 16;
 
     /** Half screen height in fixed-point 16.16 format */
-    private static final int HALF_VIEWPORT_HEIGHT_FP = HALF_VIEWPORT_HEIGHT << 16;
+    private static int HALF_VIEWPORT_HEIGHT_FP = HALF_VIEWPORT_HEIGHT << 16;
 
 // ==================== Rendering Constants ====================
 
@@ -49,7 +49,7 @@ public class PortalRenderer {
      * Projection constant for perspective transformation.
      * Calculated as HALF_SCREEN_WIDTH << 48 for 90° horizontal FOV.
      */
-    private static final long PROJECTION_CONSTANT = (long) HALF_VIEWPORT_WIDTH << 48;
+    private static long PROJECTION_CONSTANT = (long) HALF_VIEWPORT_WIDTH << 48;
 
     /** Fixed-point rounding constant (0.5 in 16.16 format) */
     private static final int FP_HALF = 32768;
@@ -107,6 +107,48 @@ public class PortalRenderer {
     /** Count of currently visible objects */
     public static int visibleObjectsCount;
 
+    public static boolean flatSurfaces = false;
+    public static boolean profiling = false;
+    // Package-private reference switches for pixel-exact renderer regression tests.
+    static boolean skipEmptyPortalTextureMath = true;
+    static boolean earlyWallFrustumReject = true;
+    public static int profileLeaves, profileWalls, profileModels;
+    // Per-frame breakdown, measured only in DEV MODE.
+    public static int profileVertexMs, profileGeometryMs, profileEntitiesMs;
+    public static int profileScanMs, profileScanSamples, profileScanCursor, profileScanPhase, profileBucketMs;
+    // Sample model work for all populated leaves on one in four frames.
+    public static boolean profileModelSample;
+    public static int profileModelMs, profileModelLeaves;
+
+    /** Reconfigure only on the render thread, between frames. */
+    public static boolean fastSpriteResolution;
+
+    public static void setFastResolution(boolean fast) {
+        setViewport(fast ? 120 : 240, fast ? 144 : 288, fast);
+    }
+
+    /** Set the actual pixel dimensions, no screen scaling. */
+    public static void setViewport(int w, int h, boolean fast) {
+        if (w < 2 || h < 2 || w > 2048 || h > 2048) throw new IllegalArgumentException("viewport size");
+        fastSpriteResolution = fast;
+        if (w == VIEWPORT_WIDTH && h == VIEWPORT_HEIGHT) return;
+        int[] replacement = new int[w * h];
+        VIEWPORT_WIDTH = w; VIEWPORT_HEIGHT = h;
+        HALF_VIEWPORT_WIDTH = w / 2; HALF_VIEWPORT_HEIGHT = h / 2;
+        MAX_VIEWPORT_X = w - 1; MAX_VIEWPORT_Y = h - 1;
+        SCREEN_BUFFER_SIZE = w * h;
+        HALF_VIEWPORT_WIDTH_FP = HALF_VIEWPORT_WIDTH << 16;
+        HALF_VIEWPORT_HEIGHT_FP = HALF_VIEWPORT_HEIGHT << 16;
+        PROJECTION_CONSTANT = (long) HALF_VIEWPORT_WIDTH << 48;
+        screenBuffer = replacement;
+        renderUtils = null; angleCorrectionTable = null; reciprocalTable = null;
+        ceilRunStart = null; ceilRunEnd = null; floorRunStart = null; floorRunEnd = null;
+        floorRunMin = ceilRunMin = Integer.MAX_VALUE;
+        floorRunMax = ceilRunMax = -1;
+        Sector.releaseClipArrays();
+        initialize();
+    }
+
     public static void initialize() {
         MathUtils.initializeMathTables();
         initializeClipHistory();
@@ -127,17 +169,19 @@ public class PortalRenderer {
             }
         }
         if (reciprocalTable == null) {
-            reciprocalTable = new int[VIEWPORT_HEIGHT + 1];
+            // Used for both horizontal spans and vertical perspective.
+            int reciprocalLimit = Math.max(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+            reciprocalTable = new int[reciprocalLimit + 1];
             reciprocalTable[0] = 0;
-            for (int i = 1; i <= VIEWPORT_HEIGHT; i++) {
+            for (int i = 1; i <= reciprocalLimit; i++) {
                 reciprocalTable[i] = 65536 / i;
             }
         }
-        skyboxScaleX = MathUtils.fixedPointDivide(65536, 17301600);
+        skyboxScaleX = MathUtils.fixedPointDivide(65536, 17301600) * 240 / VIEWPORT_WIDTH;
         skyboxAngleFactor = MathUtils.fixedPointMultiply(
                 MathUtils.fixedPointDivide(65536, 15794176), 102943
-        );
-        skyboxScaleY = MathUtils.fixedPointDivide(65536, 18874368);
+        ) * 240 / VIEWPORT_WIDTH;
+        skyboxScaleY = MathUtils.fixedPointDivide(65536, 18874368) * 288 / VIEWPORT_HEIGHT;
         skyboxOffsetFactor = MathUtils.fixedPointDivide(65536, 411775);
     }
 
@@ -169,6 +213,7 @@ public class PortalRenderer {
 
     /** Current skybox texture */
     private static Texture skyboxTexture;
+    private static int[] roofSky;
 
     /** Average neutral sky color used by the optional flat-sky mode. */
     private static int skyFlatColor = 0xFF405070;
@@ -244,6 +289,20 @@ public class PortalRenderer {
 
         if (startPoint.y <= NEAR_CLIP_DISTANCE && endPoint.y <= NEAR_CLIP_DISTANCE) {
             return false;
+        }
+
+        // When both endpoints are already in front of the near plane, a
+        // segment wholly outside either frustum half-plane cannot contribute.
+        // Reject it before the much more expensive texture-length calculation.
+        // Segments crossing the near plane still use the original clipping path.
+        if (earlyWallFrustumReject && startPoint.y >= NEAR_CLIP_DISTANCE
+                && endPoint.y >= NEAR_CLIP_DISTANCE) {
+            long left0 = (long)startPoint.y + startPoint.x;
+            long left1 = (long)endPoint.y + endPoint.x;
+            if (left0 < 0 && left1 < 0) return false;
+            long right0 = (long)startPoint.y - startPoint.x;
+            long right1 = (long)endPoint.y - endPoint.x;
+            if (right0 < 0 && right1 < 0) return false;
         }
 
         int textureStartU = textureOffset << 16;
@@ -418,7 +477,7 @@ public class PortalRenderer {
                     screenEndX, screenCeilingEndY, screenFloorEndY, screenFloorEndY, screenFloorEndY, screenEnd.y,
                     clippedTextureStartU + textureOffsetX, clippedTextureEndU - clippedTextureStartU,
                     adjustedTextureOffsetY, wallHeight, adjustedTextureOffsetY, wallHeight,
-                    -cameraX, -cameraZ, viewAngle, relativeCeilingHeight, relativeFloorHeight);
+                    -cameraX, -cameraZ, viewAngle, relativeCeilingHeight, relativeFloorHeight, false);
         }
     }
 
@@ -516,7 +575,8 @@ public class PortalRenderer {
                     screenEndX, frontCeilingEndY, backCeilingEndY, backFloorEndY, frontFloorEndY, screenEnd.y,
                     clippedTextureStartU + textureOffsetX, clippedTextureEndU - clippedTextureStartU,
                     upperTextureOffset, upperWallHeight, lowerTextureOffset, lowerWallHeight,
-                    -cameraX, -cameraZ, viewAngle, frontCeilingHeight, frontFloorHeight);
+                    -cameraX, -cameraZ, viewAngle, frontCeilingHeight, frontFloorHeight,
+                    frontSector.floorTexture == null && backSector.floorTexture != null);
         }
     }
 
@@ -554,6 +614,69 @@ public class PortalRenderer {
         }
     }
 
+    /** Draw a masked middle texture over the already-rendered far geometry.
+     * The portal clip is left intact; transparent texels retain the actual world
+     * or entity behind them, not the sky colour. Called in back-to-front order. */
+    static boolean drawMaskedWalls = true;
+
+    private static void renderMaskedFence(WallSegment segment, Point2D[] transformedVertices, int cameraY) {
+        WallDefinition wall = segment.wallDefinition;
+        if (!drawMaskedWalls || wall.disabled || !wall.isMaskedFence() || wall.backSurface == null) return;
+        WallSurface front = segment.isFrontFacing ? wall.frontSurface : wall.backSurface;
+        WallSurface back = segment.isFrontFacing ? wall.backSurface : wall.frontSurface;
+        SectorData a = front.linkedSector, b = back.linkedSector;
+        int top = Math.min(a.ceilingHeight, b.ceilingHeight);
+        int bottom = Math.max(a.floorHeight, b.floorHeight);
+        if (top <= bottom) return;
+        int relativeTop = -cameraY + (-top << 16);
+        int relativeBottom = -cameraY + (-bottom << 16);
+        if (!clipAndProjectWallSegment(transformedVertices[segment.startVertexIndex & 0xFFFF],
+                transformedVertices[segment.endVertexIndex & 0xFFFF], relativeTop, relativeBottom,
+                segment.textureOffset & 0xFFFF)) return;
+        int sx = (clippedWallStart.x + HALF_VIEWPORT_WIDTH_FP) >> 16;
+        int ex = (clippedWallEnd.x + HALF_VIEWPORT_WIDTH_FP) >> 16;
+        if (sx >= VIEWPORT_WIDTH || ex < 0 || ex < sx) return;
+        int ty0 = (projectedCeilingStart + HALF_VIEWPORT_HEIGHT_FP) >> 16;
+        int ty1 = (projectedCeilingEnd + HALF_VIEWPORT_HEIGHT_FP) >> 16;
+        int by0 = (projectedFloorStart + HALF_VIEWPORT_HEIGHT_FP) >> 16;
+        int by1 = (projectedFloorEnd + HALF_VIEWPORT_HEIGHT_FP) >> 16;
+        int count = ex - sx + 1;
+        int tstep = ((ty1 - ty0) << 16) / count;
+        int bstep = ((by1 - by0) << 16) / count;
+        int from = Math.max(0, sx), to = Math.min(MAX_VIEWPORT_X, ex);
+        int ty = (ty0 << 16) + (from-sx)*tstep + FP_HALF;
+        int by = (by0 << 16) + (from-sx)*bstep + FP_HALF;
+        Texture tex = LevelLoader.getTexture(front.mainTextureId);
+        int startDepth = clippedWallStart.y, endDepth = clippedWallEnd.y;
+        long range = (long)startDepth - endDepth;
+        long denominator = ((long)count << 16) * endDepth;
+        int startU = clippedTextureStartU + ((front.textureOffsetX & 0xFFFF) << 16);
+        int rangeU = clippedTextureEndU - clippedTextureStartU;
+        for (int x = from; x <= to; x++, ty += tstep, by += bstep) {
+            int y0 = ty >> 16, y1 = by >> 16;
+            if (y1 <= y0 || Sector.floorClip[x] >= Sector.ceilingClip[x]) continue;
+            long off = (long)(x - sx) << 16;
+            long divisor = (denominator + off * range) >> 16;
+            if (divisor == 0) continue;
+            int u = (int)(((long)startDepth * off) / divisor);
+            int texX = (int)(((long)u * rangeU >> 16) + startU) >> 16;
+            int depthFactor = (int)((long)startDepth - (range >> 16) * u) >> 22;
+            int light = a.getLightLevel() - depthFactor;
+            if (light < 0) light = 0; else if (light > 15) light = 15;
+            int[] palette = tex.colorPalettes[light];
+            byte[] column = tex.getPixelRowFast(texX);
+            int lo = Math.max(y0, Math.max(0, Sector.floorClip[x]));
+            int hi = Math.min(y1, Math.min(MAX_VIEWPORT_Y, Sector.ceilingClip[x]));
+            int vStep = ((top - bottom - 1) << 16) / (y1-y0);
+            int v = (lo-y0)*vStep + ((front.textureOffsetY & (tex.height-1)) << 16);
+            for (int y = lo; y <= hi; y++, v += vStep) {
+                int packed = column[(v >> 16) & (tex.height-1)];
+                int color = (texX & 1) == 0 ? (packed >> 4) & 15 : packed & 15;
+                if ((tex.transparentMask & (1 << color)) == 0) screenBuffer[y*VIEWPORT_WIDTH+x] = palette[color];
+            }
+        }
+    }
+
     /**
      * Renders all dynamic objects (sprites) within a sector.
      *
@@ -583,7 +706,22 @@ public class PortalRenderer {
      * @param playerAngle Player view angle
      */
     static void renderWorld(int playerX, int playerY, int playerZ, int playerAngle) {
+        profileLeaves = profileWalls = profileModels = 0;
+        profileVertexMs = profileGeometryMs = profileEntitiesMs = 0;
+        profileScanMs = profileScanSamples = profileScanCursor = profileBucketMs = 0;
+        profileModelMs = profileModelLeaves = 0;
+        profileModelSample = false;
+        if (profiling) {
+            profileScanPhase = (profileScanPhase + 1) & 3;
+            profileModelSample = profileScanPhase == 0;
+        }
+        long start = profiling ? System.currentTimeMillis() : 0;
         Point2D[] transformedVertices = LevelLoader.gameWorld.transformVertices(playerX, playerZ, playerAngle);
+        if (profiling) {
+            long now = System.currentTimeMillis();
+            profileVertexMs = (int)(now - start);
+            start = now;
+        }
 
         BSPNode.visibleSectorsCount = 0;
         LevelLoader.gameWorld.getRootBSPNode().traverseBSP(LevelLoader.gameWorld.playerBody,
@@ -601,6 +739,8 @@ public class PortalRenderer {
         camZ = playerZ;
         camSin = sinAngle;
         camCos = cosAngle;
+        RoofRenderer roofs = LevelLoader.gameWorld.roofRenderer;
+        roofSky = roofs != null ? roofs.render(playerX, -playerY, playerZ, sinAngle, cosAngle) : null;
 
         gunFireLighting = LevelLoader.gameWorld.muzzleFlashTimer > 0;
 
@@ -626,6 +766,7 @@ public class PortalRenderer {
 
             // Render all walls in sector
             WallSegment[] walls = currentSector.walls;
+            if (profiling) { profileLeaves++; profileWalls += walls.length; }
             for (int wallIndex = 0; wallIndex < walls.length; wallIndex++) {
                 renderWallSegment(walls[wallIndex], transformedVertices,
                         cameraXFixed, playerY, cameraZFixed, doubleAngle);
@@ -634,6 +775,19 @@ public class PortalRenderer {
 
         // Render floor and ceiling spans
         renderUtils.renderAllSpans(sinAngle, cosAngle, -cameraXFixed, -cameraZFixed);
+        if (profiling) {
+            long now = System.currentTimeMillis();
+            profileGeometryMs = (int)(now - start);
+            start = now;
+        }
+
+        // Build per-leaf entity lists once, after simulation and before drawing.
+        PolyRenderer3D entities = LevelLoader.gameWorld.polyRenderer;
+        if (entities != null && entities.useSectorBuckets) {
+            long bucketStart = profiling ? System.currentTimeMillis() : 0;
+            entities.prepareSectorBuckets(LevelLoader.gameWorld);
+            if (profiling) profileBucketMs = (int)(System.currentTimeMillis() - bucketStart);
+        }
 
         // Render dynamic objects in back-to-front order
         for (int sectorIndex = BSPNode.visibleSectorsCount - 1; sectorIndex >= 0; sectorIndex--) {
@@ -645,9 +799,15 @@ public class PortalRenderer {
             System.arraycopy(ceilingClipHistory[sectorIndex], 0,
                     Sector.ceilingClip, 0, VIEWPORT_WIDTH);
 
+            // Far entities are already drawn. Paint this sector's fences over
+            // them, then paint nearer entities over the fence.
+            WallSegment[] sectorWalls = currentSector.walls;
+            for (int i = 0; i < sectorWalls.length; i++)
+                renderMaskedFence(sectorWalls[i], transformedVertices, playerY);
             renderDynamicObjects(currentSector, playerX, playerY, playerZ,
                     (long)sinAngle, (long)cosAngle);
         }
+        if (profiling) profileEntitiesMs = (int)(System.currentTimeMillis() - start);
     }
 
     /**
@@ -705,7 +865,7 @@ public class PortalRenderer {
     /** Calculates a centered C3D billboard dimension without body-frame rounding. */
     private static int calculateBillboardSize(int textureSize, int depth) {
         if (textureSize <= 0 || depth <= 0) return 0;
-        int size = (MathUtils.fixedPointDivide(textureSize << 16, depth) * 120 + 65536) >> 17;
+        int size = (MathUtils.fixedPointDivide(textureSize << 16, depth) * HALF_VIEWPORT_WIDTH + 65536) >> 17;
         return size > 0 ? size : 1;
     }
 
@@ -835,7 +995,8 @@ public class PortalRenderer {
                                        int endX, int ceilingEndY, int upperBottomEndY, int lowerTopEndY, int floorEndY, int endDepth,
                                        int textureStartU, int textureRangeU,
                                        int upperTextureOffsetV, int upperWallHeight, int lowerTextureOffsetV, int lowerWallHeight,
-                                       int cameraX, int cameraZ, int viewAngle, int relativeCeiling, int relativeFloor) {
+                                       int cameraX, int cameraZ, int viewAngle, int relativeCeiling, int relativeFloor,
+                                       boolean skyToIndoorPortal) {
 
         int clippedStartX = startX;
         int clippedEndX = endX;
@@ -895,32 +1056,34 @@ public class PortalRenderer {
 
         for (int column = clippedStartX; column <= clippedEndX; column++) {
             if (floorClip[column] < ceilingClip[column]) {
-                // Calculate perspective-correct texture coordinate
-                long columnOffset64 = (long)(column - startX << 16);
-                long depthNumerator = (long)startDepth * columnOffset64;
-                long depthTotal = depthDenominator + columnOffset64 * depthRange;
-                int textureU = (int)(depthNumerator / (depthTotal >> 16));
+                int effectiveLightLevel = 0;
+                int textureColumn = 0;
+                // An open portal with no upper or lower wall has no wall texel
+                // to sample. Its floor/sky spans still use the normal path below.
+                if (!skipEmptyPortalTextureMath || ceilingY < upperBottomY || lowerTopY < floorY) {
+                    long columnOffset64 = (long)(column - startX << 16);
+                    long depthNumerator = (long)startDepth * columnOffset64;
+                    long depthTotal = depthDenominator + columnOffset64 * depthRange;
+                    int textureU = (int)(depthNumerator / (depthTotal >> 16));
 
-                // Calculate light level with depth attenuation
-                int depthFactor = (int)((long)startDepth - depthRangeShifted * (long)textureU >> 22);
-                int effectiveLightLevel;
-                if (gunFireLighting && depthFactor < 3) {
-                    effectiveLightLevel = lightLevel + (4 >> depthFactor);
-                } else {
-                    effectiveLightLevel = lightLevel - depthFactor;
-                }
-                if (effectiveLightLevel < 0) {
-                    effectiveLightLevel = 0;
-                } else if (effectiveLightLevel > 15) {
-                    effectiveLightLevel = 15;
+                    int depthFactor = (int)((long)startDepth - depthRangeShifted * (long)textureU >> 22);
+                    if (gunFireLighting && depthFactor < 3) {
+                        effectiveLightLevel = lightLevel + (4 >> depthFactor);
+                    } else {
+                        effectiveLightLevel = lightLevel - depthFactor;
+                    }
+                    if (effectiveLightLevel < 0) {
+                        effectiveLightLevel = 0;
+                    } else if (effectiveLightLevel > 15) {
+                        effectiveLightLevel = 15;
+                    }
+                    textureColumn = ((int)((long)textureU * (long)textureRangeU >> 16) + textureStartU) >> 16;
                 }
 
                 int screenCeilingY = ceilingY >> 16;
                 int screenUpperBottomY = upperBottomY >> 16;
                 int screenLowerTopY = lowerTopY >> 16;
                 int screenFloorY = floorY >> 16;
-
-                int textureColumn = ((int)((long)textureU * (long)textureRangeU >> 16) + textureStartU) >> 16;
 
                 // Update ceiling span if portal exists
                 if (lowerTopY >= floorY && ceilingTexture != null) {
@@ -934,6 +1097,14 @@ public class PortalRenderer {
                 // floorTexture means the upper physical ceiling is sky.
                 if (floorTexture == null) {
                     drawSkyboxColumn(column, 0, screenCeilingY, viewAngle);
+                    // Sky was painted above the roof line. A room/door behind
+                    // this portal must not paint its ceiling into that sky:
+                    // constrain later geometry to the portal opening. Do not
+                    // cap sky-to-sky portals, which may expose taller outdoor
+                    // geometry and share one continuous sky plane.
+                    if (skyToIndoorPortal && screenCeilingY > floorClip[column]) {
+                        floorClip[column] = (short)Math.min(screenCeilingY, ceilingClip[column]);
+                    }
                 }
 
                 // Draw upper wall or update floor span — 12,12,16 прозрачен -> скайбокс
@@ -1319,6 +1490,10 @@ public class PortalRenderer {
      * @param textureHeight Texture height for masking
      */
     private static int getSkyboxColorForWallHole(int column, int screenY, int viewAngle) {
+        if (roofSky != null) {
+            int roof = roofSky[screenY * VIEWPORT_WIDTH + column];
+            if (roof != 0) return roof;
+        }
         if (skyboxTexture == null || skyboxTexture.pixelData == null || skyboxTexture.colorPalettes == null) {
             return skyFlatColor;
         }
@@ -1488,7 +1663,8 @@ public class PortalRenderer {
             int endPixelIndex = clippedBottomY * VIEWPORT_WIDTH + column;
             int[] buffer = screenBuffer;
             for (int pixelIndex = startPixelIndex; pixelIndex <= endPixelIndex; pixelIndex += VIEWPORT_WIDTH) {
-                buffer[pixelIndex] = skyFlatColor;
+                int roof = roofSky == null ? 0 : roofSky[pixelIndex];
+                buffer[pixelIndex] = roof == 0 ? skyFlatColor : roof;
             }
             return;
         }
@@ -1515,12 +1691,14 @@ public class PortalRenderer {
 
         if ((textureColumn & 1) == 0) {
             for (int pixelIndex = startPixelIndex; pixelIndex <= endPixelIndex; pixelIndex += VIEWPORT_WIDTH) {
-                buffer[pixelIndex] = colorPalette[(pixelData[(textureV >> 16) & 127] >> 4) & 15];
+                int roof = roofSky == null ? 0 : roofSky[pixelIndex];
+                buffer[pixelIndex] = roof == 0 ? colorPalette[(pixelData[(textureV >> 16) & 127] >> 4) & 15] : roof;
                 textureV += textureStepV;
             }
         } else {
             for (int pixelIndex = startPixelIndex; pixelIndex <= endPixelIndex; pixelIndex += VIEWPORT_WIDTH) {
-                buffer[pixelIndex] = colorPalette[pixelData[(textureV >> 16) & 127] & 15];
+                int roof = roofSky == null ? 0 : roofSky[pixelIndex];
+                buffer[pixelIndex] = roof == 0 ? colorPalette[pixelData[(textureV >> 16) & 127] & 15] : roof;
                 textureV += textureStepV;
             }
         }

@@ -178,6 +178,18 @@ public final class Texture {
      * @param basePalette authored RGB/ARGB colors
      * @return 16 palette rows, indexed directly by the renderer
      */
+    /** Shades one ARGB colour with the same 16-level exposure curve as textures. */
+    public static int shadeArgb(int argb, int lightLevel) {
+        if (lightLevel < 0) lightLevel = 0;
+        else if (lightLevel > 15) lightLevel = 15;
+        if (lightLevel == NEUTRAL_LIGHT_LEVEL) return argb;
+        byte[] channelShade = getShadedChannels()[lightLevel];
+        int red = channelShade[(argb >> 16) & 0xFF] & 0xFF;
+        int green = channelShade[(argb >> 8) & 0xFF] & 0xFF;
+        int blue = channelShade[argb & 0xFF] & 0xFF;
+        return (argb & 0xFF000000) | (red << 16) | (green << 8) | blue;
+    }
+
     public static int[][] createColorPalettes(int[] basePalette) {
         int paletteSize = basePalette.length;
         int[][] palettes = new int[LIGHT_EXPOSURES.length][paletteSize];

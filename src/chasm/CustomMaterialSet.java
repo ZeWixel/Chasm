@@ -51,6 +51,10 @@ public final class CustomMaterialSet {
         String manifest = readResourceText(manifestPath);
         String basePath = getParentPath(manifestPath);
         int lineStart = 0;
+        // Repeated campaign slots often name the same bitmap. Share the
+        // immutable columns and palette, but not the Texture object: animated
+        // slots replace their references independently at runtime.
+        String[] wallPaths = new String[SLOT_COUNT];
 
         while (lineStart < manifest.length()) {
             int lineEnd = manifest.indexOf('\n', lineStart);
@@ -74,7 +78,23 @@ public final class CustomMaterialSet {
                 if (materials.wallTextures[slot] != null) {
                     throw new IOException("Duplicate wall texture slot: " + slot);
                 }
-                materials.wallTextures[slot] = loadWallTexture(texturePath, (byte)slot);
+                Texture original = null;
+                for (int previous = 1; previous < SLOT_COUNT; previous++) {
+                    if (texturePath.equals(wallPaths[previous])) {
+                        original = materials.wallTextures[previous]; break;
+                    }
+                }
+                if (original == null) {
+                    materials.wallTextures[slot] = loadWallTexture(texturePath, (byte)slot);
+                } else {
+                    Texture copy = new Texture((byte)slot, original.width, original.height,
+                            original.horizontalOffset, original.verticalOffset);
+                    copy.pixelData = original.pixelData;
+                    copy.colorPalettes = original.colorPalettes;
+                    copy.transparentMask = original.transparentMask;
+                    materials.wallTextures[slot] = copy;
+                }
+                wallPaths[slot] = texturePath;
                 materials.wallTextureCount++;
             } else if (startsWith(key, "flat.")) {
                 int slot = parseSlot(key.substring(5));

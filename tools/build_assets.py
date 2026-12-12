@@ -3,9 +3,8 @@
 Asset Extraction & C3D2/C3B Portal Compiler Pipeline for Chasm: The Rift J2ME Port.
 - Converts wall, floor/ceiling, and sky textures from tex.zip & CSM.BIN into 16-color
   4-bit BMP4 textures (/textures/custom/*.bmp) + /textures/custom/materials.c3m.
-- Compiles the playable Chasm levels (MAP.01, MAP.05, MAP.06; MAP.99 is not playable) into
-  CovertOps3D-RE's C3B1 BSP/Portal format (/levels/level1.c3b .. /levels/level4.c3b)
-  via c3d2_core.py from the CovertOps3D-RE clone.
+- Compiles the hand-authored campaign grids via tools/build_campaign.py into the
+  CovertOps3D-RE C3B1 BSP/Portal format; original MAP geometry is not used.
 - Extracts 100% complete .CAR 3D monster models WITH their 3 embedded detached limb
   submodels (RightHand, LeftHand, Head) and .3O/.ANI 3D weapons/items/props into
   /models.bin using int16 vertex coordinates, Flat Shading colors, and Vertex Painting.
@@ -33,6 +32,8 @@ CSM_BIN = "/tmp/ChasmTheRift/CSM.BIN"
 
 sys.path.insert(0, "/tmp/CovertOps3D-RE/scripts")
 import c3d2_core
+from pvs import build_pvs
+from hud_icons import build_hud_icons
 from png_to_bmp4 import to_indexed_15, write_bmp4
 
 os.makedirs(RES_DIR, exist_ok=True)
@@ -694,6 +695,104 @@ def prop_half_extent(model_name, scale):
     return (max_x * MODEL_TO_WORLD_FP) >> 16, (max_y * MODEL_TO_WORLD_FP) >> 16
 
 
+def build_sarcophagus_with_death_parts():
+    """Derive textured arm/head fragments from SFAG's original main mesh.
+
+    This asset has empty detached submodels. Arm masks already exist; assign
+    upper body triangles above a head-height cut to the head mask, and extract
+    those three triangle sets as centered fragments for the death effect.
+    """
+    vc, tris, frames, unused, tex, tex_h = extract_car_model_with_submodels("SFAG.CAR")
+    base = frames[0]
+    parts = [[], [], []]
+    modified = []
+    for tri in tris:
+        a, b, c, group, flags, normal, flat, vcols, uv = tri
+        part = 0 if group == 4 else 1 if group == 1 else -1
+        if group == 64 and sum(base[i][2] for i in (a,b,c)) >= 3 * 2750:
+            part = 2
+            group = 16
+        modified.append((a,b,c,group,flags,normal,flat,vcols,uv))
+        if part >= 0:
+            parts[part].append((a,b,c,64,flags,normal,flat,vcols,uv))
+    subs = []
+    for selected in parts:
+        ids = sorted({i for tri in selected for i in tri[:3]})
+        assert selected and len(ids) <= 256 and len(selected) <= 384
+        remap = {old: new for new,old in enumerate(ids)}
+        center = tuple((min(base[i][axis] for i in ids) + max(base[i][axis] for i in ids)) // 2 for axis in range(3))
+        vertices = [tuple(base[i][axis]-center[axis] for axis in range(3)) for i in ids]
+        fragment_tris = [(remap[a],remap[b],remap[c],group,flags,normal,flat,vcols,uv)
+                         for a,b,c,group,flags,normal,flat,vcols,uv in selected]
+        subs.append((len(ids), fragment_tris, [vertices, vertices, vertices]))
+    return vc, modified, frames, subs, tex, tex_h
+
+
+def build_judge_heart():
+    """Two-sided pulsing core using the original heart texture, not a recovered model."""
+    outline = [(80,1100),(-450,1450),(-680,1900),(-570,2250),(-260,2460),
+               (10,2300),(260,2490),(520,2240),(480,1800),(300,1550)]
+    with zipfile.ZipFile(TEX_ZIP) as zf:
+        width,height,rows = decode_png_rgb_grid(zf.read('16_HEART.png'))
+    # The model renderer uses the Chasm indexed palette and reserves 0/255 as holes.
+    cache = {}
+    tex = bytearray()
+    for y in range(64):
+        for x in range(64):
+            color = rows[y*height//64][x*width//64]
+            if color not in cache:
+                r,g,b = color
+                cache[color] = min(range(1,255),key=lambda i:(PALETTE[i][0]-r)**2+(PALETTE[i][1]-g)**2+(PALETTE[i][2]-b)**2)
+            tex.append(cache[color])
+    def uv(x,z): return max(0,min(63,(x+700)*63//1400)),max(0,min(63,(2500-z)*63//1400))
+    coords = [(0,1850)] + outline
+    triangles = []
+    for i in range(len(outline)):
+        a,b,c=0,i+1,(i+1)%len(outline)+1
+        pu,pv = zip(*(uv(*coords[k]) for k in (a,b,c)))
+        uvs=tuple(pu)+tuple(pv)
+        colors=[sample_uv_neighborhood(tex,64,64,*uv(*coords[k])) for k in (a,b,c)]
+        flat=sample_triangle_flat_color(tex,64,64,[uv(*coords[k]) for k in (a,b,c)])
+        triangles.append((a,b,c,64,1,(0,-127,0),flat,colors,uvs))
+    frames = []
+    for scale in (100, 108, 114, 108):
+        frames.append([(0,0,1850)]+[(x*scale//100,0,1850+(z-1850)*scale//100) for x,z in outline])
+    return len(outline)+1, triangles, frames, [], tex, 64
+
+
+def build_phantom_light():
+    """Low-poly luminous floor disc marking the Phantom trap radius."""
+    color = (250, 238, 145)
+    vertices = [(0, 0, 12)]
+    for i in range(12):
+        a = i * math.pi / 6
+        vertices.append((int(1755*math.cos(a)), int(1755*math.sin(a)), 12))
+    triangles = []
+    for i in range(12):
+        triangles.append((0, i+1, (i+1)%12+1, 64, 1, (0,0,127), color,
+                          [color, color, color], (0,0,0,0,0,0)))
+    return len(vertices), triangles, [vertices], [], b'', 0
+
+
+def build_two_sided_statue():
+    """Back-to-back copies of FARAON's textured front for a freestanding boss.
+
+    The original is a shallow, open-backed wall decoration. Rotate a second
+    copy by 180 degrees around the vertical axis, preserving its UVs and face
+    winding. Both halves share one atlas; this is a symmetric approximation,
+    not a recovered original Sphinx/statue model.
+    """
+    vc, tris, frames, subs, tex, tex_h = extract_3o_world_model(*PROP_MODEL_SPECS[31])
+    assert len(frames) == 1 and 2 * vc <= 256 and 2 * len(tris) <= 384
+    vertices = frames[0]
+    mirrored = [(-x, -y, z) for x, y, z in vertices]
+    back_tris = []
+    for ia, ib, ic, group, flags, normal, flat, vcols, uv in tris:
+        nx, ny, nz = normal
+        back_tris.append((ia+vc, ib+vc, ic+vc, group, flags, (-nx,-ny,nz), flat, vcols, uv))
+    return 2*vc, tris + back_tris, [vertices + mirrored], subs, tex, tex_h
+
+
 def build_models_pack():
     monster_names = [
         "MONGF.CAR",     # 0: Mong Soldier
@@ -708,34 +807,41 @@ def build_models_pack():
         "LION4.CAR",     # 9: Guardian Lion
         "VIKING4.CAR",   # 10: Viking Warlord
     ]
+    # Weapon-in-hand models, in the original CHASM.INF [WEAPONS] order:
+    # 1 Rifle, 2 Super Shotgun, 3 Volcano, 4 BladeGun, 5 Laser Crossbow, 6 Grenader,
+    # 7 Land Mines, 8 Mega Destroyer (the last two are not ported, so they are skipped).
     weapon_specs = [
-        ("OGUN6.3O",  "OGUN6.ANI",   "OGATCK.ANI"),   # 11: Double-Barrel Rifle
-        ("RIF_H5.3O", "RIF_H2.ANI",  "RIF_H1F.ANI"),  # 12: Super Shotgun
-        ("V8H.3O",    "VSTAT7H.ANI", "VFIRE7H.ANI"),  # 13: Volcano Chaingun
-        ("DISK.3O",   "DSTAT.ANI",   "DATTACK.ANI"),  # 14: Saw-Blade Launcher
-        ("CROSS.3O",  "CROSS.ANI",   "CROSSA.ANI"),   # 15: Energy Crossbow
-        ("GR4.3O",    "GR_STAT.ANI", "GR_FIRE.ANI"),  # 16: Grenade Launcher
+        ("OGUN6.3O",  "OGUN6.ANI",   "OGATCK.ANI"),   # 11: slot 0 - Rifle
+        ("RIF_H5.3O", "RIF_H2.ANI",  "RIF_H1F.ANI"),  # 12: slot 1 - Super Shotgun
+        ("V8H.3O",    "VSTAT7H.ANI", "VFIRE7H.ANI"),  # 13: slot 2 - Volcano
+        ("DISK.3O",   "DSTAT.ANI",   "DATTACK.ANI"),  # 14: slot 3 - BladeGun (disc)
+        ("CROSS.3O",  "CROSS.ANI",   "CROSSA.ANI"),   # 15: slot 4 - Laser Crossbow
+        ("GR4.3O",    "GR_STAT.ANI", "GR_FIRE.ANI"),  # 16: slot 5 - Grenader
     ]
+    # World pickups. The ids must stay in this order: GameWorld references them by id
+    # (ITEM_MEDKIT = 17 ... ITEM_KEY_GOLD = 29). Each entry also carries the original
+    # CHASM.INF [3D_OBJECTS] a_code that decides what the item does.
     prop_specs = [
-        ("LIFE.3O",     1.3),  # 17: Medkit
-        ("BIGLIFE.3O",  1.3),  # 18: MegaHealth
-        ("ARMOR3.3O",   1.3),  # 19: Body Armor
-        ("HELMET1.3O",  1.4),  # 20: Helmet
-        ("BAG.3O",      1.3),  # 21: Ammo Pack
-        ("W_RIFLE.3O",  1.3),  # 22: Super Shotgun Pickup
-        ("W_VCANO.3O",  1.3),  # 23: Volcano Pickup
-        ("WDISK.3O",    1.3),  # 24: Blade Pickup
-        ("WCROSS.3O",   1.3),  # 25: Crossbow Pickup
-        ("W_GR.3O",     1.3),  # 26: Grenade Pickup
-        ("R_CARD.3O",   1.5),  # 27: Red Key
-        ("G_CARD.3O",   1.5),  # 28: Green Key
-        ("B_CARD.3O",   1.5),  # 29: Blue Key
+        ("LIFE.3O",     1.3),  # 17: Medkit            (a_code 102, +20 HP)
+        ("BIGLIFE.3O",  1.3),  # 18: Mega health       (a_code 120, +100 HP)
+        ("ARMOR3.3O",   1.3),  # 19: Body armor suit   (a_code 128, +200 armor)
+        ("HELMET1.3O",  1.4),  # 20: Helmet            (a_code 124, +100 armor)
+        ("BAG.3O",      1.3),  # 21: Ammo backpack     (item 0, refills owned weapons)
+        ("W_RIFLE.3O",  1.3),  # 22: Super Shotgun     (a_code 2)
+        ("W_VCANO.3O",  1.3),  # 23: Volcano           (a_code 3)
+        ("WDISK.3O",    1.3),  # 24: BladeGun          (a_code 4)
+        ("WCROSS.3O",   1.3),  # 25: Laser Crossbow    (a_code 5)
+        ("W_GR.3O",     1.3),  # 26: Grenader          (a_code 6)
+        ("R_CARD.3O",   1.5),  # 27: Red key           (a_code 141)
+        ("G_CARD.3O",   1.5),  # 28: Green key         (a_code 142)
+        ("KEY.3O",      1.5),  # 29: Gold key (past-era missions)
         PROP_MODEL_SPECS[30],  # 30: Explosive Barrel
         PROP_MODEL_SPECS[31],  # 31: Pharaoh Statue
         PROP_MODEL_SPECS[32],  # 32: Obelisk / Pillar
         ("GIB1.3O",     1.3),  # 33: Flying Gore Gib
         ("JDISK.3O",    1.2),  # 34: Saw-Disk Projectile
         ("SWORD.3O",    1.2),  # 35: Projectile / Rocket / Bolt
+        ("BOX~.3O",     1.0),  # 36: Cargo crate
     ]
 
     all_models = []
@@ -745,6 +851,29 @@ def build_models_pack():
         all_models.append(extract_3o_weapon_model(mname, st_ani, sh_ani))
     for mname, sc in prop_specs:
         all_models.append(extract_3o_world_model(mname, scale=sc))
+
+    # Append the episode-one boss without shifting the established item ids.
+    all_models.append(build_sarcophagus_with_death_parts())  # 37: Sarcophagus
+    all_models.append(extract_3o_world_model("SWITCH01.3O", scale=1.8))  # 38: fan switch
+    # VENT1 is a vertical wheel in the model's Y/Z plane. Rotate its original
+    # vertices around the axle offline to produce a cheap 8-frame animation.
+    vc, tris, frames, subs, tex, tex_h = extract_3o_world_model("VENT1.3O", scale=1.0)
+    center_y = (min(v[1] for v in frames[0]) + max(v[1] for v in frames[0])) / 2.0
+    center_z = (min(v[2] for v in frames[0]) + max(v[2] for v in frames[0])) / 2.0
+    spin = []
+    for step in range(8):
+        a = step * math.pi / 4
+        ca, sa = math.cos(a), math.sin(a)
+        spin.append([(x, int(round(center_y + (y-center_y)*ca - (z-center_z)*sa)),
+                       int(round(center_z + (y-center_y)*sa + (z-center_z)*ca)))
+                     for x,y,z in frames[0]])
+    all_models.append((vc, tris, spin, subs, tex, tex_h))  # 39: fan
+    all_models.append(build_two_sided_statue())  # 40: freestanding boss statue
+    all_models.append(build_phantom_light())  # 41: trap floor light (prop id 42)
+    all_models.append(build_judge_heart())  # 42: exposed heart (prop id 43)
+    all_models.append(extract_3o_world_model("VASE.3O", scale=1.0))  # 43: original decorative vase (prop id 44)
+    all_models.append(extract_3o_world_model("TABLE1.3O", scale=1.0))  # 44: medieval table (prop id 45)
+    all_models.append(extract_3o_world_model("PALM.3O", scale=0.75))  # 45: original palm (prop id 46)
 
     out = bytearray()
     out.extend(struct.pack(">H", len(all_models)))
@@ -759,6 +888,11 @@ def build_models_pack():
             total_sub_tris += len(stris)
             out.extend(serialize_mesh(svc, stris, sframes))
 
+    # Keep small atlases intact; pack larger ones at half width and height.
+    # Parent and limb UVs retain full precision; the renderer scales sampling.
+    from model_atlas import reduce_pack
+    # First-person sprites need the full original weapon atlas detail.
+    out = reduce_pack(out, preserve_ids=range(11,17))
     models_path = os.path.join(RES_DIR, "models.bin")
     with open(models_path, "wb") as f:
         f.write(out)
@@ -789,12 +923,58 @@ CHASM_TO_LOCAL_MON = {
     16: 9,  # Lion
 }
 
+# Map item wall id (map texture id 131..162, so item id 0..31) -> local pickup model
+# (models.bin 17..29). The ids and a_codes are the original CHASM.INF [3D_OBJECTS] table:
+#   0 bag(backpack) 1 w_rifle 2 w_vcano 3 wdisk 4 wcross 5 w_gr 6..7 dummy
+#   8 bullets 9 gbbull 10 vbox 11 pila1 12 arrows 13 gr_box 14 omine1 15..18 dummy
+#   19 hole 20 chojin 21 shield 22 invis 23 armor3 24 helmet1 25 dummy
+#   26 life 27 biglife 28..29 dummy 30 mine
+# The port has no model for the artifacts (20..22) or the land mine (14/30), so those stay
+# out of the level instead of borrowing a wrong-looking model. All ammo boxes share
+# BAG.3O: the effect is the generic "top up every owned weapon" ammo pack.
 CHASM_TO_LOCAL_ITEM = {
-    22: 17, 23: 18, 21: 19, 24: 20, 20: 21,
-    1: 22, 2: 23, 3: 24, 4: 25, 5: 26,
-    8: 21, 9: 21, 10: 21, 11: 21, 12: 21, 13: 21,
-    17: 27, 18: 28, 19: 29,
+    0: 21,    # bag.3o (backpack)       -> AMMO PACK
+    1: 22,    # w_rifle.3o              -> SUPER SHOTGUN pickup
+    2: 23,    # w_vcano.3o              -> VOLCANO pickup
+    3: 24,    # wdisk.3o                -> BLADEGUN pickup
+    4: 25,    # wcross.3o               -> LASER CROSSBOW pickup
+    5: 26,    # w_gr.3o                 -> GRENADER pickup
+    8: 21, 9: 21, 10: 21, 11: 21, 12: 21, 13: 21, 15: 21,  # ammo boxes -> AMMO PACK (omine1 is a mine, not ported)
+    23: 19,   # armor3.3o               -> BODY ARMOR
+    24: 20,   # helmet1.3o              -> HELMET
+    26: 17,   # life.3o                 -> MEDKIT
+    27: 18,   # biglife.3o              -> MEGA HEALTH
 }
+
+# Key cards are static 3D objects in the original maps. Recognize and skip them
+# so rebuilding the legacy maps never reintroduces key pickups.
+KEY_ACODE_LOCAL_ITEM = {
+    141: 27,  # RedKey   (ACode)
+    142: 28,  # GreenKey
+    143: 29,  # BlueKey
+}
+KEY_MODEL_LOCAL_ITEM = {
+    "R_CARD": 27,
+    "G_CARD": 28,
+    "B_CARD": 29,
+    "KEY": 27,    # KEY.3O / KEY_1.3O on MAP.05/MAP.06 - the red key of those maps
+    "KEY_1": 27,
+}
+
+
+def key_local_item_for(model_name):
+    """Identify a key .3O by its legacy id (27/28/29), or return None.
+
+    RESOURCE lists the key models as R_CARD.3O / G_CARD.3O / B_CARD.3O, and MAP.05/MAP.06
+    use KEY.3O / KEY_1.3O for their red key. Suffixes are ignored so KEY_01 etc. work too.
+    """
+    name = os.path.splitext(model_name.strip().upper())[0]
+    if name in KEY_MODEL_LOCAL_ITEM:
+        return KEY_MODEL_LOCAL_ITEM[name]
+    for key, item_id in sorted(KEY_MODEL_LOCAL_ITEM.items(), key=lambda kv: -len(kv[0])):
+        if name.startswith(key):
+            return item_id
+    return None
 
 
 def compile_chasm_map_to_c3b(level_idx, map_num, max_cells):
@@ -806,22 +986,34 @@ def compile_chasm_map_to_c3b(level_idx, map_num, max_cells):
     wall_slot, default_wall, flat_slot, default_flat = build_level_materials(
         level_idx, map_num, mdata, rdata, floors, ceils)
 
-    # Parse static 3O model filenames from RESOURCE.XX
-    model_files = {}
     lines = [l.strip() for l in rdata.splitlines()]
-    i = 0
-    while i < len(lines) and ";Models" not in lines[i]:
-        i += 1
-    i += 1
-    m_idx = 0
-    while i < len(lines) and ";Walls" not in lines[i]:
-        line = lines[i]
-        if line and not line.startswith(";"):
+
+    # The retail RESOURCE.XX has no ";Models" section: its map-specific 3D objects are
+    # listed in "#newobjects" as [GoRad Shad BObj BMPz AC Blw BLmt SFX BSfx File Ani],
+    # and a map wall with texture id 163+n refers to entry n of that list. This is where
+    # the key cards live (ACode 141/142/143), so keys are found from this table.
+    object_models = {}
+    object_acodes = {}
+    in_newobjects = False
+    obj_idx = 0
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.lower().startswith("#newobjects"):
+            in_newobjects = True
+            continue
+        if in_newobjects:
+            if line.startswith("#") or line.startswith(";"):
+                break
             parts = line.split()
             if len(parts) >= 10:
-                model_files[m_idx] = parts[9].upper()
-            m_idx += 1
-        i += 1
+                object_models[obj_idx] = parts[9].upper()
+                try:
+                    object_acodes[obj_idx] = int(parts[4])
+                except ValueError:
+                    object_acodes[obj_idx] = 0
+                obj_idx += 1
 
     # Parse lights and monsters from MAP.XX (0x27001)
     l_cnt, = struct.unpack("<H", mdata[0x27001:0x27003])
@@ -879,11 +1071,22 @@ def compile_chasm_map_to_c3b(level_idx, map_num, max_cells):
                     for dy in range(-1, 2):
                         cell_wall_tex[(mx + dx, my + dy)] = slot
             elif 131 <= tid < 163:
-                raw_items.append((CHASM_TO_LOCAL_ITEM.get(tid - 131, 17), wx0, wy0))
+                # Unknown item ids (artifacts, mines, dummy slots) have no matching model
+                # in the port, so they are left out instead of being turned into medkits.
+                local_item = CHASM_TO_LOCAL_ITEM.get(tid - 131)
+                if local_item is not None:
+                    raw_items.append((local_item, wx0, wy0))
             elif 163 <= tid < 227:
-                mfname = model_files.get(tid - 163, "")
+                mfname = object_models.get(tid - 163, "")
+                obj_name = object_models.get(tid - 163, "")
+                obj_acode = object_acodes.get(tid - 163, 0)
                 cx, cy = max(0, min(63, int(wx0))), max(0, min(63, int(wy0)))
-                if any(s in mfname for s in ("STAI", "S_TAIR", "PYRST", "P_1S", "P_2S", "BOX~", "TABLE")):
+                key_item = KEY_ACODE_LOCAL_ITEM.get(obj_acode)
+                if key_item is None:
+                    key_item = key_local_item_for(obj_name) or key_local_item_for(mfname)
+                if key_item is not None:
+                    continue  # Key pickups are intentionally absent from the campaign.
+                elif any(s in mfname for s in ("STAI", "S_TAIR", "PYRST", "P_1S", "P_2S", "BOX~", "TABLE")):
                     cell_floor_step[(cx, cy)] = 12
                 elif any(s in mfname for s in ("BALK", "PTL", "POTOL", "AR_0", "DOMED", "SVOD")):
                     cell_ceil_low[(cx, cy)] = 84
@@ -1068,6 +1271,18 @@ def compile_chasm_map_to_c3b(level_idx, map_num, max_cells):
     lvl.objects = [dict(x=px_c3d, z=pz_c3d, angle=c3d_ang, type=1, param=0)]
 
     report = c3d2_core.LEGACY.rebuild_derived(lvl, validate=True)
+    # Only immutable, solid C3B boundaries qualify as occluders. Never use
+    # portals/doors here: a PVS must remain valid when they open.
+    solid = []
+    for wall in walls:
+        if wall["back"] == -1 and wall["flags"] & 1:
+            ax, ay = vertices[wall["sv"]]
+            bx, by = vertices[wall["ev"]]
+            solid.append((ax // SCALE + 32, ay // SCALE + 32,
+                          bx // SCALE + 32, by // SCALE + 32))
+    lvl.pvs = build_pvs(rects, solid)
+    hidden_pairs = sum(sum(row) for row in lvl.pvs)
+    print(f"[PVS] Level {level_idx}: {hidden_pairs} / {len(rects)**2} pairs safely rejected")
     out_c3b = os.path.join(LEVELS_DIR, f"level{level_idx}.c3b")
     c3d2_core.dump_c3b(lvl, f"/textures/custom/L{level_idx}/materials.c3m", out_c3b, None)
 
@@ -1095,16 +1310,40 @@ def compile_chasm_map_to_c3b(level_idx, map_num, max_cells):
     valid_monsters = valid_monsters[:24]
 
     valid_items = []
-    for itype, fx, fy in raw_items:
+
+    def add_item(itype, fx, fy):
+        valid_items.append((itype, int((fx - 32.0) * SCALE), int((fy - 32.0) * SCALE)))
+
+    # First, take the first real instance of every essential pickup (all five weapons,
+    #    health, armour, helmet, mega health, ammo), so a level is always playable with
+    #    the full arsenal even when its 40+ medkits/ammo boxes would fill the cap.
+    essential_items = [22, 23, 24, 25, 26, 17, 19, 21, 18, 20]
+    live_items = []
+    for idx_i, (itype, fx, fy) in enumerate(raw_items):
         if (int(fx), int(fy)) in visited:
-            valid_items.append((itype, int((fx - 32.0) * SCALE), int((fy - 32.0) * SCALE)))
-    # Ensure weapons, medkits, armor, ammo are available (no keys)
-    essential_items = [22, 23, 24, 25, 26, 17, 19, 21, 18, 20]  # no keys
+            live_items.append((idx_i, itype, fx, fy))
+    added_indexes = set()
+    present_types = set()
+    for idx_i, itype, fx, fy in live_items:
+        if itype in essential_items and itype not in present_types:
+            add_item(itype, fx, fy)
+            added_indexes.add(idx_i)
+            present_types.add(itype)
+
+    # 3. A synthetic pickup only for an essential type the map does not contain at all.
     for idx_e, itype in enumerate(essential_items):
+        if itype in present_types:
+            continue
         if idx_e < len(sector_centers):
             cx, cy = sector_centers[(idx_e * 2 + 1) % len(sector_centers)]
             valid_items.append((itype, int((cx - 32.0) * SCALE) + 16, int((cy - 32.0) * SCALE) - 16))
-    valid_items = valid_items[:28]
+            present_types.add(itype)
+
+    # 4. Everything else the map really has: duplicate weapons, medkits, ammo boxes.
+    for idx_i, itype, fx, fy in live_items:
+        if idx_i not in added_indexes:
+            add_item(itype, fx, fy)
+    valid_items = valid_items[:48]
 
     valid_props = []
     for ptype, fx, fy, pang in raw_props:
@@ -1152,10 +1391,12 @@ def compile_chasm_map_to_c3b(level_idx, map_num, max_cells):
 
 
 def build_all_levels():
-    compile_chasm_map_to_c3b(1, 1, max_cells=256)
-    compile_chasm_map_to_c3b(2, 5, max_cells=256)
-    compile_chasm_map_to_c3b(3, 6, max_cells=256)
-    # MAP.99 is the briefing background (not playable), so only three playable maps are built.
+    # Rebuild the industrial texture palette; geometry is independently authored.
+    mdata = csm.read("MAP.01")
+    rdata = csm.read("RESOURCE.01").decode("ascii", errors="ignore")
+    build_level_materials(1, 1, mdata, rdata, mdata[0x24001:0x25001], mdata[0x23001:0x24001])
+    import build_campaign
+    build_campaign.build_all_levels()
 
 
 # ---------------------------------------------------------------------------
@@ -1406,27 +1647,11 @@ def build_ui_pack():
         f.write(ui_buf)
     print(f"[OK] Wrote ui.bin ({len(ui_buf)} bytes)")
 
-    # HUD status icons (16x16) cropped from the original CEL art:
-    #   HP   = marine face      (NSTAT.CEL, left panel)
-    #   AR   = silver armour ring (NSTAT.CEL, second panel)
-    #   AMMO = shotgun shells   (WICONS.CEL, first icon)
-    # Crop boxes are (x, y, w, h) in source pixels; sampled nearest-neighbour to 16x16.
-    icon_src = [
-        ("NSTAT.CEL", (5, 16, 24, 24)),
-        ("NSTAT.CEL", (107, 15, 24, 24)),
-        ("WICONS.CEL", (3, 3, 20, 20)),
-    ]
-    icon_buf = bytearray()
-    for cname, (cx, cy, cw, ch) in icon_src:
-        cdata = csm.read(cname)
-        _, sw, sh = struct.unpack("<3H", cdata[:6])
-        spix = cdata[800:800 + sw * sh]
-        icon_buf.extend(struct.pack(">HH", 16, 16))
-        for y in range(16):
-            sy = cy + (y * ch) // 16
-            for x in range(16):
-                sx = cx + (x * cw) // 16
-                icon_buf.append(spix[sy * sw + sx])
+    # The armour icon is custom art from the pre-c04034d HUD, not an NSTAT
+    # crop. Keep the indexed source so regenerating assets preserves it exactly.
+    with open(os.path.join(ROOT_DIR, "tools", "assets", "hud_armor.idx"), "rb") as f:
+        armor_icon = f.read()
+    icon_buf = build_hud_icons(csm.read, armor_icon)
     with open(os.path.join(RES_DIR, "hud_icons.bin"), "wb") as f:
         f.write(icon_buf)
     print(f"[OK] Wrote hud_icons.bin ({len(icon_buf)} bytes)")
@@ -1437,4 +1662,6 @@ if __name__ == "__main__":
     build_models_pack()
     build_ui_pack()
     build_all_levels()
-    print("[SUCCESS] All Chasm C3D2/C3B & 3D polygonal assets built into /home/user/Chasm/res/")
+    from export_open_assets import export_assets
+    export_assets()
+    print("[SUCCESS] All Chasm C3D2/C3B & 3D polygonal assets built into %s" % RES_DIR)
