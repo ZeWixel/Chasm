@@ -5,7 +5,8 @@ from pathlib import Path
 import sys
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'tools'))
-from build_campaign import load_maps, validate, encode_entities, encode_roofs, encode_platforms
+from build_campaign import (load_maps, validate, encode_entities, encode_roofs,
+                            encode_platforms, sector_light_level)
 levels = load_maps()
 for index, level in enumerate(levels, 1):
     assert encode_entities(level) == (root / ('res/levels/entities%d.bin' % index)).read_bytes(), ('stale entity sidecar', index)
@@ -151,8 +152,15 @@ except AssertionError as exc:
     assert 'time judge must have one heart' in str(exc)
 else:
     raise AssertionError('final encounter without heart accepted')
-# Authored light sources must be inside the level and create real contrast:
-# indoor ambience is dark, while sky and lava sectors stay bright.
+# Unlit enclosed areas stay dim; a nearby fixture creates a bright pool, and
+# open sky/lava keep their ambient glow.
+assert sector_light_level('industrial', '.', False, 10.5, 10.5, []) == 5
+assert sector_light_level('industrial', '.', False, 4.5, 4.5,
+                           [[4, 4, 15, 5]]) == 15
+assert sector_light_level('industrial', '.', False, 7.5, 4.5,
+                           [[4, 4, 15, 5]]) == 5
+assert sector_light_level('industrial', '.', True, 10.5, 10.5, []) == 14
+assert sector_light_level('future', 'L', False, 10.5, 10.5, []) == 13
 for index, level in enumerate(levels, 1):
     lights = level.get('lights', [])
     assert lights, ('missing light sources', index)

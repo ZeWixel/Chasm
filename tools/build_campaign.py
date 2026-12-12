@@ -440,6 +440,34 @@ def door_corridor_runs(rows, cells, x, y, dx, dy):
     return runs
 
 
+def sector_light_level(theme, kind, sky, light_x, light_y, lights):
+    """Return the authored 0..15 sector exposure for a point in the level.
+
+    Enclosed space starts dim; authored fixtures brighten only their nearby
+    sectors, with a deliberately steep falloff so the gaps between fixtures
+    stay atmospheric. Open sky and lava retain their own bright ambient floors.
+    """
+    if kind == 'L':
+        light_level = 13
+    elif sky:
+        light_level = 13 if theme == 'future' else 14
+    else:
+        light_level = 5
+
+    for lx, ly, intensity, radius in lights:
+        dx = light_x - (lx + 0.5)
+        dy = light_y - (ly + 0.5)
+        distance = (dx * dx + dy * dy) ** 0.5
+        if distance <= radius:
+            candidate = intensity - int(distance * 4)
+            if candidate > light_level:
+                light_level = candidate
+
+    if kind == 'L' or sky:
+        return max(12, min(15, light_level))
+    return max(5, min(15, light_level))
+
+
 def compile_level(index, level):
     sys.path.insert(0, os.environ.get('C3D2_SCRIPTS', '/tmp/CovertOps3D-RE/scripts'))
     import c3d2_core
@@ -675,39 +703,15 @@ def compile_level(index, level):
         if macro in stairs and theme == 'future':
             choices = (1,4,5)
             floor_tex = choices[(macro[0]+macro[1]+index) % len(choices)]
-        # Sector light: daylight/lava ambience plus falloff from authored
-        # light sources. Stair treads share the light of their macro cell.
-        if kind == 'L':
-            light_level = 13
-        elif sky:
-            light_level = 13 if theme == 'future' else 14
-        else:
-            if index <= 4:
-                # The industrial episode's enclosed rooms need strong, broad
-                # ambient illumination to counter depth attenuation in the renderer.
-                light_level = 14
-            else:
-                light_level = {'egypt': 8, 'medieval': 8, 'future': 8}.get(theme, 8)
+        # Stair treads share the light of their macro cell; other sectors use
+        # their own centre so fixtures produce localized pools of light.
         if macro in stairs:
             light_cx, light_cy = macro[0] + 0.5, macro[1] + 0.5
         else:
             light_cx = ((x0 + x1) / 2) / SUBDIVISIONS
             light_cy = ((y0 + y1) / 2) / SUBDIVISIONS
-        for lx, ly, intensity, radius in level.get('lights', []):
-            dx = light_cx - (lx + 0.5)
-            dy = light_cy - (ly + 0.5)
-            dist = (dx * dx + dy * dy) ** 0.5
-            if dist <= radius:
-                candidate = intensity - int(dist / 2) if index <= 4 else intensity - int(dist)
-                if candidate > light_level:
-                    light_level = candidate
-        if kind == 'L':
-            light_level = max(light_level, 12)
-        elif sky:
-            light_level = max(light_level, 12)
-        else:
-            minimum_light = 9 if index <= 4 else 6
-            light_level = max(minimum_light, min(15, light_level))
+        light_level = sector_light_level(
+            theme, kind, sky, light_cx, light_cy, level.get('lights', []))
         light = light_level << 4
         ceiling_tex = 51 if sky else 5 if theme == 'medieval' and region in (20,21) else 2
         if not sky:
