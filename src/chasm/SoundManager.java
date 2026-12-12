@@ -107,6 +107,8 @@ public final class SoundManager {
     }
 
     public synchronized void playMusic(int trackIdx) {
+        // Defensive fallback for callers outside the campaign track range.
+        if (trackIdx >= MUSIC_FILES.length) trackIdx = 1 + ((trackIdx - 1) % (MUSIC_FILES.length - 1));
         currentMusicTrack = trackIdx;
         if (!musicEnabled || trackIdx < 0 || trackIdx >= MUSIC_FILES.length) {
             stopMusic();
