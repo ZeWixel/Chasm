@@ -221,6 +221,18 @@ assert len({r[4] for r in sarcophagus['wall_regions']}) >= 6, 'M04 needs varied 
 assert len({r[4] for r in sarcophagus['floor_regions']}) >= 6, 'M04 rooms need distinct floors'
 assert len({r[4] for r in sarcophagus['ceiling_regions']}) >= 6, 'M04 rooms need distinct ceiling panels'
 assert len(sarcophagus['lights']) >= 20 and sum(p[0] == 42 for p in sarcophagus['props']) == 3, 'M04 needs localized lighting and luminous decor'
+# M05 is a coarse minimap adaptation: the south river entrance opens through
+# old ruins into the raised key room, the gold gate and a multi-wing tomb.
+dead_river = levels[4]
+dead_river_cells = sum(c != '#' for row in dead_river['rows'] for c in row)
+assert dead_river_cells == 252 and dead_river_cells <= 256, ('M05 cell budget', dead_river_cells)
+assert len(dead_river['rows']) == 22 and all(len(row) == 24 for row in dead_river['rows'])
+assert dead_river['rows'][13][1] == 'S' and dead_river['rows'][12][12] == 'Y'
+assert (29,13,5) in [tuple(item) for item in dead_river['items']] and dead_river['rows'][5][9] == 'D'
+assert len({r[4] for r in dead_river['wall_regions']}) >= 4
+assert len({r[4] for r in dead_river['floor_regions']}) >= 5
+assert len({r[4] for r in dead_river['ceiling_regions']}) >= 5
+assert len(dead_river['lights']) >= 20 and sum(p[0] == 42 for p in dead_river['props']) == 3
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
 for name, slots in (('materials', (1,2)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4,5)), ('future', (1,2,4,5))):

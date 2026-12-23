@@ -26,6 +26,15 @@ public final class DecorativeLightTest {
             check(difference(lit,dark)>12,"M04 static lamp is not visible fast="+fast);
         }
     }
+    static void m05(){
+        GameWorld w=new GameWorld();w.loadLevel(4);int p=prop(w);face(w,20,4,p);
+        check(!w.phantomLightOn,"M05 decorations should be independent of the Phantom switch");
+        for(int fast=0;fast<2;fast++){
+            PortalRenderer.setFastResolution(fast!=0);
+            int[] lit=render(w);w.propActive[p]=false;int[] dark=render(w);w.propActive[p]=true;
+            check(difference(lit,dark)>12,"M05 tomb lamp is not visible fast="+fast);
+        }
+    }
     static void m12(){
         GameWorld w=new GameWorld();w.loadLevel(11);int p=prop(w);face(w,19,11,p);
         for(int fast=0;fast<2;fast++){
@@ -36,5 +45,5 @@ public final class DecorativeLightTest {
             w.phantomLightOn=false;
         }
     }
-    public static void main(String[] args){m04();m12();PortalRenderer.setFastResolution(false);System.out.println("M04 luminous decorations and M12 switch-gated trap light render in both resolutions");}
+    public static void main(String[] args){m04();m05();m12();PortalRenderer.setFastResolution(false);System.out.println("M04/M05 luminous decorations and M12 switch-gated trap light render in both resolutions");}
 }
