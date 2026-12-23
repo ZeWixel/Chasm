@@ -212,6 +212,15 @@ assert len({r[4] for r in underground['wall_regions']}) >= 6, 'M03 needs distinc
 assert len({r[4] for r in underground['floor_regions']}) >= 6, 'M03 floors need room-specific materials'
 assert len({r[4] for r in underground['ceiling_regions']}) >= 5, 'M03 ceilings need room-specific panels'
 assert len(underground['lights']) >= 20 and len(underground['props']) >= 6, 'M03 needs equipment props and localized lights'
+# M04 keeps its compact 118-cell sarcophagus route while separating the entry,
+# shrine, connector, bridge and trap room into distinct material/light zones.
+sarcophagus = levels[3]
+sarcophagus_cells = sum(c != '#' for row in sarcophagus['rows'] for c in row)
+assert sarcophagus_cells == 118 and sarcophagus_cells <= 256, ('M04 cell budget', sarcophagus_cells)
+assert len({r[4] for r in sarcophagus['wall_regions']}) >= 6, 'M04 needs varied tomb and industrial walls'
+assert len({r[4] for r in sarcophagus['floor_regions']}) >= 6, 'M04 rooms need distinct floors'
+assert len({r[4] for r in sarcophagus['ceiling_regions']}) >= 6, 'M04 rooms need distinct ceiling panels'
+assert len(sarcophagus['lights']) >= 20 and sum(p[0] == 42 for p in sarcophagus['props']) == 3, 'M04 needs localized lighting and luminous decor'
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
 for name, slots in (('materials', (1,2)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4,5)), ('future', (1,2,4,5))):

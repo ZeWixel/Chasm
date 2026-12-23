@@ -38,6 +38,7 @@ public final class CampaignMaterialsTest {
                 int ceilingSlot = s.floorTextureId & 255;
                 require(level == 0 ? floorSlot==1 || floorSlot==2 || floorSlot==6 || floorSlot==10 || floorSlot==17 || floorSlot==18 || floorSlot==19 || floorSlot==21
                         : level == 2 ? floorSlot==1 || floorSlot==2 || (floorSlot>=7 && floorSlot<=13)
+                        : level == 3 ? floorSlot==1 || floorSlot==2 || (floorSlot>=7 && floorSlot<=12)
                         : level < 4 ? floorSlot==(ceilingSlot==51 ? 2 : 1)
                         : level >= 12 ? floorSlot==1 || floorSlot==4 || floorSlot==5 || floorSlot==39
                         : level < 8 ? floorSlot==1 || floorSlot==3 || floorSlot==39
@@ -45,7 +46,7 @@ public final class CampaignMaterialsTest {
                 if (level>=12) require(floorSlot!=2, "future ceiling lights used as floor");
                 require(s.ceilingTexture != null && Arrays.equals(s.ceilingTexture.pixelData, set.getFlatTexture(floorSlot).pixelData), "incorrect floor binding");
                 if (ceilingSlot == 51) require(s.floorTexture == null, "sky ceiling has a texture");
-                else require((ceilingSlot == 2 || (level == 0 && (ceilingSlot==7 || ceilingSlot==14 || ceilingSlot==23 || ceilingSlot==29)) || (level == 2 && ceilingSlot>=6 && ceilingSlot<=11) || (level>=8 && level<12 && ceilingSlot==5)) && s.floorTexture != null && Arrays.equals(s.floorTexture.pixelData, set.getFlatTexture(ceilingSlot).pixelData), "incorrect ceiling binding");
+                else require((ceilingSlot == 2 || (level == 0 && (ceilingSlot==7 || ceilingSlot==14 || ceilingSlot==23 || ceilingSlot==29)) || ((level == 2 || level == 3) && ceilingSlot>=6 && ceilingSlot<=11) || (level>=8 && level<12 && ceilingSlot==5)) && s.floorTexture != null && Arrays.equals(s.floorTexture.pixelData, set.getFlatTexture(ceilingSlot).pixelData), "incorrect ceiling binding");
             }
             if (level < 4) {
                 // Dark gaps between industrial fixtures should contrast with their
@@ -80,6 +81,17 @@ public final class CampaignMaterialsTest {
                 floor(w,17,6,11); ceiling(w,17,6,6);// east equipment bay
                 floor(w,4,17,12); ceiling(w,4,17,10);// generator rooms
                 floor(w,10,18,13); ceiling(w,10,18,11);// control chamber
+            }
+            if (level == 3) {
+                floor(w,2,14,7); ceiling(w,2,14,6);  // entry chamber
+                floor(w,8,8,8); ceiling(w,8,8,7);   // upper shrine
+                floor(w,8,12,9); ceiling(w,8,12,8); // connector passage
+                floor(w,13,13,10); ceiling(w,13,13,9); // raised key bridge
+                floor(w,16,11,11); ceiling(w,16,11,10); // fan hall
+                floor(w,19,11,12); ceiling(w,19,11,11); // sarcophagus chamber
+                int luminous = 0;
+                for (int p=0;p<w.propCount;p++) if (w.propModelId[p]==GameWorld.PHANTOM_LIGHT_MODEL) luminous++;
+                require(luminous==3,"M04 needs three luminous set-dressing fixtures");
             }
             if (level == 8) {
                 floor(w,12,12,1); // cobbled street
