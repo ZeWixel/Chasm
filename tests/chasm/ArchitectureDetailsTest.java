@@ -10,17 +10,17 @@ public final class ArchitectureDetailsTest {
         int[] out=new int[PortalRenderer.SCREEN_BUFFER_SIZE]; w.render3DView(out); return out;
     }
     private static void stairs() {
+        // M03 now follows its coarse J2ME minimap and uses flat keyed chokepoints
+        // rather than the removed prototype door-step staircase.
         GameWorld w=new GameWorld(); w.loadLevel(2);
         for(int i=0;i<w.monCount;i++) w.monState[i]=GameWorld.MSTATE_INACTIVE;
         for(int i=0;i<w.propCount;i++) w.propActive[i]=false;
-        SectorData door=w.getSectorDataAtPoint(c(10),c(9));
-        check(GameWorld.isDoorSector(door) && door.floorHeight==12,"door step missing");
-        check(w.getSectorDataAtPoint(c(9),c(9)).floorHeight==24,"upper landing missing");
-        check(w.getSectorDataAtPoint(c(11),c(9)).floorHeight==0,"lower landing missing");
-        w.playerBody.x=c(11); w.playerBody.z=c(9); w.playerBody.rotation=0;
-        w.applyItemPickup(GameWorld.ITEM_KEY_GREEN);
-        for(int i=0;i<50 && w.playerBody.x>c(9)+(6<<16);i++) {w.movePlayer(0,-(6<<16),0);w.updateTick(); check(w.jumpOffset==0,"step required a jump");}
-        check(w.playerBody.x<c(9)+(10<<16),"did not walk across both risers");
+        SectorData door=w.getSectorDataAtPoint(c(8),c(12));
+        check(GameWorld.isDoorSector(door) && door.getSectorType()==101 && door.floorHeight==0,
+                "M03 green gate missing");
+        check(door.ceilingHeight==door.floorHeight,"M03 gate must begin closed");
+        check(w.getSectorDataAtPoint(c(8),c(11)).floorHeight==0 &&
+              w.getSectorDataAtPoint(c(8),c(13)).floorHeight==0,"M03 gate approach is not level");
     }
     private static void decorations() {
         int vases=0,tables=0;
@@ -51,5 +51,5 @@ public final class ArchitectureDetailsTest {
         int[] with=image(w);w.propActive[vase]=false;int[] without=image(w);
         check(!Arrays.equals(with,without),"vase did not render in the city");
     }
-    public static void main(String[] args) {stairs(); decorations(); System.out.println("Door steps and medieval vases/tables verified in runtime");}
+    public static void main(String[] args) {stairs(); decorations(); System.out.println("M03 green gate and medieval vases/tables verified in runtime");}
 }

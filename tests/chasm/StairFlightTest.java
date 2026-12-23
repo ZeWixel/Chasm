@@ -59,7 +59,6 @@ public final class StairFlightTest {
     }
     public static void main(String[] args) {
         upperRoom(12,11,4);upperRoom(14,4,3);upperRoom(15,25,3);upperRoom(16,11,3);
-        test(3,10,9,-1,0,GameWorld.ITEM_KEY_GREEN);
         test(4,14,13,-1,0,GameWorld.ITEM_KEY_GREEN);
         test(7,9,10,0,1,-1);
         test(7,13,10,0,1,-1);

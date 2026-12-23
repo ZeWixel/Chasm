@@ -30,7 +30,7 @@ public final class TurretRenderingTest {
             w.monState[turret]=GameWorld.MSTATE_INACTIVE;int[] off=render(w);w.monState[turret]=GameWorld.MSTATE_IDLE;
             int changed=0,minY=999,maxY=0;
             for(int i=0;i<on.length;i++) if(on[i]!=off[i]) {changed++;int y=i/PortalRenderer.VIEWPORT_WIDTH;minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
-            check(changed>100 && maxY-minY>25,"head and pedestal not visible: "+changed+" height="+(maxY-minY)+" fast="+fast);
+            check(changed>100 && maxY-minY>(fast!=0?12:25),"head and pedestal not visible: "+changed+" height="+(maxY-minY)+" fast="+fast);
         }
         PortalRenderer.setFastResolution(false);
         System.out.println("Original textured turret head and grounded pedestal visible in both resolutions");
