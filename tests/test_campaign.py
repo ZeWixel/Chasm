@@ -233,6 +233,17 @@ assert len({r[4] for r in dead_river['wall_regions']}) >= 4
 assert len({r[4] for r in dead_river['floor_regions']}) >= 5
 assert len({r[4] for r in dead_river['ceiling_regions']}) >= 5
 assert len(dead_river['lights']) >= 20 and sum(p[0] == 42 for p in dead_river['props']) == 3
+# M06 follows the archived labyrinth minimap with upper, side and southern crypt wings.
+underdune = levels[5]
+underdune_cells = sum(c != '#' for row in underdune['rows'] for c in row)
+assert underdune_cells == 234 and underdune_cells <= 256, ('M06 cell budget', underdune_cells)
+assert len(underdune['rows']) == 24 and all(len(row) == 24 for row in underdune['rows'])
+assert underdune['rows'][14][2] == 'S' and underdune['rows'][2][8] == 'Y'
+assert (29,12,8) in [tuple(item) for item in underdune['items']] and underdune['rows'][7][8] == 'D'
+assert len({r[4] for r in underdune['wall_regions']}) >= 4
+assert len({r[4] for r in underdune['floor_regions']}) >= 5
+assert len({r[4] for r in underdune['ceiling_regions']}) >= 5
+assert len(underdune['lights']) >= 20 and sum(p[0] == 42 for p in underdune['props']) == 3
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
 for name, slots in (('materials', (1,2)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4,5)), ('future', (1,2,4,5))):

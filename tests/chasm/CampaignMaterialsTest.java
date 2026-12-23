@@ -39,7 +39,7 @@ public final class CampaignMaterialsTest {
                 require(level == 0 ? floorSlot==1 || floorSlot==2 || floorSlot==6 || floorSlot==10 || floorSlot==17 || floorSlot==18 || floorSlot==19 || floorSlot==21
                         : level == 2 ? floorSlot==1 || floorSlot==2 || (floorSlot>=7 && floorSlot<=13)
                         : level == 3 ? floorSlot==1 || floorSlot==2 || (floorSlot>=7 && floorSlot<=12)
-                        : level == 4 ? floorSlot==1 || floorSlot==3 || floorSlot==39 || (floorSlot>=7 && floorSlot<=11)
+                        : (level == 4 || level == 5) ? floorSlot==1 || floorSlot==3 || floorSlot==39 || (floorSlot>=7 && floorSlot<=11)
                         : level < 4 ? floorSlot==(ceilingSlot==51 ? 2 : 1)
                         : level >= 12 ? floorSlot==1 || floorSlot==4 || floorSlot==5 || floorSlot==39
                         : level < 8 ? floorSlot==1 || floorSlot==3 || floorSlot==39
@@ -47,7 +47,7 @@ public final class CampaignMaterialsTest {
                 if (level>=12) require(floorSlot!=2, "future ceiling lights used as floor");
                 require(s.ceilingTexture != null && Arrays.equals(s.ceilingTexture.pixelData, set.getFlatTexture(floorSlot).pixelData), "incorrect floor binding");
                 if (ceilingSlot == 51) require(s.floorTexture == null, "sky ceiling has a texture");
-                else require((ceilingSlot == 2 || (level == 0 && (ceilingSlot==7 || ceilingSlot==14 || ceilingSlot==23 || ceilingSlot==29)) || ((level == 2 || level == 3) && ceilingSlot>=6 && ceilingSlot<=11) || (level == 4 && ceilingSlot>=6 && ceilingSlot<=10) || (level>=8 && level<12 && ceilingSlot==5)) && s.floorTexture != null && Arrays.equals(s.floorTexture.pixelData, set.getFlatTexture(ceilingSlot).pixelData), "incorrect ceiling binding");
+                else require((ceilingSlot == 2 || (level == 0 && (ceilingSlot==7 || ceilingSlot==14 || ceilingSlot==23 || ceilingSlot==29)) || ((level == 2 || level == 3) && ceilingSlot>=6 && ceilingSlot<=11) || ((level == 4 || level == 5) && ceilingSlot>=6 && ceilingSlot<=10) || (level>=8 && level<12 && ceilingSlot==5)) && s.floorTexture != null && Arrays.equals(s.floorTexture.pixelData, set.getFlatTexture(ceilingSlot).pixelData), "incorrect ceiling binding");
             }
             if (level < 4) {
                 // Dark gaps between industrial fixtures should contrast with their
@@ -103,6 +103,17 @@ public final class CampaignMaterialsTest {
                 int luminous=0;
                 for (int p=0;p<w.propCount;p++) if (w.propModelId[p]==GameWorld.PHANTOM_LIGHT_MODEL) luminous++;
                 require(luminous==3,"M05 needs three luminous tomb decorations");
+            }
+            if (level == 5) {
+                floor(w,2,1,7); ceiling(w,2,1,6);    // western sanctuary
+                floor(w,11,2,8); ceiling(w,11,2,7);  // upper key route
+                floor(w,20,2,9); ceiling(w,20,2,8);  // side gallery
+                floor(w,1,7,10); ceiling(w,1,7,9);   // west vault
+                floor(w,17,10,9); ceiling(w,17,10,7); // eastern crypt
+                floor(w,7,21,11); ceiling(w,7,21,9); // lower maze
+                int luminous=0;
+                for (int p=0;p<w.propCount;p++) if (w.propModelId[p]==GameWorld.PHANTOM_LIGHT_MODEL) luminous++;
+                require(luminous==3,"M06 needs three luminous tomb decorations");
             }
             if (level == 8) {
                 floor(w,12,12,1); // cobbled street
