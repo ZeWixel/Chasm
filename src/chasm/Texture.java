@@ -12,7 +12,8 @@ public final class Texture {
     public byte[][] pixelData;    // 4-bit pixel data (2 pixels per byte) // 30.11.2025 - can be 3, 2 bit
     public int[][] colorPalettes; // 16 color palettes with different lighting levels
     public byte textureType;      // Texture type identifier
-    private int widthMask;        // Mask for fast modulo operations (width - 1)
+    private int widthMask;        // Mask for fast modulo operations on power-of-two widths
+    private boolean powerOfTwoWidth;
     public int transparentMask = 0; // bit i = palette index i is прозрачный (12,12,16)
 
     // Palette level 8 is the authored texture color. The remaining levels
@@ -44,6 +45,7 @@ public final class Texture {
         this.width = (short)width;
         this.height = (short)height;
         this.widthMask = width - 1;
+        this.powerOfTwoWidth = width > 0 && (width & (width - 1)) == 0;
         this.horizontalOffset = (short)horizontalOffset;
         this.verticalOffset = (short)verticalOffset;
 
@@ -72,9 +74,9 @@ public final class Texture {
     }
 
     /**
-     * Get pixel row with wrap-around (for repeating textures)
-     * @param row Row index (handles negative and out-of-bounds)
-     * @return Pixel data for the requested row
+     * Get packed pixel column data with horizontal wrap-around.
+     * @param row Column index (handles negative and out-of-bounds)
+     * @return Packed pixel data for the requested column
      */
     public final byte[] getPixelRow(int row) {
         // Handle wrap-around for repeating textures.
@@ -89,12 +91,18 @@ public final class Texture {
     }
 
     /**
-     * Fast pixel row access using bitmask (assumes power-of-2 width)
-     * @param row Row index
-     * @return Pixel data for the requested row
+     * Fast pixel column access. Power-of-two widths use the historical mask;
+     * other original dimensions wrap with modulo instead of being rescaled.
+     * @param row Column index
+     * @return Packed pixel column data
      */
     public final byte[] getPixelRowFast(int row) {
-        return this.pixelData[(row & this.widthMask) >> 1];
+        if (this.powerOfTwoWidth) {
+            row &= this.widthMask;
+        } else if ((row %= this.width) < 0) {
+            row += this.width;
+        }
+        return this.pixelData[row >> 1];
     }
 
     /**
@@ -115,6 +123,7 @@ public final class Texture {
             this.width = (short)width;
             this.height = (short)height;
             this.widthMask = this.width - 1;
+            this.powerOfTwoWidth = width > 0 && (width & (width - 1)) == 0;
             int rowCount = (this.width >> 1) + (this.width & 1);
             this.pixelData = new byte[rowCount][];
 
@@ -178,6 +187,18 @@ public final class Texture {
      * @param basePalette authored RGB/ARGB colors
      * @return 16 palette rows, indexed directly by the renderer
      */
+    /** Shades one ARGB colour with the same 16-level exposure curve as textures. */
+    public static int shadeArgb(int argb, int lightLevel) {
+        if (lightLevel < 0) lightLevel = 0;
+        else if (lightLevel > 15) lightLevel = 15;
+        if (lightLevel == NEUTRAL_LIGHT_LEVEL) return argb;
+        byte[] channelShade = getShadedChannels()[lightLevel];
+        int red = channelShade[(argb >> 16) & 0xFF] & 0xFF;
+        int green = channelShade[(argb >> 8) & 0xFF] & 0xFF;
+        int blue = channelShade[argb & 0xFF] & 0xFF;
+        return (argb & 0xFF000000) | (red << 16) | (green << 8) | blue;
+    }
+
     public static int[][] createColorPalettes(int[] basePalette) {
         int paletteSize = basePalette.length;
         int[][] palettes = new int[LIGHT_EXPOSURES.length][paletteSize];

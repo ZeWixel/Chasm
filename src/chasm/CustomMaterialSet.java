@@ -51,6 +51,10 @@ public final class CustomMaterialSet {
         String manifest = readResourceText(manifestPath);
         String basePath = getParentPath(manifestPath);
         int lineStart = 0;
+        // Repeated campaign slots often name the same bitmap. Share the
+        // immutable columns and palette, but not the Texture object: animated
+        // slots replace their references independently at runtime.
+        String[] wallPaths = new String[SLOT_COUNT];
 
         while (lineStart < manifest.length()) {
             int lineEnd = manifest.indexOf('\n', lineStart);
@@ -74,7 +78,23 @@ public final class CustomMaterialSet {
                 if (materials.wallTextures[slot] != null) {
                     throw new IOException("Duplicate wall texture slot: " + slot);
                 }
-                materials.wallTextures[slot] = loadWallTexture(texturePath, (byte)slot);
+                Texture original = null;
+                for (int previous = 1; previous < SLOT_COUNT; previous++) {
+                    if (texturePath.equals(wallPaths[previous])) {
+                        original = materials.wallTextures[previous]; break;
+                    }
+                }
+                if (original == null) {
+                    materials.wallTextures[slot] = loadWallTexture(texturePath, (byte)slot);
+                } else {
+                    Texture copy = new Texture((byte)slot, original.width, original.height,
+                            original.horizontalOffset, original.verticalOffset);
+                    copy.pixelData = original.pixelData;
+                    copy.colorPalettes = original.colorPalettes;
+                    copy.transparentMask = original.transparentMask;
+                    materials.wallTextures[slot] = copy;
+                }
+                wallPaths[slot] = texturePath;
                 materials.wallTextureCount++;
             } else if (startsWith(key, "flat.")) {
                 int slot = parseSlot(key.substring(5));
@@ -212,11 +232,8 @@ public final class CustomMaterialSet {
         BMPLoader bmp = BMPLoader.loadBMP(path);
         validatePaletteIndices(bmp, path);
 
-        if (!isPowerOfTwo(bmp.width) || bmp.width < 2) {
-            throw new IOException("Wall width must be a power of two: " + path);
-        }
-        if (bmp.height != 16 && bmp.height != 64 && bmp.height != 128) {
-            throw new IOException("Wall height must be 16, 64 or 128: " + path);
+        if (bmp.width < 1 || bmp.height < 1 || bmp.width > 256 || bmp.height > 256) {
+            throw new IOException("Wall dimensions must be 1..256: " + path);
         }
 
         int[] pal16 = first16Colors(bmp.palette);
@@ -251,8 +268,9 @@ public final class CustomMaterialSet {
     }
 
     /**
-     * Loads one transparent-index billboard. Sprite rendering accepts arbitrary
-     * dimensions, unlike walls which must use a fast power-of-two layout.
+     * Loads one transparent-index billboard. Wall textures also retain their
+     * source dimensions; power-of-two sizes use fast masks and other widths wrap
+     * with modulo in the renderer.
      */
     private static Texture loadSpriteTexture(String path, byte slot) throws IOException {
         BMPLoader bmp = BMPLoader.loadBMP(path);
