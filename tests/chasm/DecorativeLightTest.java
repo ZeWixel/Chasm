@@ -53,6 +53,15 @@ public final class DecorativeLightTest {
             check(difference(lit,dark)>12,"M07 burial lamp is not visible fast="+fast);
         }
     }
+    static void m08(){
+        GameWorld w=new GameWorld();w.loadLevel(7);int p=prop(w);face(w,14,10,p);
+        check(!w.phantomLightOn,"M08 decorations should be independent of the Phantom switch");
+        for(int fast=0;fast<2;fast++){
+            PortalRenderer.setFastResolution(fast!=0);
+            int[] lit=render(w);w.propActive[p]=false;int[] dark=render(w);w.propActive[p]=true;
+            check(difference(lit,dark)>12,"M08 tomb lamp is not visible fast="+fast);
+        }
+    }
     static void m12(){
         GameWorld w=new GameWorld();w.loadLevel(11);int p=prop(w);face(w,19,11,p);
         for(int fast=0;fast<2;fast++){
@@ -63,5 +72,5 @@ public final class DecorativeLightTest {
             w.phantomLightOn=false;
         }
     }
-    public static void main(String[] args){m04();m05();m06();m07();m12();PortalRenderer.setFastResolution(false);System.out.println("M04-M07 luminous decorations and M12 switch-gated trap light render in both resolutions");}
+    public static void main(String[] args){m04();m05();m06();m07();m08();m12();PortalRenderer.setFastResolution(false);System.out.println("M04-M08 luminous decorations and M12 switch-gated trap light render in both resolutions");}
 }

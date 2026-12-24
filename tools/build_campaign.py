@@ -323,7 +323,11 @@ def build_materials():
     for i,line in enumerate(egypt):
         if line.startswith('wall.'):
             num=int(line.split('=')[0][5:])
-            if 1 <= num <= 25:
+            if num == 47:
+                # Episode two's keyed tomb slabs use the Egyptian mural tile,
+                # not MAP.01's steel utility-door texture.
+                egypt[i]='wall.47=/textures/campaign/egypt4.bmp'
+            elif 1 <= num <= 25:
                 egypt[i]='wall.%d=/textures/campaign/egypt%d.bmp' % (num, 4 if num == 4 else num % 4)
         elif line.startswith('flat.'):
             num=int(line.split('=')[0][5:])

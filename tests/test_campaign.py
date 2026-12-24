@@ -122,9 +122,10 @@ for mode in ('bad_step', 'indoor_tree', 'medieval_obelisk'):
     try: validate(broken)
     except AssertionError: pass
     else: raise AssertionError('invalid architecture/prop accepted: ' + mode)
-# Palms are restricted to Egyptian sky cells; roofed temples stay untouched.
+# Palms are restricted to Egyptian sky cells; roofed crypt levels stay indoors.
 assert len([p for p in levels[4]['props'] if p[0] == 46]) == 4
-for index in (5,6,7): assert not any(p[0] == 46 for p in levels[index].get('props', []))
+for index in (5,6): assert not any(p[0] == 46 for p in levels[index].get('props', []))
+assert sum(p[0] == 46 for p in levels[7]['props']) == 1
 for index, pos in ((4, (14,9)), (8, (10,10))):
     broken = dict(levels[index]); broken['props'] = list(broken['props']) + [[46, *pos, 0, 0]]
     try: validate(broken)
@@ -257,6 +258,21 @@ assert len({r[4] for r in tomb['wall_regions']}) >= 4
 assert len({r[4] for r in tomb['floor_regions']}) >= 8
 assert len({r[4] for r in tomb['ceiling_regions']}) >= 8
 assert len(tomb['lights']) >= 30 and sum(p[0] == 42 for p in tomb['props']) == 3
+# M08 follows the archived map's separate west crypt, octagonal Sphinx hall,
+# east court and undercroft while preserving the original boss encounter.
+pharaohs = levels[7]
+pharaoh_cells = sum(c != '#' for row in pharaohs['rows'] for c in row)
+assert pharaoh_cells == 229 and pharaoh_cells <= 256, ('M08 cell budget', pharaoh_cells)
+assert len(pharaohs['rows']) == 24 and all(len(row) == 24 for row in pharaohs['rows'])
+assert pharaohs['rows'][7][22] == 'S' and pharaohs['rows'][8][2] == 'E'
+assert (29,21,4) in [tuple(item) for item in pharaohs['items']]
+assert sum(row.count('O') for row in pharaohs['rows']) >= 10
+assert len({r[4] for r in pharaohs['wall_regions']}) >= 4
+assert len({r[4] for r in pharaohs['floor_regions']}) >= 7
+assert len({r[4] for r in pharaohs['ceiling_regions']}) >= 7
+assert len(pharaohs['lights']) >= 18 and sum(p[0] == 42 for p in pharaohs['props']) == 3
+assert sum(m[0] == 12 for m in pharaohs['monsters']) == 1
+assert sum(p[0] == 40 for p in pharaohs['props']) == 1
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
 for name, slots in (('materials', (1,2)), ('egypt', tuple(range(1,15))), ('medieval', (1,2,3,4,5)), ('future', (1,2,4,5))):
@@ -274,6 +290,7 @@ for name, slots in (('materials', (1,2)), ('egypt', tuple(range(1,15))), ('medie
 # PYR12 is the original blue frieze and hieroglyph panel in the reference.
 egypt_manifest = (root/'res/textures/campaign/egypt.c3m').read_text()
 assert 'wall.4=/textures/campaign/egypt4.bmp' in egypt_manifest
+assert 'wall.47=/textures/campaign/egypt4.bmp' in egypt_manifest, 'Egyptian gates must not use the industrial door skin'
 # Egypt's added floor/ceiling slots must be original desert stone, never the
 # inherited episode-one metal panels or the future episode's chevrons.
 egypt_flat_sources = {
@@ -336,7 +353,8 @@ with open('/tmp/chasm_campaign_paths.txt', 'w') as out:
             fences.add(frozenset((a,b)))
         blocked_props = ({(x,y) for kind,x,y,*rest in level.get('props', [])
                           if kind not in (38,39,41,42,43)}
-                         if level['name'] == 'THE UNDERGROUND BASE' else set())
+                         if level['name'] in ('THE UNDERGROUND BASE', 'THE CURSE OF THE PHARAOHS')
+                         else set())
         ferries = {}
         for x0,y0,x1,y1 in level.get('moving_platforms', []):
             dx=(x1>x0)-(x1<x0); dy=(y1>y0)-(y1<y0)

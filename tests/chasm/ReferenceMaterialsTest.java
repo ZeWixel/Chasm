@@ -47,7 +47,7 @@ public final class ReferenceMaterialsTest {
                 else if(level==3) require(tex==1 || tex==10 || tex==12 || tex==18 || tex==19 || tex==20 || tex==21 || tex==22 || tex==23,"random M04 tomb/industrial panel");
                 else if(level==4) require(tex>=1 && tex<=4,"random M05 Egyptian mural");
                 else if(level==5) require(tex>=1 && tex<=4,"random M06 Egyptian mural");
-                else if(level==6) require(tex>=1 && tex<=4,"random M07 Egyptian mural");
+                else if(level==6 || level==7) require(tex>=1 && tex<=4,"random Egyptian mural");
                 else if(level<4) require(tex==1 || tex==10,"random industrial panel");
                 else if(level<8) require(tex==1 || tex==4,"random Egyptian mural");
                 else if(level<12) require(tex==1 || tex==2 || tex>=20 && tex<=22,"random medieval wall");
