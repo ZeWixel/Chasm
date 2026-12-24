@@ -1,0 +1,2 @@
+# Binary game sidecars can contain arbitrary bytes, even when Git guesses text.
+*.bin binary
