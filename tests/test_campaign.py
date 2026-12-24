@@ -244,6 +244,19 @@ assert len({r[4] for r in underdune['wall_regions']}) >= 4
 assert len({r[4] for r in underdune['floor_regions']}) >= 5
 assert len({r[4] for r in underdune['ceiling_regions']}) >= 5
 assert len(underdune['lights']) >= 20 and sum(p[0] == 42 for p in underdune['props']) == 3
+# M07 keeps the lava crossing but expands it into an offset, multi-wing tomb maze.
+tomb = levels[6]
+tomb_cells = sum(c != '#' for row in tomb['rows'] for c in row)
+assert tomb_cells == 248 and tomb_cells <= 256, ('M07 cell budget', tomb_cells)
+assert len(tomb['rows']) == 24 and all(len(row) == 24 for row in tomb['rows'])
+assert tomb['rows'][14][2] == 'S' and tomb['rows'][14][15] == 'Y'
+assert (29,4,7) in [tuple(item) for item in tomb['items']]
+assert sum(row.count('L') for row in tomb['rows']) >= 20 and sum(row.count('P') for row in tomb['rows']) >= 10
+assert sum(row.count('D') for row in tomb['rows']) >= 3
+assert len({r[4] for r in tomb['wall_regions']}) >= 4
+assert len({r[4] for r in tomb['floor_regions']}) >= 8
+assert len({r[4] for r in tomb['ceiling_regions']}) >= 8
+assert len(tomb['lights']) >= 30 and sum(p[0] == 42 for p in tomb['props']) == 3
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
 for name, slots in (('materials', (1,2)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4,5)), ('future', (1,2,4,5))):

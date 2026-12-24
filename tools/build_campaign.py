@@ -470,7 +470,13 @@ def sector_light_level(theme, kind, sky, light_x, light_y, lights):
 
 def compile_level(index, level):
     sys.path.insert(0, os.environ.get('C3D2_SCRIPTS', '/tmp/CovertOps3D-RE/scripts'))
-    import c3d2_core
+    try:
+        import c3d2_core
+    except ImportError:
+        # Current upstream renamed its compiler core; the local adapter emits
+        # the same C3B1 records while retaining the upstream BSP/PVS builder.
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import c3d2_compat as c3d2_core
     cells, spawn, exit_ = validate(level)
     rows = level['rows']
     # Use fine grid units so door panels and real floor treads fit exactly,
