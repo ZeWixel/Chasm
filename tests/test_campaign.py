@@ -259,7 +259,7 @@ assert len({r[4] for r in tomb['ceiling_regions']}) >= 8
 assert len(tomb['lights']) >= 30 and sum(p[0] == 42 for p in tomb['props']) == 3
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
-for name, slots in (('materials', (1,2)), ('egypt', (1,2,3)), ('medieval', (1,2,3,4,5)), ('future', (1,2,4,5))):
+for name, slots in (('materials', (1,2)), ('egypt', tuple(range(1,15))), ('medieval', (1,2,3,4,5)), ('future', (1,2,4,5))):
     manifest = {}
     for line in (root/'res/textures/campaign'/ (name + '.c3m')).read_text().splitlines():
         if '=' in line:
@@ -274,6 +274,26 @@ for name, slots in (('materials', (1,2)), ('egypt', (1,2,3)), ('medieval', (1,2,
 # PYR12 is the original blue frieze and hieroglyph panel in the reference.
 egypt_manifest = (root/'res/textures/campaign/egypt.c3m').read_text()
 assert 'wall.4=/textures/campaign/egypt4.bmp' in egypt_manifest
+# Egypt's added floor/ceiling slots must be original desert stone, never the
+# inherited episode-one metal panels or the future episode's chevrons.
+egypt_flat_sources = {
+    6: ('egypt_stone', 'F_0150.png'),
+    7: ('egypt_sand_1', 'F_0153.png'),
+    8: ('egypt_sand_2', 'F_0154.png'),
+    9: ('egypt_sand_3', 'F_0155.png'),
+    10: ('egypt_sand_4', 'F_0156.png'),
+    11: ('egypt_rock_1', 'F_0157.png'),
+    12: ('egypt_rock_2', 'F_0158.png'),
+    13: ('egypt_rock_3', 'F_0159.png'),
+    14: ('egypt_rock_4', 'F_0160.png'),
+}
+for slot, (stem, source_name) in egypt_flat_sources.items():
+    expected = 'flat.%d=/textures/campaign/%s.bmp' % (slot, stem)
+    assert expected in egypt_manifest, ('wrong Egyptian flat mapping', slot)
+for slot in range(1,15):
+    path = next(line.split('=',1)[1] for line in egypt_manifest.splitlines()
+                if line.startswith('flat.%d=' % slot))
+    assert path.startswith('/textures/campaign/egypt'), ('non-Egyptian flat in M05-M08', slot, path)
 import tempfile, zipfile
 from png_to_bmp4 import read_png, to_indexed_15, write_bmp4
 with tempfile.TemporaryDirectory() as directory, zipfile.ZipFile(root/'tex.zip') as z:
@@ -283,6 +303,15 @@ with tempfile.TemporaryDirectory() as directory, zipfile.ZipFile(root/'tex.zip')
     colors,indices = to_indexed_15(pixels)
     write_bmp4(str(bmp),width,height,colors,indices)
     assert bmp.read_bytes() == (root/'res/textures/campaign/egypt4.bmp').read_bytes(), 'mural differs from original PYR12'
+    for slot, (stem, source_name) in egypt_flat_sources.items():
+        png.write_bytes(z.read(source_name))
+        width,height,pixels = read_png(str(png))
+        sample = [pixels[(y*height//64)*width + x*width//64]
+                  for y in range(64) for x in range(64)]
+        colors,indices = to_indexed_15(sample)
+        write_bmp4(str(bmp),64,64,colors,indices)
+        actual = root/'res/textures/campaign'/(stem+'.bmp')
+        assert actual.read_bytes() == bmp.read_bytes(), ('Egypt flat differs from original', slot, source_name)
 
 # Guard the future episode against inheriting MAP.01's wooden flats, and
 # keep the lava target separate from the mutable runtime animation frames.

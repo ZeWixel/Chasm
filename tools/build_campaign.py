@@ -295,7 +295,15 @@ def build_materials():
     # Dedicated horizontal surfaces, selected from the F_ flat texture atlas.
     # Never reuse architectural wall art as a floor or indoor ceiling.
     flat_files = {'egypt_floor': 'F_0003.png', 'egypt_ceiling': 'F_0215.png',
-                  'egypt_stone': 'F_0150.png', 'medieval_ground': 'F_0151.png',
+                  'egypt_stone': 'F_0150.png',
+                  # Keep every extra Egyptian material slot on the same
+                  # desert/stone palette. The previous inherited stock slots
+                  # exposed industrial metal panels and sci-fi chevrons in M05-M07.
+                  'egypt_sand_1': 'F_0153.png', 'egypt_sand_2': 'F_0154.png',
+                  'egypt_sand_3': 'F_0155.png', 'egypt_sand_4': 'F_0156.png',
+                  'egypt_rock_1': 'F_0157.png', 'egypt_rock_2': 'F_0158.png',
+                  'egypt_rock_3': 'F_0159.png', 'egypt_rock_4': 'F_0160.png',
+                  'medieval_ground': 'F_0151.png',
                   'medieval_ceiling': 'F_0215.png', 'medieval_wood_ceiling': 'F_0221.png',
                   'medieval_wood': 'F_0002.png',
                   'medieval_stone': 'F_0045.png',
@@ -319,8 +327,15 @@ def build_materials():
                 egypt[i]='wall.%d=/textures/campaign/egypt%d.bmp' % (num, 4 if num == 4 else num % 4)
         elif line.startswith('flat.'):
             num=int(line.split('=')[0][5:])
-            if 1 <= num <= 6:
-                egypt[i]='flat.%d=/textures/campaign/%s.bmp' % (num, {1:'egypt_floor', 2:'egypt_ceiling'}.get(num, 'egypt_stone'))
+            egypt_flats = {
+                1: 'egypt_floor', 2: 'egypt_ceiling',
+                3: 'egypt_stone', 4: 'egypt_stone', 5: 'egypt_stone',
+                6: 'egypt_stone', 7: 'egypt_sand_1', 8: 'egypt_sand_2',
+                9: 'egypt_sand_3', 10: 'egypt_sand_4', 11: 'egypt_rock_1',
+                12: 'egypt_rock_2', 13: 'egypt_rock_3', 14: 'egypt_rock_4',
+            }
+            if num in egypt_flats:
+                egypt[i]='flat.%d=/textures/campaign/%s.bmp' % (num, egypt_flats[num])
     # Original cracked lava, with four cyclic scroll frames. Keep the animation
     # target separate from its frames: the runtime mutates the target sprite.
     with zipfile.ZipFile(ROOT / 'tex.zip') as zf:
