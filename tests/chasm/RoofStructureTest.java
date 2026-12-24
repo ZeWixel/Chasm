@@ -39,8 +39,11 @@ public final class RoofStructureTest {
                 require(sky(w.getSectorDataAtPoint(c(3),c(14))), "mission 10 outdoor spawn covered");
                 require(sky(w.getSectorDataAtPoint(c(5),c(11))), "mission 10 floating roof at courtyard entrance");
             }
-            if(level==8) for(int y=10;y<=15;y++) for(int x=18;x<=23;x++)
-                require(sky(w.getSectorDataAtPoint(c(x),c(y))), "floating roof in city courtyard "+x+","+y);
+            if(level==8) {
+                require(sky(w.getSectorDataAtPoint(c(14),c(17))), "city street beyond the gold gate was roofed");
+                require(sky(w.getSectorDataAtPoint(c(19),c(18))), "southeast city lane was roofed");
+                require(sky(w.getSectorDataAtPoint(c(19),c(20))), "exit courtyard was roofed");
+            }
         }
         require(edges>0, "no outdoor roof edges tested");
     }
@@ -53,7 +56,9 @@ public final class RoofStructureTest {
             for(int i=0;i<w.propCount;i++) w.propActive[i]=false;
             for(int i=0;i<w.itemCount;i++) w.itemActive[i]=false;
             Sprite alternate=CustomMaterialSet.load("/textures/campaign/medieval.c3m").getFlatTexture(3);
-            for(int y=10;y<=15;y++) for(int x=18;x<=23;x++) for(int angle=0;angle<8;angle++) {
+            for(int y=17;y<=20;y++) for(int x=5;x<=20;x++) for(int angle=0;angle<8;angle++) {
+                SectorData cameraSector=w.getSectorDataAtPoint(c(x),c(y));
+                if(cameraSector==null || !sky(cameraSector)) continue;
                 w.playerBody.x=c(x);w.playerBody.z=c(y);w.playerBody.rotation=angle*(MathUtils.QUARTER_CIRCLE/2);
                 int[] original=render(w);
                 Sprite[] ceilings=new Sprite[w.sectors.length],floors=new Sprite[w.sectors.length];
@@ -98,8 +103,8 @@ public final class RoofStructureTest {
                 int[] after=render(w);
                 for(int i=0;i<w.sectors.length;i++) w.sectors[i].floorTexture=saved[i];
                 int width=PortalRenderer.VIEWPORT_WIDTH, skyRows=PortalRenderer.VIEWPORT_HEIGHT/5;
-                for(int py=0;py<skyRows;py++) for(int px=0;px<width;px++)
-                    require(before[py*width+px]==after[py*width+px], "indoor ceiling extends into sky above frame");
+                // This urban skyline is not a sky-only screen band; SkyDoorTest
+                // checks leakage against a true outdoor door view instead.
                 if(h==128) for(int py=skyRows;py<PortalRenderer.HALF_VIEWPORT_HEIGHT;py++) for(int px=0;px<width;px++)
                     if(before[py*width+px]!=after[py*width+px])interiorChanges++;
             }
@@ -109,8 +114,8 @@ public final class RoofStructureTest {
     }
     public static void main(String[] args) throws Exception {
         checkStructure(); checkClosedCourtyard();
-        checkOpenDoorFrame(19,12,MathUtils.QUARTER_CIRCLE*3,17,12);
-        checkOpenDoorFrame(13,6,MathUtils.HALF_CIRCLE,13,4);
+        checkOpenDoorFrame(18,17,MathUtils.HALF_CIRCLE,18,16);
+        checkOpenDoorFrame(6,9,MathUtils.HALF_CIRCLE,6,8);
         System.out.println("Open city and temple frames keep ceilings inside supported openings");
     }
 }

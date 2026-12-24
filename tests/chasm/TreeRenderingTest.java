@@ -38,7 +38,7 @@ public final class TreeRenderingTest {
         require(tree!=null && tree.texData!=null && tree.texH==215,"vase texture absent");
         require(palm!=null && palm.texData!=null && palm.vCount==78 && palm.texH==230,"original palm absent");
         check(w,5,GameWorld.PALM_MODEL,4,4,3,4);
-        check(w,9,GameWorld.VASE_MODEL,10,11,9,10);
+        check(w,9,GameWorld.VASE_MODEL,1,18,1,19);
         PortalRenderer.setFastResolution(false);
         System.out.println("Original palm and original textured vase render in both resolutions; shading restored");
     }

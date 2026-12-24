@@ -76,6 +76,13 @@ public final class EntityBucketsTest {
             // All categories together at one depth exercises stable tie ordering
             // and the 96-entry per-sector cap with the actual rasterizer.
             int x = w.playerBody.x, z = w.playerBody.z + (80 << 16);
+            if (level == 8) {
+                // M09 starts in a narrow west doorway; move the render probe into
+                // the open street so all synthetic entities share a visible sector.
+                x += 96 << 16; z -= 80 << 16;
+                w.playerBody.x = x; w.playerBody.z = z;
+                z += 80 << 16;
+            }
             Sector dest = w.getSectorAtPoint(x, z);
             w.monCount = GameWorld.MAX_MONSTERS;
             w.itemCount = GameWorld.MAX_ITEMS;

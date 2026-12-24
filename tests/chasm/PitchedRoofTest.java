@@ -26,27 +26,25 @@ public final class PitchedRoofTest {
         Texture sky=CustomMaterialSet.load("/textures/campaign/medieval.c3m").getSkyTexture();
         for(int fast=0;fast<2;fast++) {
             PortalRenderer.setFastResolution(fast!=0);
-            for(int y=10;y<=15;y+=5) {
-                camera(w,9,y,7,y);
-                int[] with=render(w);w.roofRenderer.enabled=false;
-                int[] without=render(w);
-                require(changes(with,without)>30,"roof not visible from the street");
-                PortalRenderer.setSkyboxTexture(null);
-                int[] otherSky=render(w);
-                PortalRenderer.setSkyboxTexture(sky);
-                for(int i=0;i<with.length;i++) if(with[i]!=without[i])
-                    require(without[i]!=otherSky[i],"roof painted over wall, floor, ceiling or door");
-                w.roofRenderer.enabled=true;
-            }
+            camera(w,0,6,1,7);
+            int[] roofWith=render(w);w.roofRenderer.enabled=false;
+            int[] roofWithout=render(w);
+            require(changes(roofWith,roofWithout)>30,"starting-abode roof not visible from the west exterior view");
+            PortalRenderer.setSkyboxTexture(null);
+            int[] roofOtherSky=render(w);
+            PortalRenderer.setSkyboxTexture(sky);
+            for(int i=0;i<roofWith.length;i++) if(roofWith[i]!=roofWithout[i])
+                require(roofWithout[i]!=roofOtherSky[i],"roof painted over wall, floor, ceiling or door");
+            w.roofRenderer.enabled=true;
             // Door panels can be closed, part-way up or fully open. Roof
             // pixels may be visible beyond the opening, but never replace an
             // indoor ceiling, wall, or door panel.
-            SectorData door=w.getSectorDataAtPoint(c(7),c(14));
-            require(GameWorld.isDoorSector(door),"house door missing");
+            SectorData door=w.getSectorDataAtPoint(c(6),c(8));
+            require(GameWorld.isDoorSector(door),"starting-abode door missing");
             for(int height=0;height<=128;height+=64) {
                 door.ceilingHeight=(short)height;
                 for(int view=0;view<2;view++) {
-                    camera(w,view==0?9:6,14,view==0?7:8,14);
+                    camera(w,6,view==0?9:7,6,8);
                     int[] with=render(w); w.roofRenderer.enabled=false; int[] without=render(w);
                     PortalRenderer.setSkyboxTexture(null); int[] otherSky=render(w);
                     PortalRenderer.setSkyboxTexture(sky); w.roofRenderer.enabled=true;
@@ -57,20 +55,21 @@ public final class PitchedRoofTest {
             door.ceilingHeight=door.floorHeight;
             // A closed house completely hides both roofs from its interior.
             for(int house=0;house<2;house++) for(int angle=0;angle<8;angle++) {
-                w.playerBody.x=c(4);w.playerBody.z=c(house==0?8:15);
+                w.playerBody.x=c(house==0?6:7);w.playerBody.z=c(house==0?7:6);
                 w.playerBody.rotation=angle*(MathUtils.QUARTER_CIRCLE/2);
                 int[] with=render(w);w.roofRenderer.enabled=false;int[] without=render(w);
                 w.roofRenderer.enabled=true;
                 require(Arrays.equals(with,without),"roof leaks through closed house ceiling or wall");
             }
             // Camera close to or under the eave exercises near-plane clipping.
-            camera(w,8,10,7,10);
+            camera(w,4,6,6,6);
             int[] close=render(w); w.roofRenderer.enabled=false; int[] closeNo=render(w); w.roofRenderer.enabled=true;
             require(changes(close,closeNo)<PortalRenderer.SCREEN_BUFFER_SIZE/2,"near roof smeared across frame");
         }
         // Test every roof separately, so a visible neighbour cannot mask a
         // missing roof sidecar, wrong location, or completely hidden mesh.
-        int[][] cases={{9,0,9,10,7,10},{9,1,9,13,7,13},{9,2,13,6,13,3},
+        int[][] cases={{9,0,0,6,1,7},{9,1,7,12,8,11},{9,2,20,13,19,12},
+                       {9,3,7,15,6,14},{9,4,11,14,12,14},
                        {10,0,4,16,4,9},{10,1,13,11,13,8},{10,2,4,14,5,13}};
         for(int fast=0;fast<2;fast++) {
             PortalRenderer.setFastResolution(fast!=0);
@@ -88,6 +87,6 @@ public final class PitchedRoofTest {
         }
         PortalRenderer.setFastResolution(false);
         w.loadLevel(7);require(w.roofRenderer==null,"roof persisted into another level");
-        System.out.println("All six low roofs visible separately; sky clipping, interiors, doors and both resolutions OK");
+        System.out.println("All eight M09-M10 roofs visible separately; sky clipping, interiors, doors and both resolutions OK");
     }
 }

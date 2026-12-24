@@ -101,8 +101,8 @@ public final class DoorTest {
     }
 
     public static void main(String[] args) throws Exception {
-        wideEdge(8,17,12,1,0,42,GameWorld.ITEM_KEY_GOLD);
-        wideEdge(8,17,12,1,0,-42,GameWorld.ITEM_KEY_GOLD);
+        wideEdge(8,18,16,0,1,18,GameWorld.ITEM_KEY_GOLD);
+        wideEdge(8,18,16,0,1,-18,GameWorld.ITEM_KEY_GOLD);
         wideEdge(11,11,12,0,1,42,-1);
         wideEdge(11,11,12,0,1,-42,-1);
         lockedDoor(0,1,0,15,10,GameWorld.ITEM_KEY_GREEN);
@@ -112,9 +112,9 @@ public final class DoorTest {
         // The city gate is a real gold door after a level-floor covered passage.
         GameWorld city = new GameWorld(); city.loadLevel(8);
         for (int i=0;i<city.monCount;i++) city.monState[i]=GameWorld.MSTATE_INACTIVE;
-        SectorData gate=city.getSectorDataAtPoint(c(17),c(12));
+        SectorData gate=city.getSectorDataAtPoint(c(18),c(16));
         require(GameWorld.isDoorSector(gate) && gate.ceilingHeight==gate.floorHeight, "city gate missing/initially open");
-        city.playerBody.x=c(17)+(60<<16); city.playerBody.z=c(12);
+        city.playerBody.x=c(18); city.playerBody.z=c(16)+(60<<16);
         for (int i=0;i<32;i++) city.updateTick();
         require(gate.ceilingHeight==gate.floorHeight, "city gate opened without gold key");
         city.applyItemPickup(GameWorld.ITEM_KEY_GREEN);
@@ -124,7 +124,7 @@ public final class DoorTest {
         for (int i=0;i<20;i++) city.updateTick();
         require(gate.ceilingHeight==gate.openCeilingHeight, "city gate did not open with gold key");
         city.loadLevel(8);
-        require(!city.hasGoldKey && city.getSectorDataAtPoint(c(17),c(12)).ceilingHeight==0, "city gate/key did not reset");
+        require(!city.hasGoldKey && city.getSectorDataAtPoint(c(18),c(16)).ceilingHeight==0, "city gate/key did not reset");
         // Also exercise gold door handling independently of level geometry.
         GameWorld w = new GameWorld();
         w.sectors = new SectorData[]{new SectorData((short)0,(short)0,(short)128,(byte)0,(byte)0,(short)8,(short)((8<<8)|6),(short)103)};

@@ -8,6 +8,9 @@ sys.path.insert(0, str(root/'tools'))
 from build_campaign import (load_maps, validate, encode_entities, encode_roofs,
                             encode_platforms, sector_light_level)
 levels = load_maps()
+phantom_light_missions = {i+1 for i,level in enumerate(levels)
+                          if any(p[0] == 42 for p in level.get('props', []))}
+assert phantom_light_missions == {4,12}, ('Phantom boss-trap lights belong only on boss maps', phantom_light_missions)
 for index, level in enumerate(levels, 1):
     assert encode_entities(level) == (root / ('res/levels/entities%d.bin' % index)).read_bytes(), ('stale entity sidecar', index)
     assert encode_roofs(level) == (root / ('res/levels/roofs%d.bin' % index)).read_bytes(), ('stale roof sidecar', index)
@@ -54,7 +57,7 @@ for index, flag in ((0, 'sky_start'), (1, 'sky_start'), (8, 'sky_exit')):
 # Reopening a side of the city gate removes its supporting jamb and would
 # expose the roof as a free-standing canopy.
 broken = dict(levels[8]); broken['rows'] = list(broken['rows'])
-row = broken['rows'][11]; broken['rows'][11] = row[:17] + 'O' + row[18:]
+row = broken['rows'][16]; broken['rows'][16] = row[:17] + 'O' + row[18:]
 try:
     validate(broken)
 except AssertionError as exc:
@@ -62,7 +65,7 @@ except AssertionError as exc:
 else:
     raise AssertionError('unsupported gate accepted')
 # Every authored roof rises at most half the 128-unit wall height.
-for index, count in ((8,3), (9,3)):
+for index, count in ((8,5), (9,3)):
     assert len(levels[index]['roofs']) == count
     assert all(r[-1] == 64 for r in levels[index]['roofs'])
 broken = dict(levels[8]); broken['roofs'] = [[1,6,8,11,12,65]]
@@ -70,7 +73,7 @@ try: validate(broken)
 except AssertionError: pass
 else: raise AssertionError('roof taller than half a wall accepted')
 # A roof must have enough room for two 45-degree slopes and their corner hips.
-broken = dict(levels[8]); broken['roofs'] = [[2,7,3,8,12,64]]
+broken = dict(levels[8]); broken['roofs'] = [[6,6,7,8,12,64]]
 try: validate(broken)
 except AssertionError as exc: assert 'roof too narrow' in str(exc)
 else: raise AssertionError('roof too narrow for its rise accepted')
@@ -84,12 +87,12 @@ try: validate(broken)
 except AssertionError: pass
 else: raise AssertionError('overlapping roofs accepted')
 # Facade windows cannot be free-standing, indoor-facing or over a doorway.
-for window in ([10,10,'w'], [3,10,'w'], [8,14,'w'], [8,10,'z']):
+for window in ([4,6,'w'], [4,6,'s'], [6,6,'e'], [4,6,'z']):
     broken = dict(levels[8]); broken['facade_windows'] = [window]
     try: validate(broken)
     except AssertionError: pass
     else: raise AssertionError('invalid facade window accepted: %r' % (window,))
-broken = dict(levels[8]); broken['facade_windows'] = [[8,10,'w'],[8,10,'w']]
+broken = dict(levels[8]); broken['facade_windows'] = [[4,6,'e'],[4,6,'e']]
 try: validate(broken)
 except AssertionError: pass
 else: raise AssertionError('duplicate facade window accepted')
@@ -233,7 +236,7 @@ assert (29,13,5) in [tuple(item) for item in dead_river['items']] and dead_river
 assert len({r[4] for r in dead_river['wall_regions']}) >= 4
 assert len({r[4] for r in dead_river['floor_regions']}) >= 5
 assert len({r[4] for r in dead_river['ceiling_regions']}) >= 5
-assert len(dead_river['lights']) >= 20 and sum(p[0] == 42 for p in dead_river['props']) == 3
+assert len(dead_river['lights']) >= 20 and sum(p[0] == 42 for p in dead_river['props']) == 0
 # M06 follows the archived labyrinth minimap with upper, side and southern crypt wings.
 underdune = levels[5]
 underdune_cells = sum(c != '#' for row in underdune['rows'] for c in row)
@@ -244,7 +247,7 @@ assert (29,12,8) in [tuple(item) for item in underdune['items']] and underdune['
 assert len({r[4] for r in underdune['wall_regions']}) >= 4
 assert len({r[4] for r in underdune['floor_regions']}) >= 5
 assert len({r[4] for r in underdune['ceiling_regions']}) >= 5
-assert len(underdune['lights']) >= 20 and sum(p[0] == 42 for p in underdune['props']) == 3
+assert len(underdune['lights']) >= 20 and sum(p[0] == 42 for p in underdune['props']) == 0
 # M07 keeps the lava crossing but expands it into an offset, multi-wing tomb maze.
 tomb = levels[6]
 tomb_cells = sum(c != '#' for row in tomb['rows'] for c in row)
@@ -257,7 +260,7 @@ assert sum(row.count('D') for row in tomb['rows']) >= 3
 assert len({r[4] for r in tomb['wall_regions']}) >= 4
 assert len({r[4] for r in tomb['floor_regions']}) >= 8
 assert len({r[4] for r in tomb['ceiling_regions']}) >= 8
-assert len(tomb['lights']) >= 30 and sum(p[0] == 42 for p in tomb['props']) == 3
+assert len(tomb['lights']) >= 30 and sum(p[0] == 42 for p in tomb['props']) == 0
 # M08 follows the archived map's separate west crypt, octagonal Sphinx hall,
 # east court and undercroft while preserving the original boss encounter.
 pharaohs = levels[7]
@@ -273,6 +276,22 @@ assert len({r[4] for r in pharaohs['ceiling_regions']}) >= 7
 assert len(pharaohs['lights']) >= 18 and sum(p[0] == 42 for p in pharaohs['props']) == 0, 'M08 has no Phantom boss trap'
 assert sum(m[0] == 12 for m in pharaohs['monsters']) == 1
 assert sum(p[0] == 40 for p in pharaohs['props']) == 1
+# M09 compresses the traced City of Dander minimap to a playable 21x21 city
+# while keeping the west-start/east-exit route, old-quarter detour, temple and gate.
+dander = levels[8]
+dander_cells = sum(c != '#' for row in dander['rows'] for c in row)
+assert dander_cells == 232 and dander_cells <= 256, ('M09 cell budget', dander_cells)
+assert len(dander['rows']) == 21 and all(len(row) == 21 for row in dander['rows'])
+assert dander['rows'][3][1] == 'S' and dander['rows'][20][20] == 'E'
+assert dander['rows'][8][6] == 'D' and dander['rows'][16][18] == 'Y'
+assert sum(row.count('Y') for row in dander['rows']) == 1
+assert dander['rows'][7][6] == 'P' and dander['rows'][14][18] == 'P'
+assert dander['facade_windows'] == [[4,6,'e'],[4,7,'e']]
+assert len(dander['roofs']) == 5 and len(dander['wall_regions']) >= 5
+assert (29,18,14) in [tuple(item) for item in dander['items']], 'temple gold key before the city gate'
+assert (19,6,7) in [tuple(item) for item in dander['items']], 'old-quarter hidden armor cache'
+assert (18,19,10) in [tuple(item) for item in dander['items']], 'inn lower-floor stash'
+assert len(dander['monsters']) >= 12, 'M09 side routes need city defenders'
 # The generated manifests must not use any actively assigned wall texture as a
 # horizontal surface; also protect the deliberately chosen era-specific flats.
 for name, slots in (('materials', (1,2)), ('egypt', tuple(range(1,15))), ('medieval', (1,2,3,4,5)), ('future', (1,2,4,5))):

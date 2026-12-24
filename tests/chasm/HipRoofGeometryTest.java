@@ -59,7 +59,7 @@ public final class HipRoofGeometryTest {
             world.loadLevel(level-1);RoofRenderer roof=world.roofRenderer;
             require(roof!=null,"missing roof renderer");
             DataInputStream in=new DataInputStream(HipRoofGeometryTest.class.getResourceAsStream("/levels/roofs"+level+".bin"));
-            int n=in.readUnsignedByte();require(n==3,"missing buildings");
+            int n=in.readUnsignedByte();require(n==(level==9?5:3),"missing buildings");
             int[][] faces=(int[][])faceField.get(roof);int count=countField.getInt(roof);
             for(int i=0;i<n;i++) {
                 int x0=in.readShort(),z0=in.readShort(),x1=in.readShort(),z1=in.readShort();
@@ -69,7 +69,7 @@ public final class HipRoofGeometryTest {
             }
             in.close();
         }
-        require(checked==6,"wrong roof count");
-        System.out.println("Six roofs: exact 45-degree wall slopes, diagonal hip seams, flat centres and complete coverage OK");
+        require(checked==8,"wrong roof count");
+        System.out.println("Eight roofs: exact 45-degree wall slopes, diagonal hip seams, flat centres and complete coverage OK");
     }
 }

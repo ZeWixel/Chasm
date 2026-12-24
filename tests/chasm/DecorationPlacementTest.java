@@ -62,7 +62,7 @@ public final class DecorationPlacementTest {
                 }
             }
         }
-        require(tables==6 && switches==4,"incorrect prop count");
+        require(tables==7 && switches==4,"incorrect prop count: tables="+tables+" switches="+switches);
         PortalRenderer.setFastResolution(false);
     }
     static void actualInteractions() {
@@ -77,5 +77,5 @@ public final class DecorationPlacementTest {
         }
         require(w.phantomLightOn,"phantom trap did not activate");
     }
-    public static void main(String[] args) {placementAndRender();actualInteractions();System.out.println("All six open-sided tables and four switches against walls; fronts visible and switches accessible");}
+    public static void main(String[] args) {placementAndRender();actualInteractions();System.out.println("All seven open-sided tables and four switches against walls; fronts visible and switches accessible");}
 }

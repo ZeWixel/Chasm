@@ -70,6 +70,9 @@ public final class CampaignMaterialsTest {
                 ceiling(w,18,10,29); // side-room luminaire
                 ceiling(w,10,18,23); // power chamber lights
                 ceiling(w,18,18,14); // service tunnel
+                int phantomLights=0;
+                for (int p=0;p<w.propCount;p++) if (w.propModelId[p]==GameWorld.PHANTOM_LIGHT_MODEL) phantomLights++;
+                require(phantomLights==0,"M01 has no Phantom encounter");
             }
             if (level == 1) {
                 floor(w,3,13,2); // outdoor entry apron
@@ -101,9 +104,9 @@ public final class CampaignMaterialsTest {
                 floor(w,20,3,9); ceiling(w,20,3,8);  // upper tomb annex
                 floor(w,14,10,10); ceiling(w,14,10,9); // central tomb hall
                 floor(w,15,18,11); ceiling(w,15,18,10); // lower crypt wing
-                int luminous=0;
-                for (int p=0;p<w.propCount;p++) if (w.propModelId[p]==GameWorld.PHANTOM_LIGHT_MODEL) luminous++;
-                require(luminous==3,"M05 needs three luminous tomb decorations");
+                int phantomLights=0;
+                for (int p=0;p<w.propCount;p++) if (w.propModelId[p]==GameWorld.PHANTOM_LIGHT_MODEL) phantomLights++;
+                require(phantomLights==0,"M05 has no Phantom encounter");
             }
             if (level == 5) {
                 floor(w,2,1,7); ceiling(w,2,1,6);    // western sanctuary
@@ -112,9 +115,9 @@ public final class CampaignMaterialsTest {
                 floor(w,1,7,10); ceiling(w,1,7,9);   // west vault
                 floor(w,17,10,9); ceiling(w,17,10,7); // eastern crypt
                 floor(w,7,21,11); ceiling(w,7,21,9); // lower maze
-                int luminous=0;
-                for (int p=0;p<w.propCount;p++) if (w.propModelId[p]==GameWorld.PHANTOM_LIGHT_MODEL) luminous++;
-                require(luminous==3,"M06 needs three luminous tomb decorations");
+                int phantomLights=0;
+                for (int p=0;p<w.propCount;p++) if (w.propModelId[p]==GameWorld.PHANTOM_LIGHT_MODEL) phantomLights++;
+                require(phantomLights==0,"M06 has no Phantom encounter");
             }
             if (level == 6) {
                 floor(w,2,1,7); ceiling(w,2,1,6);     // upper west burial suite
@@ -126,9 +129,9 @@ public final class CampaignMaterialsTest {
                 floor(w,2,14,10); ceiling(w,2,14,9); // start hall
                 floor(w,16,12,14); ceiling(w,16,12,13);// exit chamber
                 floor(w,3,20,11); ceiling(w,3,20,10);// southern crypt
-                int luminous=0;
-                for (int p=0;p<w.propCount;p++) if (w.propModelId[p]==GameWorld.PHANTOM_LIGHT_MODEL) luminous++;
-                require(luminous==3,"M07 needs three luminous burial fixtures");
+                int phantomLights=0;
+                for (int p=0;p<w.propCount;p++) if (w.propModelId[p]==GameWorld.PHANTOM_LIGHT_MODEL) phantomLights++;
+                require(phantomLights==0,"M07 has no Phantom encounter");
             }
             if (level == 7) {
                 floor(w,2,2,8); ceiling(w,2,2,6);      // hidden upper crypt
@@ -143,12 +146,13 @@ public final class CampaignMaterialsTest {
                 require(phantomLights==0,"M08 must not contain Phantom boss-trap lights");
             }
             if (level == 8) {
-                floor(w,12,12,1); // cobbled street
-                floor(w,3,8,3);   // library
-                floor(w,3,14,3);  // inn
-                require((w.getSectorDataAtPoint(c(3),c(8)).floorTextureId & 255)==5, "library beam ceiling");
-                require((w.getSectorDataAtPoint(c(3),c(14)).floorTextureId & 255)==5, "inn beam ceiling");
-                floor(w,13,2,4);  // temple
+                floor(w,14,17,1); // open street beyond the gate
+                floor(w,7,6,3);   // raised cache in the starting abode
+                floor(w,10,10,3); // library
+                floor(w,18,10,3); // inn
+                floor(w,6,13,4);  // second library
+                floor(w,18,14,4); // temple key dais
+                ceiling(w,7,6,5); ceiling(w,18,14,5);
             }
         }
         System.out.println("All mission numbers and physical floor/ceiling materials verified");

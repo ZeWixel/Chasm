@@ -1,6 +1,6 @@
 package chasm;
 
-/** Boss-trap lights are useful in M04-M07 and M12, but absent from normal M08. */
+/** Phantom-light props stay on boss encounter maps only, never on ordinary routes. */
 public final class DecorativeLightTest {
     static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
     static int c(int n){return ((n-7)*96+48)<<16;}
@@ -19,45 +19,22 @@ public final class DecorativeLightTest {
     }
     static void m04(){
         GameWorld w=new GameWorld();w.loadLevel(3);int p=prop(w);face(w,9,7,p);
-        check(!w.phantomLightOn,"M04 should not depend on the Phantom switch");
+        check(!w.phantomLightOn,"M04 static set dressing must not depend on the Phantom switch");
         for(int fast=0;fast<2;fast++){
             PortalRenderer.setFastResolution(fast!=0);
             int[] lit=render(w);w.propActive[p]=false;int[] dark=render(w);w.propActive[p]=true;
-            check(difference(lit,dark)>12,"M04 static lamp is not visible fast="+fast);
+            check(difference(lit,dark)>12,"M04 boss-room light is not visible fast="+fast);
         }
     }
-    static void m05(){
-        GameWorld w=new GameWorld();w.loadLevel(4);int p=prop(w);face(w,20,4,p);
-        check(!w.phantomLightOn,"M05 decorations should be independent of the Phantom switch");
-        for(int fast=0;fast<2;fast++){
-            PortalRenderer.setFastResolution(fast!=0);
-            int[] lit=render(w);w.propActive[p]=false;int[] dark=render(w);w.propActive[p]=true;
-            check(difference(lit,dark)>12,"M05 tomb lamp is not visible fast="+fast);
-        }
-    }
-    static void m06(){
-        GameWorld w=new GameWorld();w.loadLevel(5);int p=prop(w);face(w,21,3,p);
-        check(!w.phantomLightOn,"M06 decorations should be independent of the Phantom switch");
-        for(int fast=0;fast<2;fast++){
-            PortalRenderer.setFastResolution(fast!=0);
-            int[] lit=render(w);w.propActive[p]=false;int[] dark=render(w);w.propActive[p]=true;
-            check(difference(lit,dark)>12,"M06 crypt lamp is not visible fast="+fast);
-        }
-    }
-    static void m07(){
-        GameWorld w=new GameWorld();w.loadLevel(6);int p=prop(w);face(w,5,3,p);
-        check(!w.phantomLightOn,"M07 decorations should be independent of the Phantom switch");
-        for(int fast=0;fast<2;fast++){
-            PortalRenderer.setFastResolution(fast!=0);
-            int[] lit=render(w);w.propActive[p]=false;int[] dark=render(w);w.propActive[p]=true;
-            check(difference(lit,dark)>12,"M07 burial lamp is not visible fast="+fast);
-        }
-    }
-    static void m08(){
-        GameWorld w=new GameWorld();w.loadLevel(7);
+    static void noPhantomLights(int level){
+        GameWorld w=new GameWorld();w.loadLevel(level);
         for(int i=0;i<w.propCount;i++)
             check(w.propModelId[i]!=GameWorld.PHANTOM_LIGHT_MODEL,
-                    "M08 must not place Phantom boss-trap lights in the normal temple route");
+                    "level " + (level+1) + " without the Phantom encounter has a Phantom light prop");
+    }
+    static void allOtherLevels(){
+        for(int level=0;level<GameWorld.NUM_LEVELS;level++)
+            if(level!=3 && level!=11) noPhantomLights(level);
     }
     static void m12(){
         GameWorld w=new GameWorld();w.loadLevel(11);int p=prop(w);face(w,19,11,p);
@@ -69,5 +46,5 @@ public final class DecorativeLightTest {
             w.phantomLightOn=false;
         }
     }
-    public static void main(String[] args){m04();m05();m06();m07();m08();m12();PortalRenderer.setFastResolution(false);System.out.println("M04-M07 and M12 lights render; M08 correctly has no Phantom boss-trap prop");}
+    public static void main(String[] args){allOtherLevels();m04();m12();PortalRenderer.setFastResolution(false);System.out.println("Phantom light stays on boss maps M04/M12 and is absent from all other missions");}
 }

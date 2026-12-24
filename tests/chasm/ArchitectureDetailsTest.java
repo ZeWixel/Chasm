@@ -46,7 +46,7 @@ public final class ArchitectureDetailsTest {
         int vase=-1;
         for(int i=0;i<w.propCount;i++) if(w.propModelId[i]==GameWorld.VASE_MODEL) {vase=i;break;}
         check(vase>=0,"no city vase");
-        w.playerBody.x=c(10);w.playerBody.z=c(11);
+        w.playerBody.x=c(0);w.playerBody.z=c(17);
         w.playerBody.rotation=MathUtils.fastAtan2(w.propX[vase]-w.playerBody.x,w.propZ[vase]-w.playerBody.z);
         int[] with=image(w);w.propActive[vase]=false;int[] without=image(w);
         check(!Arrays.equals(with,without),"vase did not render in the city");

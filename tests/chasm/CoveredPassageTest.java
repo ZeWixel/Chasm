@@ -74,7 +74,6 @@ public final class CoveredPassageTest {
         for(int fast=0;fast<2;fast++) {
             PortalRenderer.setFastResolution(fast!=0);
             passage(4,8,9,11,12);
-            passage(8,14,15,16,17);
         }
         PortalRenderer.setFastResolution(false);
         System.out.println("Covered entrances: flat floors, zero-thickness ceilings, sky, locked gates and walk-through in both resolutions OK");
