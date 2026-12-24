@@ -292,6 +292,13 @@ def build_materials():
             assert w in (64, 128) and h in (64, 128)
             colors, indices = to_indexed_15(pixels)
             write_bmp4(str(outdir/('egypt%d.bmp' % i)),w,h,colors,indices)
+        # Tomb doors use the original wood-and-iron SARAYDOR panel, not the
+        # generic steel utility door used by the industrial episode.
+        with tempfile.NamedTemporaryFile(suffix='.png') as temp:
+            temp.write(zf.read('SARAYDOR.png')); temp.flush()
+            w,h,pixels = read_png(temp.name)
+        colors, indices = to_indexed_15(pixels)
+        write_bmp4(str(outdir/'egypt_door.bmp'),w,h,colors,indices)
     # Dedicated horizontal surfaces, selected from the F_ flat texture atlas.
     # Never reuse architectural wall art as a floor or indoor ceiling.
     flat_files = {'egypt_floor': 'F_0003.png', 'egypt_ceiling': 'F_0215.png',
@@ -324,9 +331,8 @@ def build_materials():
         if line.startswith('wall.'):
             num=int(line.split('=')[0][5:])
             if num == 47:
-                # Episode two's keyed tomb slabs use the Egyptian mural tile,
-                # not MAP.01's steel utility-door texture.
-                egypt[i]='wall.47=/textures/campaign/egypt4.bmp'
+                # The tomb's keyed doors use the original wood-and-iron panel.
+                egypt[i]='wall.47=/textures/campaign/egypt_door.bmp'
             elif 1 <= num <= 25:
                 egypt[i]='wall.%d=/textures/campaign/egypt%d.bmp' % (num, 4 if num == 4 else num % 4)
         elif line.startswith('flat.'):

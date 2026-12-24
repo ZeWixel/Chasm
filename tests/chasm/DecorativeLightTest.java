@@ -1,6 +1,6 @@
 package chasm;
 
-/** Static luminous props decorate M04; the M12 trap light remains switch-gated. */
+/** Boss-trap lights are useful in M04-M07 and M12, but absent from normal M08. */
 public final class DecorativeLightTest {
     static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
     static int c(int n){return ((n-7)*96+48)<<16;}
@@ -54,13 +54,10 @@ public final class DecorativeLightTest {
         }
     }
     static void m08(){
-        GameWorld w=new GameWorld();w.loadLevel(7);int p=prop(w);face(w,14,10,p);
-        check(!w.phantomLightOn,"M08 decorations should be independent of the Phantom switch");
-        for(int fast=0;fast<2;fast++){
-            PortalRenderer.setFastResolution(fast!=0);
-            int[] lit=render(w);w.propActive[p]=false;int[] dark=render(w);w.propActive[p]=true;
-            check(difference(lit,dark)>12,"M08 tomb lamp is not visible fast="+fast);
-        }
+        GameWorld w=new GameWorld();w.loadLevel(7);
+        for(int i=0;i<w.propCount;i++)
+            check(w.propModelId[i]!=GameWorld.PHANTOM_LIGHT_MODEL,
+                    "M08 must not place Phantom boss-trap lights in the normal temple route");
     }
     static void m12(){
         GameWorld w=new GameWorld();w.loadLevel(11);int p=prop(w);face(w,19,11,p);
@@ -72,5 +69,5 @@ public final class DecorativeLightTest {
             w.phantomLightOn=false;
         }
     }
-    public static void main(String[] args){m04();m05();m06();m07();m08();m12();PortalRenderer.setFastResolution(false);System.out.println("M04-M08 luminous decorations and M12 switch-gated trap light render in both resolutions");}
+    public static void main(String[] args){m04();m05();m06();m07();m08();m12();PortalRenderer.setFastResolution(false);System.out.println("M04-M07 and M12 lights render; M08 correctly has no Phantom boss-trap prop");}
 }

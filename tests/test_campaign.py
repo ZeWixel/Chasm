@@ -270,7 +270,7 @@ assert sum(row.count('O') for row in pharaohs['rows']) >= 10
 assert len({r[4] for r in pharaohs['wall_regions']}) >= 4
 assert len({r[4] for r in pharaohs['floor_regions']}) >= 7
 assert len({r[4] for r in pharaohs['ceiling_regions']}) >= 7
-assert len(pharaohs['lights']) >= 18 and sum(p[0] == 42 for p in pharaohs['props']) == 3
+assert len(pharaohs['lights']) >= 18 and sum(p[0] == 42 for p in pharaohs['props']) == 0, 'M08 has no Phantom boss trap'
 assert sum(m[0] == 12 for m in pharaohs['monsters']) == 1
 assert sum(p[0] == 40 for p in pharaohs['props']) == 1
 # The generated manifests must not use any actively assigned wall texture as a
@@ -290,7 +290,7 @@ for name, slots in (('materials', (1,2)), ('egypt', tuple(range(1,15))), ('medie
 # PYR12 is the original blue frieze and hieroglyph panel in the reference.
 egypt_manifest = (root/'res/textures/campaign/egypt.c3m').read_text()
 assert 'wall.4=/textures/campaign/egypt4.bmp' in egypt_manifest
-assert 'wall.47=/textures/campaign/egypt4.bmp' in egypt_manifest, 'Egyptian gates must not use the industrial door skin'
+assert 'wall.47=/textures/campaign/egypt_door.bmp' in egypt_manifest, 'Egyptian gates must use the wood-and-iron tomb door'
 # Egypt's added floor/ceiling slots must be original desert stone, never the
 # inherited episode-one metal panels or the future episode's chevrons.
 egypt_flat_sources = {
@@ -320,6 +320,11 @@ with tempfile.TemporaryDirectory() as directory, zipfile.ZipFile(root/'tex.zip')
     colors,indices = to_indexed_15(pixels)
     write_bmp4(str(bmp),width,height,colors,indices)
     assert bmp.read_bytes() == (root/'res/textures/campaign/egypt4.bmp').read_bytes(), 'mural differs from original PYR12'
+    png.write_bytes(z.read('SARAYDOR.png'))
+    width,height,pixels = read_png(png)
+    colors,indices = to_indexed_15(pixels)
+    write_bmp4(str(bmp),width,height,colors,indices)
+    assert bmp.read_bytes() == (root/'res/textures/campaign/egypt_door.bmp').read_bytes(), 'tomb door differs from original wood-and-iron SARAYDOR'
     for slot, (stem, source_name) in egypt_flat_sources.items():
         png.write_bytes(z.read(source_name))
         width,height,pixels = read_png(str(png))

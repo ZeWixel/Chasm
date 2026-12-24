@@ -138,9 +138,9 @@ public final class CampaignMaterialsTest {
                 floor(w,12,20,11); ceiling(w,12,20,13); // lower gallery
                 floor(w,12,23,12); ceiling(w,12,23,7); // sunken shrine
                 floor(w,20,4,1);                       // open courtyard sand
-                int luminous=0;
-                for (int p=0;p<w.propCount;p++) if (w.propModelId[p]==GameWorld.PHANTOM_LIGHT_MODEL) luminous++;
-                require(luminous==3,"M08 needs three luminous Egyptian fixtures");
+                int phantomLights=0;
+                for (int p=0;p<w.propCount;p++) if (w.propModelId[p]==GameWorld.PHANTOM_LIGHT_MODEL) phantomLights++;
+                require(phantomLights==0,"M08 must not contain Phantom boss-trap lights");
             }
             if (level == 8) {
                 floor(w,12,12,1); // cobbled street
